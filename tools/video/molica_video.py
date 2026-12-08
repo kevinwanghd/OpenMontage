@@ -243,6 +243,8 @@ class MolicaVideo(BaseTool):
     execution_mode = ExecutionMode.ASYNC
     determinism = Determinism.STOCHASTIC
     runtime = ToolRuntime.API
+    # Membership-backed gateway: no per-call price to report.
+    billing_model = "membership"
 
     dependencies = ["env:MOLICA_TOKEN"]
     install_instructions = (

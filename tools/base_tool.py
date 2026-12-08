@@ -6,6 +6,7 @@ interface for discovery, execution, cost estimation, and health reporting.
 
 from __future__ import annotations
 
+import copy
 import functools
 import hashlib
 import inspect
@@ -150,6 +151,127 @@ import threading as _threading
 # parallel tool threads don't see each other's depth).
 _EXECUTE_DEPTH = _threading.local()
 
+#: Inputs that describe *where* an artifact lands or which project owns the
+#: call, not *what* was requested. Excluded from the fallback request
+#: fingerprint so the same request to a different path still matches.
+_NON_REQUEST_KEYS = frozenset(
+    {
+        "output_path",
+        "output_dir",
+        "output_file",
+        "project_dir",
+        "project_path",
+        "task_id",
+    }
+)
+
+#: Fingerprints above this size are dropped rather than hashed: the event
+#: layer runs on the paid path and must stay bounded for huge base64 inputs.
+_MAX_FINGERPRINT_BYTES = 65_536
+
+
+def _event_value(value: Any) -> Any:
+    """Canonicalise one input value for a *stable* request fingerprint.
+
+    Sets are made order-independent and bytes are represented by a content
+    digest (not just length), so the same request hashes the same way across
+    processes and sessions, and equal-length different bytes do not collide.
+    """
+    if isinstance(value, (set, frozenset)):
+        return sorted(repr(item) for item in value)
+    if isinstance(value, dict):
+        return {str(key): _event_value(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_event_value(item) for item in value]
+    if isinstance(value, (bytes, bytearray)):
+        # Content digest: length, head, and tail alone collide for a change in
+        # the middle. Bytes inputs are rare, so the O(n) hash is acceptable.
+        return f"<bytes:{len(value)}:{hashlib.sha256(bytes(value)).hexdigest()}>"
+    return value
+
+
+def _rough_payload_size(payload: dict[str, Any], limit: int) -> int:
+    """Cheap size estimate before serialising a potentially huge base64 input.
+
+    Iterative with an early exit so a very large list costs O(reached), not
+    O(total), and stops as soon as the limit is exceeded.
+    """
+    total = 0
+    stack: list[Any] = [payload]
+    while stack:
+        value = stack.pop()
+        if isinstance(value, str):
+            total += len(value)
+        elif isinstance(value, (bytes, bytearray)):
+            total += len(value)
+        elif isinstance(value, dict):
+            # +2 per entry approximates quotes/colon/comma in the JSON form.
+            total += sum(len(str(key)) + 2 for key in value)
+            stack.extend(value.values())
+        elif isinstance(value, (list, tuple)):
+            total += 2 * len(value)
+            stack.extend(value)
+        if total > limit:
+            return total
+    return total
+
+
+def _success_flag(value: Any) -> Optional[bool]:
+    """Normalise a tool's ``success`` to True/False/None.
+
+    Accepts numpy bools (via ``.item()``) and 0/1 ints, so a truthy-looking
+    non-bool never silently flips the failure classification.
+    """
+    if isinstance(value, bool):
+        return value
+    if value is None:
+        return None
+    item = getattr(value, "item", None)
+    if callable(item):
+        # risk:swallowed-exception reason:"numpy-like .item() may fail on exotic scalars; success falls back to None and is reported as unknown" owner:@kevinwanghd reviewed:2026-12-08
+        try:
+            value = item()
+        except Exception:
+            return None
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, int):
+        return bool(value)
+    if isinstance(value, float) and value in (0.0, 1.0):
+        return bool(int(value))
+    if isinstance(value, str) and value.strip().lower() in ("true", "false"):
+        return value.strip().lower() == "true"
+    return None
+
+
+def _cost_source(tool: "BaseTool", result: Any, cost: Optional[float]) -> str:
+    """Where the reported cost came from, without guessing a number.
+
+    Values:
+      ``cache_hit``        restored from the asset cache; no provider call
+      ``provider_reported`` a positive cost the tool measured
+      ``membership``       subscription-backed gateway (no per-call billing)
+      ``local``            local CPU/GPU work; no API cost
+      ``unreported``       zero or missing cost that cannot be distinguished
+                           from missing instrumentation — the honest default
+    """
+    if getattr(result, "from_cache", False):
+        return "cache_hit"
+    if cost is not None:
+        try:
+            value = float(cost)
+        except (TypeError, ValueError):
+            value = None
+        if value is not None and value > 0:
+            return "provider_reported"
+    # Zero or missing cost: fall back to the declared billing model/runtime.
+    # A local tool that throws still ran locally; it is not "unreported".
+    if getattr(tool, "billing_model", "unknown") == "membership":
+        return "membership"
+    if getattr(tool, "runtime", None) in (ToolRuntime.LOCAL, ToolRuntime.LOCAL_GPU):
+        return "local"
+    return "unreported"
+
 
 def _instrument_execute(fn: Callable) -> Callable:
     """Wrap a tool's execute() with Backlot event emission.
@@ -171,7 +293,12 @@ def _instrument_execute(fn: Callable) -> Callable:
     def wrapper(self, inputs: Any, *args: Any, **kwargs: Any):
         # Event layer is fully optional: if it can't import, run untouched.
         try:
-            from lib.events import emit_event, infer_project_dir
+            from lib.events import (
+                RETRY_SAFE_FAILURE_KINDS,
+                classify_failure,
+                emit_event,
+                infer_project_dir,
+            )
         except Exception:
             return fn(self, inputs, *args, **kwargs)
 
@@ -185,10 +312,35 @@ def _instrument_execute(fn: Callable) -> Callable:
         depth_state.value = depth + 1
         project_dir = infer_project_dir(inputs)
 
+        # Snapshot the request before execute(): selector tools rewrite their
+        # inputs and pass an adapted dict to the nested provider, so a late
+        # fingerprint computed from post-execution inputs would describe a
+        # different request. A shallow copy is O(keys) and always safe; the
+        # deep copy is paid only when an event will actually be written.
+        inputs_snapshot = dict(inputs) if isinstance(inputs, dict) else None
+        fingerprint_attempted = False
+
+        # Only compute the fingerprint when an event will actually be written:
+        # unattributed calls must not pay for serialising their inputs.
+        fingerprint: Optional[str] = None
+        if project_dir is not None and inputs_snapshot is not None:
+            # risk:swallowed-exception reason:"snapshot is best effort; an uncopyable input keeps the shallow copy and only degrades the optional fingerprint" owner:@kevinwanghd reviewed:2026-12-08
+            try:
+                inputs_snapshot = copy.deepcopy(inputs)
+            except Exception:
+                pass
+            fingerprint_attempted = True
+            # risk:swallowed-exception reason:"a fingerprint is optional observability; hashing failure must not block the tool call" owner:@kevinwanghd reviewed:2026-12-08
+            try:
+                fingerprint = self.event_fingerprint(inputs_snapshot)
+            except Exception:
+                fingerprint = None
+
         base = {
             "tool": tool_name,
             "scene_id": scene_id,
             "depth": depth if depth else None,
+            "request_fingerprint": fingerprint,
         }
         if project_dir is not None:
             emit_event(
@@ -205,12 +357,17 @@ def _instrument_execute(fn: Callable) -> Callable:
             result = fn(self, inputs, *args, **kwargs)
         except Exception as exc:
             if project_dir is not None:
+                kind = classify_failure(exc=exc)
                 emit_event(
                     project_dir,
                     {
                         **base,
                         "event": "error",
                         "error": str(exc)[:300],
+                        "success_state": "failed",
+                        "failure_kind": kind,
+                        "retry_safe": kind in RETRY_SAFE_FAILURE_KINDS,
+                        "cost_source": _cost_source(self, None, None),
                         "duration_s": round(time.monotonic() - started, 2),
                     },
                 )
@@ -224,15 +381,45 @@ def _instrument_execute(fn: Callable) -> Callable:
             project_dir = infer_project_dir(inputs)
         if project_dir is not None:
             cost = getattr(result, "cost_usd", None)
+            success = _success_flag(getattr(result, "success", None))
+            error_text = getattr(result, "error", None)
+            if success is True:
+                failure_kind = None
+                success_state = "ok"
+            elif success is False:
+                failure_kind = classify_failure(message=error_text)
+                success_state = "failed"
+            else:
+                # No verdict from the tool: leave failure_kind absent so the
+                # consumer's unknown bucket is reachable.
+                failure_kind = None
+                success_state = "unknown"
+            if not fingerprint_attempted and inputs_snapshot is not None:
+                # risk:swallowed-exception reason:"late attribution only improves an optional field; failure leaves it absent rather than failing the call" owner:@kevinwanghd reviewed:2026-12-08
+                try:
+                    fingerprint = self.event_fingerprint(inputs_snapshot)
+                    base["request_fingerprint"] = fingerprint
+                except Exception:
+                    pass
             emit_event(
                 project_dir,
                 {
                     **base,
                     "event": "finish",
                     "output_path": str(output_path) if output_path else None,
-                    "success": getattr(result, "success", None),
+                    "success": success,
+                    "success_state": success_state,
+                    # Keep the raw message so a regex verdict can be audited
+                    # and recomputed later; the kind is derived, not truth.
+                    "error": str(error_text)[:300] if error_text else None,
                     # NOTE: 0.0 is meaningful (ran for free) — only None is dropped.
                     "cost_usd": cost if isinstance(cost, (int, float)) else None,
+                    "cost_source": _cost_source(self, result, cost),
+                    "failure_kind": failure_kind,
+                    "retry_safe": (
+                        failure_kind in RETRY_SAFE_FAILURE_KINDS
+                        if failure_kind is not None else None
+                    ),
                     "duration_s": round(time.monotonic() - started, 2),
                 },
             )
@@ -414,9 +601,10 @@ class BaseTool(ABC):
         super().__init_subclass__(**kwargs)
         impl = cls.__dict__.get("execute")
         if impl is not None and not getattr(impl, "__isabstractmethod__", False):
-            # Cache is outermost: a hit skips both the live call and its event
-            # emission. Instrumentation wraps the raw implementation beneath it.
-            cls.execute = _cache_execute(_instrument_execute(impl))
+            # Instrumentation is outermost so a cache *hit* still produces an
+            # event: it is the only way cost_source="cache_hit" can be observed
+            # and the only way tool time saved by the cache is measurable.
+            cls.execute = _instrument_execute(_cache_execute(impl))
 
     # --- Identity (override in subclasses) ---
     name: str = ""
@@ -426,6 +614,11 @@ class BaseTool(ABC):
     execution_mode: ExecutionMode = ExecutionMode.SYNC
     determinism: Determinism = Determinism.DETERMINISTIC
     runtime: ToolRuntime = ToolRuntime.LOCAL
+
+    #: How the tool is billed: ``metered`` (per-call), ``local`` (no API cost),
+    #: ``membership`` (subscription-backed, no per-call cost), ``unknown``.
+    #: Used only to label ``cost_source`` on events — never to compute cost.
+    billing_model: str = "unknown"
 
     # --- Dependencies ---
     # For API tools, add "env:ENVVAR_NAME" to signal required API keys
@@ -599,6 +792,61 @@ class BaseTool(ABC):
             },
         }
         raw = json.dumps(key_data, sort_keys=True, default=str)
+        return hashlib.sha256(raw.encode()).hexdigest()
+
+    def event_fingerprint(self, inputs: dict[str, Any]) -> Optional[str]:
+        """Stable identity for one *request*, used to detect resubmissions.
+
+        Structural, not content-addressed: file inputs are represented by
+        their path string, never by hashing the file. The event layer runs on
+        every call, so it must not add IO to a paid generation path — the
+        asset cache owns content hashing. Uses ``idempotency_key_fields`` when
+        declared, otherwise every input except placement keys.
+
+        Returns ``None`` (not a constant) when the inputs cannot be
+        canonicalised or exceed the size cap: a shared fallback hash would make
+        every call look like a resubmission of every other call.
+        """
+        name = self.name or self.__class__.__name__
+        if self.idempotency_key_fields:
+            payload = {
+                key: (inputs or {}).get(key)
+                for key in self.idempotency_key_fields
+            }
+        else:
+            payload = {
+                key: value
+                for key, value in (inputs or {}).items()
+                if key not in _NON_REQUEST_KEYS
+            }
+        # Scene scope belongs to the request on *both* paths. Two scenes with
+        # the same prompt are two legitimate requests, not a resubmission.
+        scene = (inputs or {}).get("scene_id")
+        if scene is not None:
+            payload["__scene_id__"] = scene
+        # Estimate *before* rebuilding the structure: a huge flat string must
+        # be rejected without walking/normalising the payload.
+        if _rough_payload_size(payload, _MAX_FINGERPRINT_BYTES) > _MAX_FINGERPRINT_BYTES:
+            return None
+        payload = {key: _event_value(value) for key, value in payload.items()}
+        try:
+            raw = json.dumps(
+                {"tool": name, "version": self.version, "inputs": payload},
+                sort_keys=True,
+                default=str,
+            )
+        # risk:swallowed-exception reason:"fallback canonicalisation keeps the fingerprint usable when json cannot sort mixed keys; failure degrades to None" owner:@kevinwanghd reviewed:2026-12-08
+        except Exception:
+            try:
+                items = sorted(
+                    (str(key), repr(value)) for key, value in payload.items()
+                )
+                raw = repr((name, self.version, items))
+            # risk:swallowed-exception reason:"a fingerprint is optional observability; a doubly unhashable payload degrades to None" owner:@kevinwanghd reviewed:2026-12-08
+            except Exception:
+                return None
+        if len(raw.encode("utf-8")) > _MAX_FINGERPRINT_BYTES:
+            return None
         return hashlib.sha256(raw.encode()).hexdigest()
 
     # ---- Execution ----
