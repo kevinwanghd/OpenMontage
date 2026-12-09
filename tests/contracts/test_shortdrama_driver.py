@@ -860,6 +860,35 @@ def test_pause_for_review_writes_awaiting_human_and_stops(projects, bindings):
     assert checkpoint["cost_snapshot"]["spent"] >= 0
 
 
+def test_review_checkpoint_persists_qa_verdict(projects, monkeypatch):
+    """The awaiting_human checkpoint must carry the QA verdict as its review.
+
+    `om checkpoint approve` forwards the checkpoint's review onto the
+    completed write; without it, a review_required stage like shot_gen could
+    never be approved.
+    """
+    captured: dict = {}
+    monkeypatch.setattr(
+        "shortdrama.driver.write_checkpoint",
+        lambda *args, **kwargs: captured.update(kwargs) or Path("cp.json"),
+    )
+    monkeypatch.setattr(Driver, "_budget_summary", lambda self, ledger: {})
+
+    verdict = {
+        "round": 1,
+        "decision": "pass",
+        "passed": True,
+        "blocking": [],
+        "warnings": [],
+    }
+    driver = Driver("demo", "ep01", projects_dir=projects)
+    driver._write_review_checkpoint(
+        "shot_gen", {"qa": verdict, "slots": []}, ledger=None
+    )
+
+    assert captured["review"] == verdict
+
+
 def test_awaiting_review_stage_is_never_re_executed(projects, bindings):
     calls: list = []
     Driver("demo", "ep01", projects_dir=projects,

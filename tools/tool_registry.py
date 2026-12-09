@@ -13,6 +13,7 @@ from types import ModuleType
 from typing import Any, Optional
 
 from tools.base_tool import BaseTool, ToolStatus, ToolTier, ToolStability
+from tools.billing_models import BILLING_MODELS, VALID_BILLING_MODELS
 
 
 # Unicode punctuation that breaks on Windows cp1252 stdout. Map each to an
@@ -60,9 +61,48 @@ class ToolRegistry:
         self._discovered_packages: set[str] = set()
 
     def register(self, tool: BaseTool) -> None:
-        """Register a tool instance."""
+        """Register a tool instance.
+
+        Billing classification is mandatory (CARD-T01): a tool is either
+        declared on the class or listed in the central map, and the two must
+        agree. An unclassified tool fails registration instead of silently
+        producing ``unreported`` cost events forever.
+        """
         if not tool.name:
             raise ValueError("Tool must have a non-empty name")
+        mapped = BILLING_MODELS.get(tool.name)
+        declared = getattr(tool, "billing_model", None)
+        if declared is not None and declared not in VALID_BILLING_MODELS:
+            raise ValueError(
+                f"Tool {tool.name!r} declares invalid billing_model "
+                f"{declared!r}; expected one of {sorted(VALID_BILLING_MODELS)}."
+            )
+        if mapped is None and declared is None:
+            raise ValueError(
+                f"Tool {tool.name!r} has no billing_model declaration: set "
+                f"it on the class or add an entry in tools/billing_models.py."
+            )
+        if mapped is not None and declared is not None and declared != mapped:
+            raise ValueError(
+                f"Tool {tool.name!r} declares billing_model {declared!r} but "
+                f"the central map says {mapped!r}; keep one source of truth."
+            )
+        tool.billing_model = declared or mapped
+        if tool.billing_model in ("metered", "membership"):
+            mode = getattr(tool, "ledger_managed", "wrapper")
+            if mode == "wrapper":
+                tool.submission_state_supported = True
+            elif mode == "explicit":
+                if not getattr(tool, "submission_state_supported", False):
+                    raise ValueError(
+                        f"Paid tool {tool.name!r} uses ledger_managed='explicit' "
+                        f"but does not declare submission_state_supported=True."
+                    )
+            else:
+                raise ValueError(
+                    f"Tool {tool.name!r} has invalid ledger_managed {mode!r}; "
+                    f"expected 'wrapper' or 'explicit'."
+                )
         self._tools[tool.name] = tool
 
     def clear(self) -> None:

@@ -101,6 +101,106 @@ class TestCheckpointP0Gate:
         _assert_not_review_blocked(tmp_path, review, status="awaiting_human")
 
 
+class TestReviewPresenceGate:
+    """CARD-T03: completed without any review is itself a violation."""
+
+    @pytest.fixture
+    def review_pipeline(self, monkeypatch):
+        import lib.pipeline_loader as loader
+
+        manifest = {
+            "review_blocking": True,
+            "stages": [
+                {"name": "script", "review_required": True},
+                {"name": "cast", "review_required": False},
+            ],
+        }
+        monkeypatch.setattr(
+            loader, "load_pipeline_readonly", lambda name, *a, **k: manifest
+        )
+        return "test-review"
+
+    def _write(self, tmp_path, review, status="completed", stage="script", pipeline="test-review"):
+        return write_checkpoint(
+            tmp_path,
+            "proj",
+            stage,
+            status,
+            artifacts={"script": _script()},
+            pipeline_type=pipeline,
+            human_approved=True,
+            review=review,
+        )
+
+    def _assert_not_review_blocked(self, tmp_path, review, status="completed", stage="script"):
+        try:
+            self._write(tmp_path, review, status=status, stage=stage)
+        except CheckpointValidationError as error:
+            assert "REVIEW VIOLATION" not in str(error), error
+
+    def test_missing_review_blocks_completed(self, tmp_path, review_pipeline):
+        with pytest.raises(CheckpointValidationError, match="REVIEW VIOLATION"):
+            self._write(tmp_path, None)
+
+    def test_empty_review_blocks_completed(self, tmp_path, review_pipeline):
+        with pytest.raises(CheckpointValidationError, match="REVIEW VIOLATION"):
+            self._write(tmp_path, {})
+
+    def test_non_dict_review_blocks_completed(self, tmp_path, review_pipeline):
+        with pytest.raises(CheckpointValidationError, match="REVIEW VIOLATION"):
+            self._write(tmp_path, "pass")
+
+    def test_present_review_is_not_blocked_by_presence_gate(self, tmp_path, review_pipeline):
+        review = {"verdict": "pass", "blocking": [], "warnings": []}
+        self._assert_not_review_blocked(tmp_path, review)
+
+    def test_stage_without_review_required_is_not_blocked(self, tmp_path, review_pipeline):
+        self._assert_not_review_blocked(tmp_path, None, stage="cast")
+
+    def test_non_blocking_pipeline_still_allows_no_review(self, tmp_path):
+        try:
+            write_checkpoint(
+                tmp_path,
+                "proj",
+                "script",
+                "completed",
+                artifacts={"script": _script()},
+                pipeline_type="animated-explainer",
+                human_approved=True,
+            )
+        except CheckpointValidationError as error:
+            assert "REVIEW VIOLATION" not in str(error), error
+
+    def test_awaiting_human_allows_no_review(self, tmp_path, review_pipeline):
+        self._assert_not_review_blocked(tmp_path, None, status="awaiting_human")
+
+
+class TestReviewRequiredDeclaration:
+    def test_short_drama_shot_gen_declares_review_required(self):
+        from lib.checkpoint import _review_required
+        assert _review_required("short-drama", "shot_gen") is True
+
+    def test_short_drama_planning_stage_does_not_require_review(self):
+        from lib.checkpoint import _review_required
+        assert _review_required("short-drama", "script") is False
+
+    def test_non_blocking_pipeline_never_requires_review(self):
+        from lib.checkpoint import _review_required
+        assert _review_required("animated-explainer", "script") is False
+
+    def test_unreadable_manifest_fails_closed(self, monkeypatch):
+        """A corrupt manifest must not silently disable the presence gate."""
+        import lib.pipeline_loader as loader
+        from lib.checkpoint import _review_required
+
+        def broken(name, *args, **kwargs):
+            raise ValueError("manifest is corrupt")
+
+        monkeypatch.setattr(loader, "load_pipeline_readonly", broken)
+        with pytest.raises(CheckpointValidationError, match="could not be loaded"):
+            _review_required("short-drama", "shot_gen")
+
+
 class TestQaSeverityTagging:
     def _project(self, tmp_path: Path, payload: dict) -> Path:
         (tmp_path / "artifacts").mkdir(parents=True, exist_ok=True)

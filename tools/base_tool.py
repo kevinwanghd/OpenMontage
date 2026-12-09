@@ -273,6 +273,68 @@ def _cost_source(tool: "BaseTool", result: Any, cost: Optional[float]) -> str:
     return "unreported"
 
 
+_PRE_SUBMIT_FAILURE_KINDS = frozenset({
+    "auth",
+    "not_found",
+    "invalid_input",
+    "no_provider",
+    "local_error",
+})
+
+
+def _ledger_begin(tool: "BaseTool", inputs: Any):
+    """Open a paid-submission ledger entry before a metered call.
+
+    Returns ``(ledger, job_id)`` or ``None`` when the tool is local, already
+    manages its own ledger, or has no attributable output path (unscoped).
+    """
+    if getattr(tool, "billing_model", None) not in ("metered", "membership"):
+        return None
+    if getattr(tool, "ledger_managed", "wrapper") != "wrapper":
+        return None
+    if not isinstance(inputs, dict):
+        return None
+    output_path = inputs.get("output_path")
+    if not output_path:
+        return None
+    from lib.generation_jobs import begin_submission, ledger_for_artifact
+
+    ledger = ledger_for_artifact(output_path)
+    if ledger is None:
+        return None
+    params = {k: v for k, v in inputs.items() if k not in ("output_path", "scene_id")}
+    job = begin_submission(
+        ledger,
+        provider=str(getattr(tool, "provider", "") or ""),
+        model=str(inputs.get("model") or getattr(tool, "model", "") or tool.name),
+        prompt=str(inputs.get("prompt") or inputs.get("text") or ""),
+        params=params,
+    )
+    return ledger, job.job_id
+
+
+def _ledger_finish(handle, *, success: bool, failure_kind: Optional[str]) -> None:
+    """Settle a wrapper-managed job without ever masking the tool result."""
+    if not handle:
+        return
+    ledger, job_id = handle
+    try:
+        if success:
+            ledger.transition(job_id, "completed")
+        elif failure_kind in _PRE_SUBMIT_FAILURE_KINDS:
+            ledger.transition(job_id, "failed")
+        else:
+            ledger.mark_unknown(job_id, reason=str(failure_kind or "unclassified"))
+    except Exception:
+        # The ledger is a safety net, not a second failure path. The event log
+        # still carries the tool outcome; a ledger write failure must not turn
+        # a successful generation into a failed call.
+        import logging
+        logging.getLogger(__name__).warning(
+            "submission ledger update failed for job %s", job_id, exc_info=True
+        )
+
+
 def _instrument_execute(fn: Callable) -> Callable:
     """Wrap a tool's execute() with Backlot event emission.
 
@@ -353,11 +415,14 @@ def _instrument_execute(fn: Callable) -> Callable:
             )
 
         started = time.monotonic()
+        ledger_handle = None
         try:
+            ledger_handle = _ledger_begin(self, inputs)
             result = fn(self, inputs, *args, **kwargs)
         except Exception as exc:
+            kind = classify_failure(exc=exc)
+            _ledger_finish(ledger_handle, success=False, failure_kind=kind)
             if project_dir is not None:
-                kind = classify_failure(exc=exc)
                 emit_event(
                     project_dir,
                     {
@@ -375,25 +440,33 @@ def _instrument_execute(fn: Callable) -> Callable:
         finally:
             depth_state.value = depth
 
+        cost = getattr(result, "cost_usd", None)
+        success = _success_flag(getattr(result, "success", None))
+        error_text = getattr(result, "error", None)
+        if success is True:
+            failure_kind = None
+            success_state = "ok"
+        elif success is False:
+            failure_kind = classify_failure(message=error_text)
+            success_state = "failed"
+        else:
+            # No verdict from the tool: leave failure_kind absent so the
+            # consumer's unknown bucket is reachable.
+            failure_kind = None
+            success_state = "unknown"
+
+        # Settle the paid ledger from the same verdict the event layer records.
+        _ledger_finish(
+            ledger_handle,
+            success=success is True,
+            failure_kind=failure_kind,
+        )
+
         if project_dir is None:
             # The tool may have created its own project dir during execute
             # (first call of a run) — attribute the finish if possible.
             project_dir = infer_project_dir(inputs)
         if project_dir is not None:
-            cost = getattr(result, "cost_usd", None)
-            success = _success_flag(getattr(result, "success", None))
-            error_text = getattr(result, "error", None)
-            if success is True:
-                failure_kind = None
-                success_state = "ok"
-            elif success is False:
-                failure_kind = classify_failure(message=error_text)
-                success_state = "failed"
-            else:
-                # No verdict from the tool: leave failure_kind absent so the
-                # consumer's unknown bucket is reachable.
-                failure_kind = None
-                success_state = "unknown"
             if not fingerprint_attempted and inputs_snapshot is not None:
                 # risk:swallowed-exception reason:"late attribution only improves an optional field; failure leaves it absent rather than failing the call" owner:@kevinwanghd reviewed:2026-12-08
                 try:
@@ -616,9 +689,22 @@ class BaseTool(ABC):
     runtime: ToolRuntime = ToolRuntime.LOCAL
 
     #: How the tool is billed: ``metered`` (per-call), ``local`` (no API cost),
-    #: ``membership`` (subscription-backed, no per-call cost), ``unknown``.
-    #: Used only to label ``cost_source`` on events — never to compute cost.
-    billing_model: str = "unknown"
+    #: ``membership`` (subscription-backed, no per-call cost).
+    #: ``None`` means "not declared here"; the registry resolves it from
+    #: ``tools.billing_models.BILLING_MODELS`` and fails registration when the
+    #: tool has no explicit entry. Used only to label ``cost_source`` — never
+    #: to compute cost.
+    billing_model: Optional[str] = None
+
+    #: ``wrapper`` (default) lets the execute wrapper open/close the paid
+    #: submission ledger around the call. ``explicit`` is for tools that wire
+    #: the ledger themselves (they only know their provider task id mid-call).
+    ledger_managed: str = "wrapper"
+
+    #: True when submission state is observable to the ledger/retry layer.
+    #: Wrapper-managed paid tools get this automatically at registration;
+    #: explicit tools must declare it.
+    submission_state_supported: bool = False
 
     # --- Dependencies ---
     # For API tools, add "env:ENVVAR_NAME" to signal required API keys
