@@ -11,6 +11,8 @@ import json
 
 import pytest
 
+import lib.events as events
+import lib.token_ledger as token_ledger
 from tools.base_tool import BaseTool, ToolStatus
 from tools.text.bailian_chat import (
     ENDPOINT,
@@ -18,6 +20,17 @@ from tools.text.bailian_chat import (
     TASK_ROUTES,
     BailianChat,
 )
+
+
+@pytest.fixture(autouse=True)
+def _token_ledger_to_tmp(tmp_path, monkeypatch):
+    """Keep the token ledger out of the repo's projects/ directory.
+
+    Both sides are patched: the event layer resolves the project directory,
+    the ledger decides where the row is written.
+    """
+    monkeypatch.setattr(token_ledger, "PROJECTS_DIR", tmp_path)
+    monkeypatch.setattr(events, "PROJECTS_DIR", tmp_path)
 
 
 class _FakeResponse:
