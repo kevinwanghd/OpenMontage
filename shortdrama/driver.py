@@ -1531,6 +1531,10 @@ class Driver:
             checkpoint_policy="manual_all",
             human_approval_required=True,
             human_approved=False,
+            # Persist the deterministic QA verdict as the stage review so the
+            # later `checkpoint approve` forwards it and a review_required
+            # stage can actually reach completed.
+            review=stage_entry.get("qa"),
             cost_snapshot=self._budget_summary(ledger),
             metadata={"driver": "shortdrama.driver", "episode": self.episode},
         )

@@ -328,13 +328,13 @@ def _review_required(pipeline_type: Optional[str], stage: str) -> bool:
             f"stage {stage!r} requires a review. Fix the pipeline name."
         )
     except Exception as exc:
-        import logging
-        logging.getLogger(__name__).warning(
-            "Review requirement unavailable for pipeline %r (%s) — treating "
-            "stage %r as not requiring a review payload.",
-            pipeline_type, exc, stage,
-        )
-        return False
+        # Fail closed: a manifest that cannot be read might declare
+        # review_required, so silently returning False would disable the gate
+        # exactly when its source of truth is broken.
+        raise CheckpointValidationError(
+            f"Pipeline manifest for {pipeline_type!r} could not be loaded "
+            f"({exc}); cannot resolve whether stage {stage!r} requires a review."
+        ) from exc
     if manifest.get("review_blocking") is not True:
         return False
     for item in manifest.get("stages") or []:

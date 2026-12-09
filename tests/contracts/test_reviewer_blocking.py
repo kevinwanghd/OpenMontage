@@ -188,6 +188,18 @@ class TestReviewRequiredDeclaration:
         from lib.checkpoint import _review_required
         assert _review_required("animated-explainer", "script") is False
 
+    def test_unreadable_manifest_fails_closed(self, monkeypatch):
+        """A corrupt manifest must not silently disable the presence gate."""
+        import lib.pipeline_loader as loader
+        from lib.checkpoint import _review_required
+
+        def broken(name, *args, **kwargs):
+            raise ValueError("manifest is corrupt")
+
+        monkeypatch.setattr(loader, "load_pipeline_readonly", broken)
+        with pytest.raises(CheckpointValidationError, match="could not be loaded"):
+            _review_required("short-drama", "shot_gen")
+
 
 class TestQaSeverityTagging:
     def _project(self, tmp_path: Path, payload: dict) -> Path:
