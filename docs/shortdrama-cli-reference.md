@@ -64,6 +64,17 @@ om lesson capture   --reason-code CODE --stage STAGE --evidence TEXT
                     [--enforcement {soft,hard}] [--fix TEXT] [--regression TEXT]
                     [--predicate-kind KIND] [--fixture PATH] [--root ROOT] [--json]
 om lesson list      [--path PATH] [--json]
+om quota status     [--provider PROVIDER] [--json]
+om quota check      [--provider PROVIDER] [--cost-usd USD] [--json]
+om quota limit      --daily-usd USD [--currency CUR] [--clear] [--require-pricing]
+                    [--allow-unpriced] [--json]
+om quota balance    --provider PROVIDER [--set-balance N] [--threshold N] [--unit UNIT]
+                    [--json]
+om quota resume     [--provider PROVIDER] [--json]
+om quota pause      [--reason REASON] [--provider PROVIDER] [--json]
+om quota record     --provider PROVIDER [--tool TOOL] [--cost-usd USD] [--points N]
+                    [--entry-state {completed,unknown,failed}] [--failure-kind KIND]
+                    [--json]
 om serve            [--host HOST] [--port PORT] [--allow-remote] [--auth-token TOKEN]
                     [--projects-dir PROJECTS_DIR] [--json]
 ```
@@ -94,7 +105,7 @@ checkpoint；否则驱动在任何付费调用之前暂停（`BATCH_PRECONDITION
 | `2` | 用法 / 校验 / 未找到 | 其余错误码（`VALIDATION_ERROR`、`REVIEW_NOT_FOUND`、`BATCH_PRECONDITION_FAILED` 等） |
 | `3` | 没有待办 | `NOTHING_PENDING`；`review list` 空队列；`review watch` 无成片 |
 | `4` | 过期或被阻塞 | `STALE_REVIEW`；`om doctor` 返回 `BLOCKED` |
-| `5` | 预算阻断 | `BUDGET_EXCEEDED`（M0 目录已预留，预算门在 M1 生效） |
+| `5` | 预算阻断 | `BUDGET_EXCEEDED`；`om quota check` 返回 `paused_quota` |
 | `130` | 操作员中断 | `KeyboardInterrupt` |
 
 `argparse` 自身的参数错误（未知参数、缺少必填参数、非法 `choices`）直接以 `2` 退出。
@@ -492,7 +503,66 @@ om qa --project the-voicemail-m1 --stage shot_gen --json
 
 ---
 
-## 20. Windows 说明
+## 20. `om quota`（配额硬闸，CARD-T06a）
+
+```
+usage: om quota status     [--provider PROVIDER] [--json]
+usage: om quota check      [--provider PROVIDER] [--cost-usd USD] [--json]
+usage: om quota limit      [--daily-usd USD] [--currency CUR] [--clear] [--require-pricing] [--allow-unpriced] [--json]
+usage: om quota balance    --provider PROVIDER [--set-balance N] [--threshold N] [--unit UNIT] [--json]
+usage: om quota resume     [--provider PROVIDER] [--json]
+usage: om quota pause      [--reason REASON] [--provider PROVIDER] [--json]
+usage: om quota record     --provider PROVIDER [--tool TOOL] [--cost-usd USD] [--points N] [--entry-state {completed,unknown,failed}] [--failure-kind KIND] [--json]
+```
+
+配额闸门把三件事变成一个可判定的结论：**每日花费上限**、**unknown 预留计入**、
+**provider 点数余额低于阈值**。状态文件默认在 `.state/quota/quota_state.json`，
+可用环境变量 `OPENMONTAGE_QUOTA_STATE` 改到别处——**CLI 与付费工具读的是同一个文件**，
+所以不要用只对单条命令生效的临时路径（那样闸门只存在于报表里，工具不会真的被拦）。
+
+**没有状态文件时谁说了算**：`config.yaml` → `budget.mode`。
+
+- `cap`：闸门**从配置自动激活**——`budget.total_usd` 就是当天的上限，首次使用付费
+  工具时自动写出状态文件。一条写在 YAML 里的上限若不生效，就不是上限。
+- `warn` / `observe`：闸门不生效，付费工具路径会 `logging.warning` 一次（进程内去重）
+  说明“当日上限没有被执行”。`om quota status` 与 `om doctor` 都会明确报
+  `active: false` 与原因。
+
+**两条容易误读的规则**：
+
+- 花费窗口按 **UTC 自然日**重置——新的一天，当日上限重新开始；
+- **pause 信号不会自行解除**——跨天也不会自动放行，必须显式 `om quota resume`。
+
+- `om quota check` 不花钱、不提交，只回答"能不能再发起一次付费提交"。
+  允许时退出码 `0`，被闸门挡住时输出 `{"status": "paused_quota", ...}` 并以退出码 `5` 结束。
+- 超限会**自动暂停**（`paused_quota`），此后所有检查都返回暂停，直到有人**显式**
+  `om quota resume`；暂停不会因为跨天或时间流逝自行解除。
+- 余额低于阈值的暂停只影响该 provider；每日上限与手动暂停是全局的。
+  `om quota resume --provider P` 只解该 provider 的暂停（全局暂停不动），
+  `om quota resume`（不带 provider）解全局暂停与所有 provider 级暂停。
+- `unknown` 提交按**全额预留**计入当日花费（provider 可能已经计费），
+  `failed` 提交释放预留。`om quota status --provider P` 给出该 provider 的
+  余额、阈值、当日点数消耗与花费。
+- 付费工具在 `tools/base_tool.py` 的执行包装里**先过闸门再连 provider**：
+  闸门暂停时既不提交也不写提交账本。会员制 provider（如 molica）会把
+  自己的点数余额回写给闸门，余额因此不会过期。
+- 报价（`dry_run`）与缓存命中不是提交：不预留、不计花费，也不会因为闸门
+  暂停而被拦。
+- provider 无法给这次调用定价时，该次提交按 0 计入并标记为 `unpriced`；
+  `om quota status` 会报出 `unpriced_submissions_today`（上限盖不住它）。
+  想让这种情况直接被拦，用 `om quota limit --require-pricing`（默认允许）。
+
+```powershell
+om quota limit --daily-usd 16 --json
+om quota balance --provider pixverse --set-balance 2775 --threshold 500 --unit points --json
+om quota check --provider pixverse --cost-usd 1.15 --json
+om quota status --json          # 含 active / policy.reason
+om doctor --json                # 含 quota 段（active / 当日上限 / pause）
+```
+
+---
+
+## 21. Windows 说明
 
 - PowerShell 中直接调用 `om` 需要先激活 venv 或把 `Scripts` 加进 PATH；否则用
   `.\.venv\Scripts\python.exe -m shortdrama ...`。

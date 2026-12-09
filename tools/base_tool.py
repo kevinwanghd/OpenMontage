@@ -281,6 +281,180 @@ _PRE_SUBMIT_FAILURE_KINDS = frozenset({
     "local_error",
 })
 
+#: Exceptions raised *before* the provider was contacted (a refused duplicate
+#: never spent anything, so its reservation must be released).
+try:
+    from lib.generation_jobs import DuplicateSubmission, UnresolvedUnknown
+
+    _PRE_SUBMIT_EXCEPTIONS: tuple[type[BaseException], ...] = (
+        DuplicateSubmission,
+        UnresolvedUnknown,
+    )
+except Exception:  # pragma: no cover - the ledger module is always present
+    _PRE_SUBMIT_EXCEPTIONS = ()
+
+#: Failure kinds that prove the provider never took the call. Deliberately
+#: narrower than the retry ledger's set: ``local_error`` happens *after* a
+#: provider call too (the provider answered, the download failed), and the
+#: quota gate counts an ambiguous outcome as spend — it may have been billed.
+_QUOTA_PRE_SUBMIT_KINDS = frozenset({
+    "auth",
+    "not_found",
+    "invalid_input",
+    "no_provider",
+})
+
+
+#: Process-wide dedupe for the "quota gate is inactive" warning.
+_quota_inactive_warned = False
+
+
+def reset_quota_warning_state() -> None:
+    """Allow the inactive-gate warning to fire again (tests)."""
+    global _quota_inactive_warned
+    _quota_inactive_warned = False
+
+
+def _quota_gate():
+    """The quota gate for this call, or ``None`` when nothing is enforced.
+
+    The repository config decides what "nothing is enforced" means:
+    ``budget.mode: cap`` activates the gate from the configured daily cap,
+    ``warn``/``observe`` leave it inactive and the paid-call path says so
+    once per process. A broken gate must fail the call, not silently disable
+    the hard stop.
+    """
+    from lib.quota_gate import QuotaGate, activate_from_config, gate_policy
+
+    policy = gate_policy()
+    if not policy.active:
+        _warn_quota_inactive(policy)
+        return None
+    if policy.mode == "cap":
+        # First use in cap mode: the configured cap becomes a real gate.
+        activate_from_config()
+    return QuotaGate()
+
+
+def _warn_quota_inactive(policy: Any) -> None:
+    """Say once per process that the daily cap is not being enforced."""
+    global _quota_inactive_warned
+    if _quota_inactive_warned:
+        return
+    _quota_inactive_warned = True
+    import logging
+
+    logging.getLogger(__name__).warning(
+        "quota gate inactive: %s (state file: %s)", policy.reason, policy.state_path
+    )
+
+
+def _quota_reserve(tool: "BaseTool", inputs: Any):
+    """Reserve quota for a paid call before the provider is contacted.
+
+    Raises ``lib.quota_gate.QuotaPaused`` when the gate says no — the paid
+    call must not happen, so no request and no ledger entry is produced.
+    """
+    if getattr(tool, "billing_model", None) not in ("metered", "membership"):
+        return None
+    gate = _quota_gate()
+    if gate is None:
+        return None
+    estimate = 0.0
+    cost_unknown = False
+    try:
+        estimate = float(tool.estimate_cost(inputs) or 0.0)
+    except Exception:
+        # A provider that cannot price the call (a membership account with
+        # no credit price) must not look free: the reservation is recorded as
+        # unpriced so the cap's blind spot stays visible.
+        estimate = 0.0
+        cost_unknown = True
+    points = 0.0
+    estimator = getattr(tool, "estimate_points", None)
+    if callable(estimator):
+        try:
+            points = float(estimator(inputs) or 0.0)
+        except Exception:
+            points = 0.0
+    entry = gate.reserve(
+        str(getattr(tool, "provider", "") or ""),
+        tool=str(getattr(tool, "name", "") or ""),
+        cost_usd=estimate,
+        points=points,
+        cost_unknown=cost_unknown,
+    )
+    entry["state_path"] = str(gate.state_path)
+    return entry
+
+
+def _quota_settle(entry, *, success: bool, actual_usd: Optional[float],
+                  failure_kind: Optional[str], pre_submit: bool = False) -> None:
+    """Close a quota reservation.
+
+    The verdict follows the retry ledger's, except that the quota gate is
+    deliberately more conservative: an outcome it cannot prove to be
+    pre-submission keeps its reserve counted, because the provider may have
+    billed the call.
+    """
+    if not entry:
+        return
+    try:
+        from lib.quota_gate import ENTRY_COMPLETED, ENTRY_FAILED, ENTRY_UNKNOWN
+
+        if success:
+            state = ENTRY_COMPLETED
+        elif pre_submit or failure_kind in _QUOTA_PRE_SUBMIT_KINDS:
+            state = ENTRY_FAILED
+        else:
+            # The provider may have taken the call: the reserve stays counted.
+            state = ENTRY_UNKNOWN
+        from lib.quota_gate import QuotaGate
+
+        QuotaGate(entry["state_path"]).settle(
+            entry["id"],
+            state=state,
+            actual_usd=actual_usd,
+            failure_kind=failure_kind,
+        )
+    except Exception:
+        # The quota ledger is a safety net; it must never turn a successful
+        # generation into a failed call.
+        import logging
+        logging.getLogger(__name__).warning(
+            "quota settlement failed for entry %s", entry.get("id"), exc_info=True
+        )
+
+
+def _quota_report_balance(tool: "BaseTool", result: Any) -> None:
+    """Let a provider refresh the gate's point balance.
+
+    A membership tool that knows its own balance (Molica reports its credit
+    balance) keeps the gate's balance honest without a second query. The
+    convention is ``result.data["credits_balance"]``.
+    """
+    if getattr(tool, "billing_model", None) != "membership":
+        return
+    data = getattr(result, "data", None)
+    if not isinstance(data, dict):
+        return
+    balance = data.get("credits_balance")
+    if not isinstance(balance, (int, float)) or isinstance(balance, bool):
+        return
+    try:
+        from lib.quota_gate import QuotaGate
+
+        QuotaGate().report_balance(
+            str(getattr(tool, "provider", "") or ""), float(balance)
+        )
+    except Exception:
+        # A balance refresh is observability: it must never fail a call.
+        import logging
+        logging.getLogger(__name__).warning(
+            "quota balance refresh failed for %s", getattr(tool, "provider", ""),
+            exc_info=True,
+        )
+
 
 def _ledger_begin(tool: "BaseTool", inputs: Any):
     """Open a paid-submission ledger entry before a metered call.
@@ -333,6 +507,77 @@ def _ledger_finish(handle, *, success: bool, failure_kind: Optional[str]) -> Non
         logging.getLogger(__name__).warning(
             "submission ledger update failed for job %s", job_id, exc_info=True
         )
+
+
+def _failure_kind(*, exc: Optional[BaseException] = None, message: Any = None) -> str:
+    """Classify a failure for the books (ledger + quota).
+
+    The event layer is optional, so a missing module degrades to
+    ``"unknown"`` — the conservative kind for the quota gate.
+    """
+    try:
+        from lib.events import classify_failure
+
+        return classify_failure(exc=exc, message=message)
+    except Exception:
+        return "unknown"
+
+
+def _paid_call_execute(fn: Callable) -> Callable:
+    """Wrap a tool's execute() with the quota gate and the paid-call ledger.
+
+    The wrapper sits *inside* the asset cache: a cache hit costs nothing and
+    submits nothing, so it must not be reserved, counted or refused. A quote
+    (``dry_run``) is likewise not a submission.
+
+    The order inside the wrapper is the contract: the quota gate is asked
+    first (a paused gate must produce no provider request and no ledger
+    entry), the ledger records the intent second, and the call happens last.
+    Both books are settled from the same verdict, except that the quota gate
+    is deliberately more conservative about an outcome it cannot prove to be
+    pre-submission.
+    """
+    if getattr(fn, "_paid_call_gated", False):
+        return fn
+
+    @functools.wraps(fn)
+    def wrapper(self, inputs: Any, *args: Any, **kwargs):
+        if isinstance(inputs, dict) and inputs.get("dry_run"):
+            return fn(self, inputs, *args, **kwargs)
+        entry = _quota_reserve(self, inputs)
+        ledger_handle = None
+        try:
+            ledger_handle = _ledger_begin(self, inputs)
+            result = fn(self, inputs, *args, **kwargs)
+        except Exception as exc:
+            kind = _failure_kind(exc=exc)
+            _ledger_finish(ledger_handle, success=False, failure_kind=kind)
+            _quota_settle(
+                entry,
+                success=False,
+                actual_usd=None,
+                failure_kind=kind,
+                pre_submit=isinstance(exc, _PRE_SUBMIT_EXCEPTIONS),
+            )
+            raise
+        cost = getattr(result, "cost_usd", None)
+        success = _success_flag(getattr(result, "success", None))
+        failure_kind = None
+        if success is False:
+            failure_kind = _failure_kind(message=getattr(result, "error", None))
+        _ledger_finish(ledger_handle, success=success is True, failure_kind=failure_kind)
+        _quota_settle(
+            entry,
+            success=success is True,
+            actual_usd=cost if isinstance(cost, (int, float)) else None,
+            failure_kind=failure_kind,
+        )
+        if success is True:
+            _quota_report_balance(self, result)
+        return result
+
+    wrapper._paid_call_gated = True  # type: ignore[attr-defined]
+    return wrapper
 
 
 def _instrument_execute(fn: Callable) -> Callable:
@@ -415,13 +660,10 @@ def _instrument_execute(fn: Callable) -> Callable:
             )
 
         started = time.monotonic()
-        ledger_handle = None
         try:
-            ledger_handle = _ledger_begin(self, inputs)
             result = fn(self, inputs, *args, **kwargs)
         except Exception as exc:
             kind = classify_failure(exc=exc)
-            _ledger_finish(ledger_handle, success=False, failure_kind=kind)
             if project_dir is not None:
                 emit_event(
                     project_dir,
@@ -455,12 +697,8 @@ def _instrument_execute(fn: Callable) -> Callable:
             failure_kind = None
             success_state = "unknown"
 
-        # Settle the paid ledger from the same verdict the event layer records.
-        _ledger_finish(
-            ledger_handle,
-            success=success is True,
-            failure_kind=failure_kind,
-        )
+        # The paid-call ledger and the quota reservation are settled by the
+        # inner wrapper, which owns both books around the provider call.
 
         if project_dir is None:
             # The tool may have created its own project dir during execute
@@ -677,7 +915,9 @@ class BaseTool(ABC):
             # Instrumentation is outermost so a cache *hit* still produces an
             # event: it is the only way cost_source="cache_hit" can be observed
             # and the only way tool time saved by the cache is measurable.
-            cls.execute = _instrument_execute(_cache_execute(impl))
+            # The quota gate sits inside the cache: a cache hit submits
+            # nothing, so it neither spends nor gets refused.
+            cls.execute = _instrument_execute(_cache_execute(_paid_call_execute(impl)))
 
     # --- Identity (override in subclasses) ---
     name: str = ""
@@ -839,6 +1079,14 @@ class BaseTool(ABC):
 
     def estimate_cost(self, inputs: dict[str, Any]) -> float:
         """Estimate cost in USD for the given inputs. Override for paid tools."""
+        return 0.0
+
+    def estimate_points(self, inputs: dict[str, Any]) -> float:
+        """Estimate membership points consumed by one call.
+
+        Override for membership-backed tools so the quota gate can track
+        point consumption per provider.
+        """
         return 0.0
 
     def estimate_runtime(self, inputs: dict[str, Any]) -> float:

@@ -215,6 +215,17 @@ def _credit_cost(model: str, duration=None, resolution=None, fast_model: bool = 
     return _MEASURED_MIN_CREDITS.get(model)
 
 
+def _is_collection(inputs: dict) -> bool:
+    """True when the call only collects a task the account already paid for.
+
+    The credits were spent when the task was submitted, so a collection must
+    not be priced (and must not be charged again by the quota gate).
+    """
+    if inputs.get("video_id") or inputs.get("task_id"):
+        return True
+    return not str(inputs.get("prompt") or "").strip()
+
+
 def _credit_cost_source(model: str, duration=None, resolution=None) -> str:
     """Where the price came from: env, the ledger, the static table, or nowhere."""
     if os.environ.get(f"MOLICA_CREDIT_COST_{model.upper()}"):
@@ -471,6 +482,24 @@ class MolicaVideo(BaseTool):
             info["credit_prices"] = prices
         return info
 
+    def estimate_points(self, inputs: dict) -> float:
+        """Credits (灵力) one run spends on this membership account.
+
+        The quota gate tracks point consumption per provider, so a membership
+        run has to say what it costs in points. A standard-queue run is not
+        billed at all on this account, so it costs zero points — and so does
+        collecting a task the account has already paid for.
+        """
+        if _is_collection(inputs):
+            return 0.0
+        required = _credit_cost(
+            str(inputs.get("model") or _DEFAULT_MODEL),
+            inputs.get("duration"),
+            inputs.get("resolution"),
+            bool(inputs.get("fast_model")),
+        )
+        return float(required or 0)
+
     def estimate_cost(self, inputs: dict) -> float:
         """Cash cost of one video, when the account's credit price is known.
 
@@ -479,7 +508,12 @@ class MolicaVideo(BaseTool):
         provider is free and outrank every paid one, so an unknown credit price
         is reported as "needs a quote" instead: the selector treats an unpriced
         provider as unknown, not as free.
+
+        Collecting a task the account has already paid for costs nothing: the
+        credits were spent when the task was submitted.
         """
+        if _is_collection(inputs):
+            return 0.0
         override = os.environ.get("MOLICA_COST_USD_PER_VIDEO")
         if override:
             return float(override)
