@@ -26,6 +26,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 import sys
 import tempfile
@@ -634,6 +635,9 @@ def _cmd_review_stats(args: argparse.Namespace) -> int:
 def _cmd_doctor(args: argparse.Namespace) -> int:
     profile = args.profile or slots.active_profile()
     report = slots.doctor(profile)
+    from lib.quota_gate import gate_report
+
+    report["quota"] = gate_report()
     _write(report, args.json)
     return 4 if report.get("status") == "BLOCKED" else 0
 
@@ -1044,6 +1048,148 @@ def _cmd_accept(args: argparse.Namespace) -> int:
     return 0
 
 
+def _quota_gate(args: argparse.Namespace):
+    """Open the quota gate the command should act on.
+
+    The state file is the single source of truth for the CLI *and* the tool
+    wrapper: ``$OPENMONTAGE_QUOTA_STATE`` or the repository default. A
+    command-local path would configure a file the paid tools never read.
+    """
+    from lib.quota_gate import QuotaGate
+
+    return QuotaGate()
+
+
+def _quota_guard(action, *args, **kwargs):
+    """Run a quota action, mapping gate errors to the shared usage exit code."""
+    from lib.quota_gate import QuotaGateError
+
+    try:
+        return action(*args, **kwargs)
+    except QuotaGateError as exc:
+        raise ApiError(
+            ErrorCode.VALIDATION_ERROR,
+            str(exc),
+            "check the quota arguments and retry",
+            recovery="fix-then-retry",
+            exit_code=2,
+        ) from exc
+
+
+def _non_negative_float(value: str) -> float:
+    """argparse type: a spend or point amount may never be negative."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise argparse.ArgumentTypeError(f"{value!r} is not a number")
+    if not math.isfinite(number):
+        raise argparse.ArgumentTypeError(f"{value!r} must be finite")
+    if number < 0:
+        raise argparse.ArgumentTypeError(f"{value!r} must be non-negative")
+    return number
+
+
+def _cmd_quota_status(args: argparse.Namespace) -> int:
+    """Show the quota picture: daily spend, limits, balances and pauses."""
+    from lib.quota_gate import activate_from_config, gate_policy
+
+    gate = _quota_gate(args)
+    policy = gate_policy()
+    if policy.active and policy.mode == "cap":
+        activate_from_config()
+    status = _quota_guard(gate.status, args.provider)
+    status["active"] = policy.active
+    status["policy"] = policy.to_dict()
+    _write(status, args.json)
+    return 0
+
+
+def _cmd_quota_check(args: argparse.Namespace) -> int:
+    """Ask the gate whether a new paid submission may happen.
+
+    Exit code 5 (``BUDGET_EXCEEDED``) means the gate is paused.
+    """
+    gate = _quota_gate(args)
+    decision = _quota_guard(gate.check, args.provider, cost_usd=args.cost_usd or 0.0)
+    _write(decision.to_dict(), args.json)
+    return 0 if decision.allowed else 5
+
+
+def _cmd_quota_limit(args: argparse.Namespace) -> int:
+    """Set (or clear) the daily spend cap (USD)."""
+    switches_only = args.require_pricing or args.allow_unpriced
+    if not args.clear and args.daily_usd is None and not switches_only:
+        raise ApiError(
+            ErrorCode.VALIDATION_ERROR,
+            "a daily cap needs --daily-usd USD or --clear",
+            "run `om quota limit --daily-usd 16` (or `--clear` to remove the cap)",
+            recovery="fix-then-retry",
+            exit_code=2,
+        )
+    gate = _quota_gate(args)
+    options: dict[str, Any] = {}
+    if args.clear:
+        options["daily_limit_usd"] = None
+    elif args.daily_usd is not None:
+        options["daily_limit_usd"] = args.daily_usd
+    if args.currency:
+        options["currency"] = args.currency
+    if args.require_pricing:
+        options["require_pricing"] = True
+    elif args.allow_unpriced:
+        options["require_pricing"] = False
+    _quota_guard(gate.configure, **options)
+    _write(gate.status(), args.json)
+    return 0
+
+
+def _cmd_quota_balance(args: argparse.Namespace) -> int:
+    """Report a provider's point balance and pause threshold."""
+    gate = _quota_gate(args)
+    if args.set_balance is not None or args.threshold is not None or args.unit:
+        _quota_guard(
+            gate.set_provider,
+            args.provider,
+            balance=args.set_balance,
+            threshold=args.threshold,
+            unit=args.unit,
+        )
+    _write(gate.provider_status(args.provider), args.json)
+    return 0
+
+
+def _cmd_quota_resume(args: argparse.Namespace) -> int:
+    """Lift a quota pause — the only way out of ``paused_quota``."""
+    gate = _quota_gate(args)
+    result = _quota_guard(gate.resume, args.provider)
+    _write({**result, "status": gate.status(args.provider)}, args.json)
+    return 0
+
+
+def _cmd_quota_pause(args: argparse.Namespace) -> int:
+    """Pause the gate by hand."""
+    gate = _quota_gate(args)
+    paused = _quota_guard(gate.pause, args.reason, provider=args.provider)
+    _write({"paused": paused}, args.json)
+    return 0
+
+
+def _cmd_quota_record(args: argparse.Namespace) -> int:
+    """Record spend that was not reserved through the tool wrapper."""
+    gate = _quota_gate(args)
+    entry = _quota_guard(
+        gate.record,
+        args.provider,
+        tool=args.tool,
+        cost_usd=args.cost_usd or 0.0,
+        points=args.points or 0.0,
+        state=args.entry_state,
+        failure_kind=args.failure_kind,
+    )
+    _write({"entry": entry, "status": gate.status(args.provider)}, args.json)
+    return 0
+
+
 def _cmd_qa(args: argparse.Namespace) -> int:
     """Deterministic review gate; exit 0 only when nothing blocking remains."""
     from shortdrama import qa
@@ -1396,6 +1542,75 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--path", type=Path, default=None, help="lesson file (default: repository.yml)")
     _add_json(p)
     p.set_defaults(func=_cmd_lesson_list)
+
+    quota = commands.add_parser(
+        "quota", help="quota hard gate: daily spend cap, point balances, pauses"
+    )
+    quota_sub = quota.add_subparsers(dest="quota_command", required=True)
+
+    p = quota_sub.add_parser("status", help="show spend, limits, balances and pauses")
+    p.add_argument("--provider", default=None)
+    _add_json(p)
+    p.set_defaults(func=_cmd_quota_status)
+
+    p = quota_sub.add_parser(
+        "check", help="ask the gate whether a new paid submission may happen"
+    )
+    p.add_argument("--provider", default=None)
+    p.add_argument("--cost-usd", type=_non_negative_float, default=0.0)
+    _add_json(p)
+    p.set_defaults(func=_cmd_quota_check)
+
+    p = quota_sub.add_parser("limit", help="set or clear the daily spend cap in USD")
+    p.add_argument("--daily-usd", type=_non_negative_float, default=None)
+    p.add_argument("--clear", action="store_true", help="remove the daily cap")
+    p.add_argument("--currency", default=None)
+    p.add_argument(
+        "--require-pricing",
+        action="store_true",
+        help="refuse paid calls that cannot be priced (a cap cannot cover them)",
+    )
+    p.add_argument(
+        "--allow-unpriced",
+        action="store_true",
+        help="allow priced-blind paid calls again (default)",
+    )
+    _add_json(p)
+    p.set_defaults(func=_cmd_quota_limit)
+
+    p = quota_sub.add_parser(
+        "balance", help="report or set a provider's point balance and threshold"
+    )
+    p.add_argument("--provider", required=True)
+    p.add_argument("--set-balance", type=float, default=None)
+    p.add_argument("--threshold", type=float, default=None)
+    p.add_argument("--unit", default=None)
+    _add_json(p)
+    p.set_defaults(func=_cmd_quota_balance)
+
+    p = quota_sub.add_parser("resume", help="lift a quota pause (explicit action)")
+    p.add_argument("--provider", default=None)
+    _add_json(p)
+    p.set_defaults(func=_cmd_quota_resume)
+
+    p = quota_sub.add_parser("pause", help="pause the gate by hand")
+    p.add_argument("--reason", default="manual_pause")
+    p.add_argument("--provider", default=None)
+    _add_json(p)
+    p.set_defaults(func=_cmd_quota_pause)
+
+    p = quota_sub.add_parser("record", help="record spend that bypassed the wrapper")
+    p.add_argument("--provider", required=True)
+    p.add_argument("--tool", default=None)
+    p.add_argument("--cost-usd", type=_non_negative_float, default=0.0)
+    p.add_argument("--points", type=_non_negative_float, default=0.0)
+    p.add_argument(
+        "--entry-state", dest="entry_state", default="completed",
+        choices=["completed", "unknown", "failed"],
+    )
+    p.add_argument("--failure-kind", default=None)
+    _add_json(p)
+    p.set_defaults(func=_cmd_quota_record)
 
     p = commands.add_parser("demo", help="seed a mock episode or drive the 9-stage pipeline")
     p.add_argument("--mock", action="store_true",
