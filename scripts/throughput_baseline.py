@@ -1,0 +1,844 @@
+#!/usr/bin/env python3
+"""Reproducible throughput baseline for OpenMontage.
+
+Read-only. Scans ``projects/`` and reports what the system actually produced,
+how much calendar time it took, where the time went, what it cost, and which
+measurements are *not yet instrumented*.
+
+This exists because the first 100x proposal was rejected on baseline grounds:
+the numerator counted "any mp4 produced" (including provider smoke tests) and
+the denominator excluded the idle time between projects. Both are fixed here by
+making every predicate explicit and auditable.
+
+Definitions (all printed with the report so a reader can challenge them):
+
+  window          first to last event timestamp across all projects
+  active time     per project, time inside event sessions separated by
+                  ``--session-gap-min`` (default 30); also a union across
+                  projects so overlapping work is not double counted
+  accepted        a project that has a render, a completed ``compose``
+                  checkpoint, and — when a ``publish`` checkpoint exists —
+                  a completed publish with ``human_approved: true``
+  production      accepted minus projects matching a probe pattern
+
+Measurement gaps are reported as gaps, never guessed:
+  * events written before 2026-12-08 carry no ``failure_kind`` /
+    ``request_fingerprint`` / ``cost_source``; the report shows coverage so old
+    and new data are never silently mixed
+  * ``request_fingerprint`` is structural (path strings, not file content), so
+    "fingerprint reuse" is an upper bound on resubmissions; confirmed
+    duplicates only come from ``artifacts/generation_jobs.json``
+  * ``cost_usd == 0`` is counted as "not reported" unless ``cost_source`` says
+    otherwise
+  * sums use depth 0 only: selector wrappers would otherwise double-book cost
+    and tool time
+
+Usage:
+    python scripts/throughput_baseline.py
+    python scripts/throughput_baseline.py --json-out baseline.json
+    python scripts/throughput_baseline.py --include-probes
+    python scripts/throughput_baseline.py --probe-pattern "molica-*,holopix-*"
+
+Exit codes: 0 report produced, 2 no events found (nothing to measure).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import statistics
+import sys
+from dataclasses import asdict, dataclass, field
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Iterable, Optional
+
+MEDIA_SUFFIXES = {
+    ".mp4", ".mov", ".webm", ".mkv",
+    ".png", ".jpg", ".jpeg", ".webp", ".gif",
+    ".mp3", ".wav", ".m4a", ".flac", ".ogg",
+}
+
+#: Provider smoke tests and harness probes. Reported separately, never mixed
+#: into production throughput. Override with --probe-pattern.
+DEFAULT_PROBE_PATTERNS = (
+    "_selftest",
+    "backlot-demo-run",
+    "*-e2e*",
+    "*-flow-check*",
+    "holopix-*",
+    "molica-LIVE*",
+    "molica-cinematic-*",
+    "molica_selector_demo",
+    "molica-two-scene",
+    "short-drama-01",
+)
+
+
+# --------------------------------------------------------------------------
+# small helpers
+# --------------------------------------------------------------------------
+
+def is_depth_zero(event: dict[str, Any]) -> bool:
+    """Top-level call. Nested provider calls under a selector are depth >= 1."""
+    return event.get("depth") in (None, 0)
+
+
+def parse_ts(value: str) -> Optional[datetime]:
+    try:
+        return datetime.fromisoformat(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def matches_any(name: str, patterns: Iterable[str]) -> Optional[str]:
+    from fnmatch import fnmatch
+
+    for pattern in patterns:
+        if fnmatch(name, pattern):
+            return pattern
+    return None
+
+
+def session_spans(times: list[datetime], gap_seconds: float) -> list[tuple[datetime, datetime]]:
+    """Split sorted timestamps into sessions; a session ends after a quiet gap."""
+    if not times:
+        return []
+    spans: list[tuple[datetime, datetime]] = []
+    start = prev = times[0]
+    for ts in times[1:]:
+        if (ts - prev).total_seconds() > gap_seconds:
+            spans.append((start, prev))
+            start = ts
+        prev = ts
+    spans.append((start, prev))
+    return spans
+
+
+def merge_spans(spans: list[tuple[datetime, datetime]]) -> list[tuple[datetime, datetime]]:
+    """Union of intervals so concurrent projects are not double counted."""
+    if not spans:
+        return []
+    ordered = sorted(spans)
+    merged = [ordered[0]]
+    for start, end in ordered[1:]:
+        last_start, last_end = merged[-1]
+        if start <= last_end:
+            merged[-1] = (last_start, max(last_end, end))
+        else:
+            merged.append((start, end))
+    return merged
+
+
+def span_seconds(spans: Iterable[tuple[datetime, datetime]]) -> float:
+    return sum((end - start).total_seconds() for start, end in spans)
+
+
+def human_hours(seconds: float) -> float:
+    return round(seconds / 3600.0, 2)
+
+
+def _format_counts(counts: dict[str, int]) -> str:
+    return ", ".join(f"{key}={value}" for key, value in counts.items()) or "n/a"
+
+
+def _merge_counts(counts: Iterable[dict[str, int]]) -> dict[str, int]:
+    merged: dict[str, int] = {}
+    for row in counts:
+        for key, value in row.items():
+            merged[key] = merged.get(key, 0) + int(value)
+    return dict(sorted(merged.items(), key=lambda kv: -kv[1]))
+
+
+def read_json(path: Path) -> Optional[dict[str, Any]]:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def read_jsonl(path: Path) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    try:
+        with path.open(encoding="utf-8") as handle:
+            for line in handle:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    row = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if isinstance(row, dict):
+                    rows.append(row)
+    except OSError:
+        return []
+    return rows
+
+
+def dir_bytes(path: Path, suffixes: set[str]) -> tuple[int, int]:
+    total = count = 0
+    if not path.is_dir():
+        return 0, 0
+    for item in path.rglob("*"):
+        if not item.is_file() or item.suffix.lower() not in suffixes:
+            continue
+        try:
+            total += item.stat().st_size
+        except OSError:
+            continue
+        count += 1
+    return total, count
+
+
+# --------------------------------------------------------------------------
+# per-project scan
+# --------------------------------------------------------------------------
+
+@dataclass
+class ProjectReport:
+    project_id: str
+    pipeline_type: str
+    probe_pattern: Optional[str]
+    has_events: bool
+    event_count: int
+    first_event: Optional[str]
+    last_event: Optional[str]
+    active_seconds: float
+    session_count: int
+    calls_started: int
+    calls_finished: int
+    calls_errored: int
+    calls_nested: int
+    calls_unfinished: int
+    calls_ok: int
+    calls_failed: int
+    calls_unknown: int
+    tool_seconds: float
+    tool_ok_seconds: float
+    tool_fail_seconds: float
+    tool_unknown_seconds: float
+    cost_usd_reported: float
+    calls_with_cost: int
+    path_reuse_starts: int
+    confirmed_duplicate_jobs: int
+    generation_jobs_present: bool
+    calls_with_fingerprint: int
+    fingerprint_reuse_starts: int
+    failure_kinds: dict[str, int]
+    cost_sources: dict[str, int]
+    stages_current: int
+    stages_archived: int
+    stages_with_history: int
+    compose_completed: bool
+    publish_present: bool
+    publish_completed: bool
+    publish_human_approved: Optional[bool]
+    render_files: int
+    render_bytes: int
+    media_files: int
+    media_bytes: int
+    accepted: bool
+    accepted_reason: str
+    production: bool
+
+
+def scan_project(project_dir: Path, gap_seconds: float, probes: tuple[str, ...]) -> ProjectReport:
+    project_id = project_dir.name
+    meta = read_json(project_dir / "project.json") or {}
+    pipeline_type = str(meta.get("pipeline_type") or "unknown")
+
+    events = read_jsonl(project_dir / "events.jsonl")
+    # Selector tools emit their own start/finish around the provider call they
+    # delegate to. Counting both double-books cost and tool time; the project's
+    # own contract is to sum paid work only at depth 0.
+    starts_all = [e for e in events if e.get("event") == "start"]
+    finishes_all = [e for e in events if e.get("event") == "finish"]
+    errors_all = [e for e in events if e.get("event") == "error"]
+    starts = [e for e in starts_all if is_depth_zero(e)]
+    finishes = [e for e in finishes_all if is_depth_zero(e)]
+    errors = [e for e in errors_all if is_depth_zero(e)]
+    times = sorted(t for t in (parse_ts(e.get("ts", "")) for e in events) if t)
+
+    spans = session_spans(times, gap_seconds)
+    active_seconds = span_seconds(spans)
+
+    tool_ok = tool_fail = tool_unknown = 0.0
+    calls_ok = calls_failed = calls_unknown = 0
+    calls_with_cost = 0
+    cost = 0.0
+    failure_kinds: dict[str, int] = {}
+    cost_sources: dict[str, int] = {}
+    for event in finishes:
+        duration = float(event.get("duration_s") or 0.0)
+        # Three states, not two: explicit true = pass, explicit false = failure,
+        # missing/None = unknown. An explicit failure_kind on a missing success
+        # wins (newer writers), otherwise the call is unknown rather than failed.
+        success = event.get("success")
+        if success is True:
+            calls_ok += 1
+            tool_ok += duration
+        elif success is False or event.get("failure_kind"):
+            calls_failed += 1
+            tool_fail += duration
+            kind = str(event.get("failure_kind") or "unrecorded")
+            failure_kinds[kind] = failure_kinds.get(kind, 0) + 1
+        else:
+            calls_unknown += 1
+            tool_unknown += duration
+        source = str(event.get("cost_source") or "unrecorded")
+        cost_sources[source] = cost_sources.get(source, 0) + 1
+        value = float(event.get("cost_usd") or 0.0)
+        if value > 0:
+            calls_with_cost += 1
+            cost += value
+
+    for event in errors:
+        kind = str(event.get("failure_kind") or "unrecorded")
+        failure_kinds[kind] = failure_kinds.get(kind, 0) + 1
+        source = str(event.get("cost_source") or "unrecorded")
+        cost_sources[source] = cost_sources.get(source, 0) + 1
+
+    # Request-identity reuse: the trustworthy duplicate signal once events
+    # carry a fingerprint. Calls from before instrumentation are counted as
+    # "no fingerprint" rather than silently treated as unique.
+    fp_counts: dict[str, int] = {}
+    for event in starts:
+        fp = event.get("request_fingerprint")
+        if fp:
+            fp_counts[str(fp)] = fp_counts.get(str(fp), 0) + 1
+    calls_with_fingerprint = sum(fp_counts.values())
+    fingerprint_reuse = sum(count - 1 for count in fp_counts.values() if count > 1)
+
+    path_counts: dict[tuple[str, str], int] = {}
+    for event in starts:
+        key = (str(event.get("tool") or "?"), str(event.get("output_path") or ""))
+        path_counts[key] = path_counts.get(key, 0) + 1
+    path_reuse = sum(count - 1 for count in path_counts.values() if count > 1)
+
+    # Confirmed duplicates only where the job ledger exists and knows the
+    # request fingerprint. This is the only trustworthy duplicate measure.
+    jobs_path = project_dir / "artifacts" / "generation_jobs.json"
+    confirmed_dupes = 0
+    jobs_present = jobs_path.is_file()
+    if jobs_present:
+        try:
+            jobs = json.loads(jobs_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            jobs = []
+        if isinstance(jobs, list):
+            by_fp: dict[str, list[dict[str, Any]]] = {}
+            for job in jobs:
+                if not isinstance(job, dict):
+                    continue
+                fp = str(job.get("request_fingerprint") or "")
+                if fp:
+                    by_fp.setdefault(fp, []).append(job)
+            submitted = {
+                "submitted", "processing", "recovered", "completed",
+                "reviewed", "accepted",
+            }
+            confirmed_dupes = 0
+            for items in by_fp.values():
+                if len(items) < 2 or not all(j.get("state") in submitted for j in items):
+                    continue
+                # idempotency_key is stable per (content, attempt). Two live
+                # records sharing it are the same attempt submitted twice;
+                # distinct keys are legal retries and must not count.
+                by_key: dict[str, int] = {}
+                for job in items:
+                    key = str(job.get("idempotency_key") or "")
+                    if not key:
+                        continue  # no identity: cannot prove a duplicate
+                    by_key[key] = by_key.get(key, 0) + 1
+                confirmed_dupes += sum(count - 1 for count in by_key.values() if count > 1)
+
+    current = sorted(project_dir.glob("checkpoint_*.json"))
+    archived = sorted((project_dir / "history").glob("checkpoint_*.json")) if (project_dir / "history").is_dir() else []
+
+    def stage_status(path: Path) -> tuple[dict[str, Any], bool]:
+        data = read_json(path) or {}
+        return data, data.get("status") == "completed"
+
+    compose_completed = False
+    publish_present = False
+    publish_completed = False
+    publish_approved: Optional[bool] = None
+    stages_with_history = 0
+    history_stages: set[str] = set()
+    for path in current:
+        data, completed = stage_status(path)
+        if data.get("stage") == "compose" and completed:
+            compose_completed = True
+        if data.get("stage") == "publish":
+            publish_present = True
+            publish_completed = completed
+            publish_approved = data.get("human_approved") is True
+    for path in archived:
+        data = read_json(path) or {}
+        stage = str(data.get("stage") or "")
+        if stage:
+            history_stages.add(stage)
+    stages_with_history = len(history_stages)
+
+    renders = project_dir / "renders"
+    render_bytes, render_files = dir_bytes(renders, {".mp4", ".mov", ".webm"})
+    # Whole project tree: intermediates outside assets/ still consume disk.
+    media_bytes, media_files = dir_bytes(project_dir, MEDIA_SUFFIXES)
+
+    accepted = False
+    if render_files == 0:
+        reason = "no render"
+    elif not compose_completed:
+        reason = "compose not completed"
+    elif publish_present and not publish_completed:
+        reason = "publish not completed"
+    elif publish_present and publish_approved is not True:
+        reason = "publish not human-approved"
+    else:
+        accepted = True
+        reason = "publish gate passed" if publish_present else "compose only (no publish stage)"
+
+    probe = matches_any(project_id, probes)
+
+    return ProjectReport(
+        project_id=project_id,
+        pipeline_type=pipeline_type,
+        probe_pattern=probe,
+        has_events=bool(events),
+        event_count=len(events),
+        first_event=times[0].isoformat() if times else None,
+        last_event=times[-1].isoformat() if times else None,
+        active_seconds=round(active_seconds, 2),
+        session_count=len(spans),
+        calls_started=len(starts),
+        calls_finished=len(finishes),
+        calls_errored=len(errors),
+        calls_nested=len(starts_all) - len(starts),
+        calls_unfinished=len(starts) - len(finishes) - len(errors),
+        calls_ok=calls_ok,
+        calls_failed=calls_failed,
+        calls_unknown=calls_unknown,
+        tool_seconds=round(tool_ok + tool_fail + tool_unknown, 2),
+        tool_ok_seconds=round(tool_ok, 2),
+        tool_fail_seconds=round(tool_fail, 2),
+        tool_unknown_seconds=round(tool_unknown, 2),
+        cost_usd_reported=round(cost, 4),
+        calls_with_cost=calls_with_cost,
+        path_reuse_starts=path_reuse,
+        confirmed_duplicate_jobs=confirmed_dupes,
+        generation_jobs_present=jobs_present,
+        calls_with_fingerprint=calls_with_fingerprint,
+        fingerprint_reuse_starts=fingerprint_reuse,
+        failure_kinds=dict(sorted(failure_kinds.items(), key=lambda kv: -kv[1])),
+        cost_sources=dict(sorted(cost_sources.items(), key=lambda kv: -kv[1])),
+        stages_current=len(current),
+        stages_archived=len(archived),
+        stages_with_history=stages_with_history,
+        compose_completed=compose_completed,
+        publish_present=publish_present,
+        publish_completed=publish_completed,
+        publish_human_approved=publish_approved,
+        render_files=render_files,
+        render_bytes=render_bytes,
+        media_files=media_files,
+        media_bytes=media_bytes,
+        accepted=accepted,
+        accepted_reason=reason,
+        production=accepted and probe is None,
+    )
+
+
+# --------------------------------------------------------------------------
+# aggregate
+# --------------------------------------------------------------------------
+
+def _storage_projection(
+    projects_dir: Path,
+    per_accepted_bytes: Optional[float],
+    observed_gb_per_day: Optional[float],
+    target_per_day: float,
+) -> dict[str, Any]:
+    """Disk headroom against the measured per-video footprint.
+
+    Deliberately reports days-to-full instead of a monthly estimate: the
+    constraint is the disk that exists, not a hypothetical month.
+    """
+    try:
+        usage = __import__("shutil").disk_usage(projects_dir)
+        free_gb = usage.free / 1e9
+    except OSError:
+        return {"disk_free_gb": None, "days_until_full_current": None, "days_until_full_target": None}
+
+    out: dict[str, Any] = {"disk_free_gb": round(free_gb, 1)}
+    if observed_gb_per_day:
+        out["gb_per_day_current"] = round(observed_gb_per_day, 2)
+        out["days_until_full_current"] = round(free_gb / observed_gb_per_day, 1) if observed_gb_per_day else None
+    else:
+        out["gb_per_day_current"] = None
+        out["days_until_full_current"] = None
+    if per_accepted_bytes:
+        target_gb_per_day = per_accepted_bytes * target_per_day / 1e9
+        out["gb_per_day_target"] = round(target_gb_per_day, 2)
+        out["days_until_full_target"] = round(free_gb / target_gb_per_day, 1) if target_gb_per_day else None
+    else:
+        out["gb_per_day_target"] = None
+        out["days_until_full_target"] = None
+    return out
+
+
+def build_report(
+    projects_dir: Path,
+    gap_minutes: float,
+    probes: tuple[str, ...],
+    target_per_day: float = 82.0,
+) -> dict[str, Any]:
+    reports: list[ProjectReport] = []
+    all_spans: list[tuple[datetime, datetime]] = []
+    for project_dir in sorted(p for p in projects_dir.iterdir() if p.is_dir()):
+        report = scan_project(project_dir, gap_minutes * 60.0, probes)
+        reports.append(report)
+        events = read_jsonl(project_dir / "events.jsonl")
+        times = sorted(t for t in (parse_ts(e.get("ts", "")) for e in events) if t)
+        all_spans.extend(session_spans(times, gap_minutes * 60.0))
+
+    with_events = [r for r in reports if r.has_events]
+    accepted = [r for r in with_events if r.accepted]
+    production = [r for r in with_events if r.production]
+
+    all_times = sorted(
+        t for r in with_events if r.first_event and r.last_event
+        for t in (parse_ts(r.first_event), parse_ts(r.last_event)) if t
+    )
+    window_seconds = (all_times[-1] - all_times[0]).total_seconds() if len(all_times) >= 2 else 0.0
+    window_days = window_seconds / 86400.0 if window_seconds else 0.0
+
+    union_spans = merge_spans(all_spans)
+    union_active = span_seconds(union_spans)
+    sum_active = sum(r.active_seconds for r in with_events)
+
+    calls = sum(r.calls_finished for r in with_events)
+    ok = sum(r.calls_ok for r in with_events)
+    failed = sum(r.calls_failed for r in with_events)
+    errored = sum(r.calls_errored for r in with_events)
+    unknown = sum(r.calls_unknown for r in with_events)
+    failures = failed + errored
+    failure_kind_total = sum(sum(r.failure_kinds.values()) for r in with_events)
+    tool_ok = sum(r.tool_ok_seconds for r in with_events)
+    tool_fail = sum(r.tool_fail_seconds for r in with_events)
+    tool_unknown = sum(r.tool_unknown_seconds for r in with_events)
+    tool_total = tool_ok + tool_fail + tool_unknown
+    cost = sum(r.cost_usd_reported for r in with_events)
+    cost_calls = sum(r.calls_with_cost for r in with_events)
+
+    accepted_count = len(accepted)
+    production_count = len(production)
+    per_accepted_active = (sum(r.active_seconds for r in accepted) / accepted_count / 3600.0) if accepted_count else None
+    per_accepted_tool_ok = (sum(r.tool_ok_seconds for r in accepted) / accepted_count / 3600.0) if accepted_count else None
+    # Capacity numbers divide *all* consumption by accepted output, because
+    # probes and failed attempts also burn disk and money. The direct figures
+    # answer a different question: what a delivered video itself costs.
+    per_accepted_cost = (cost / accepted_count) if accepted_count else None
+    per_accepted_cost_direct = (sum(r.cost_usd_reported for r in accepted) / accepted_count) if accepted_count else None
+    per_accepted_media = (sum(r.media_bytes for r in with_events) / accepted_count) if accepted_count else None
+    per_accepted_media_direct = (sum(r.media_bytes for r in accepted) / accepted_count) if accepted_count else None
+
+    def throughput(count: int) -> Optional[float]:
+        return round(count / window_days, 3) if window_days else None
+
+    failure_by_tool: dict[str, dict[str, float]] = {}
+    for project_dir in sorted(p for p in projects_dir.iterdir() if p.is_dir()):
+        for event in read_jsonl(project_dir / "events.jsonl"):
+            if event.get("event") not in ("finish", "error") or not is_depth_zero(event):
+                continue
+            tool = str(event.get("tool") or "?")
+            row = failure_by_tool.setdefault(tool, {"calls": 0, "failures": 0, "seconds": 0.0, "fail_seconds": 0.0})
+            duration = float(event.get("duration_s") or 0.0)
+            row["calls"] += 1
+            row["seconds"] += duration
+            if (
+                event.get("event") == "error"
+                or event.get("success") is False
+                or event.get("failure_kind")
+            ):
+                row["failures"] += 1
+                row["fail_seconds"] += duration
+    for row in failure_by_tool.values():
+        row["failure_rate"] = round(row["failures"] / row["calls"], 3) if row["calls"] else 0.0
+        row["calls"] = int(row["calls"])
+        row["failures"] = int(row["failures"])
+        row["seconds"] = round(row["seconds"], 1)
+        row["fail_seconds"] = round(row["fail_seconds"], 1)
+
+    return {
+        "definitions": {
+            "session_gap_minutes": gap_minutes,
+            "probe_patterns": list(probes),
+            "accepted": "render > 0 AND compose completed AND (publish absent OR publish completed+human_approved)",
+            "production": "accepted AND project name does not match a probe pattern",
+            "depth": "sums use depth in (None, 0); nested provider calls under a selector are excluded",
+            "success": "explicit true = pass; explicit false or a failure_kind = failure; "
+                       "missing/None = unknown (its own bucket, not a failure)",
+        },
+        "window": {
+            "first_event": all_times[0].isoformat() if all_times else None,
+            "last_event": all_times[-1].isoformat() if all_times else None,
+            "days": round(window_days, 2),
+            "hours": round(window_seconds / 3600.0, 1),
+        },
+        "counts": {
+            "projects_total": len(reports),
+            "projects_with_events": len(with_events),
+            "projects_with_render": sum(1 for r in with_events if r.render_files),
+            "accepted": accepted_count,
+            "production": production_count,
+            "probe_accepted": accepted_count - production_count,
+        },
+        "time": {
+            "active_hours_sum": human_hours(sum_active),
+            "active_hours_union": human_hours(union_active),
+            "tool_hours": human_hours(tool_total),
+            "tool_ok_hours": human_hours(tool_ok),
+            "tool_fail_hours": human_hours(tool_fail),
+            "tool_unknown_hours": human_hours(tool_unknown),
+            "utilization_union": round(union_active / window_seconds, 4) if window_seconds else None,
+            "utilization_sum": round(sum_active / window_seconds, 4) if window_seconds else None,
+            "tool_share_of_active": round(tool_total / union_active, 4) if union_active else None,
+            "tool_share_of_calendar": round(tool_total / window_seconds, 4) if window_seconds else None,
+            "sessions": sum(r.session_count for r in with_events),
+            "avg_session_minutes": round(sum_active / max(1, sum(r.session_count for r in with_events)) / 60.0, 1),
+        },
+        "throughput": {
+            "accepted_per_day": throughput(accepted_count),
+            "production_per_day": throughput(production_count),
+            "active_hours_per_accepted": round(per_accepted_active, 2) if per_accepted_active is not None else None,
+            "tool_ok_hours_per_accepted": round(per_accepted_tool_ok, 2) if per_accepted_tool_ok is not None else None,
+        },
+        "tools": {
+            "calls_finished": calls,
+            "calls_errored": errored,
+            "calls_failed": failed,
+            "calls_unknown": unknown,
+            "calls_nested": sum(r.calls_nested for r in with_events),
+            "calls_unfinished": sum(r.calls_unfinished for r in with_events),
+            "failures": failures,
+            "failure_rate": round(failures / (calls + errored), 4) if (calls + errored) else None,
+            "failure_kinds": _merge_counts(r.failure_kinds for r in with_events),
+            "failure_kind_total": failure_kind_total,
+            "calls_ok": ok,
+            # A real partition invariant: every finish must land in exactly
+            # one of ok / failed / unknown.
+            "partition_consistent": (ok + failed + unknown) == calls,
+            "path_reuse_starts": sum(r.path_reuse_starts for r in with_events),
+            "confirmed_duplicate_jobs": sum(r.confirmed_duplicate_jobs for r in with_events),
+            "projects_with_job_ledger": sum(1 for r in with_events if r.generation_jobs_present),
+            "calls_with_fingerprint": sum(r.calls_with_fingerprint for r in with_events),
+            "fingerprint_coverage": round(
+                sum(r.calls_with_fingerprint for r in with_events)
+                / max(1, sum(r.calls_started for r in with_events)),
+                4,
+            ),
+            "fingerprint_reuse_starts": sum(r.fingerprint_reuse_starts for r in with_events),
+            "fingerprint_basis": "structural (path strings, not file content); upper bound on resubmissions",
+            "by_tool": dict(sorted(failure_by_tool.items(), key=lambda kv: -kv[1]["seconds"])),
+        },
+        "cost": {
+            "usd_reported": round(cost, 4),
+            "calls_with_cost": cost_calls,
+            "calls_finished": calls,
+            "cost_coverage": round(cost_calls / calls, 4) if calls else None,
+            "by_source": _merge_counts(r.cost_sources for r in with_events),
+            "usd_per_accepted": round(per_accepted_cost, 4) if per_accepted_cost is not None else None,
+            "usd_per_accepted_direct": round(per_accepted_cost_direct, 4) if per_accepted_cost_direct is not None else None,
+            "note": "depth-0 calls only (selector wrappers excluded); cost_usd==0 is 'not reported', not 'free'; agent tokens are absent",
+        },
+        "storage": {
+            "media_bytes": sum(r.media_bytes for r in with_events),
+            "media_files": sum(r.media_files for r in with_events),
+            "render_bytes": sum(r.render_bytes for r in with_events),
+            "render_files": sum(r.render_files for r in with_events),
+            "gb_per_accepted": round(per_accepted_media / 1e9, 3) if per_accepted_media else None,
+            "gb_per_accepted_direct": round(per_accepted_media_direct / 1e9, 3) if per_accepted_media_direct else None,
+            **_storage_projection(
+                projects_dir,
+                per_accepted_media,
+                (sum(r.media_bytes for r in with_events) / window_days / 1e9) if window_days else None,
+                target_per_day,
+            ),
+        },
+        "rework": {
+            "stages_current": sum(r.stages_current for r in with_events),
+            "stages_archived": sum(r.stages_archived for r in with_events),
+            "versioning_rate": round(
+                sum(r.stages_archived for r in with_events)
+                / max(1, sum(r.stages_current + r.stages_archived for r in with_events)),
+                3,
+            ),
+            "note": "history contains protocol transitions (in_progress->completed). This is versioning, not waste.",
+        },
+        "measurement_gaps": [
+            "failure_kind / request_fingerprint / cost_source were added on 2026-12-08; "
+            "events written before that report them as 'unrecorded'. Coverage is shown above.",
+            "events carry no prompt/model params: cache-hit potential cannot be measured from events",
+            "agent inference tokens are not recorded anywhere in projects/",
+            "cost_usd==0 on remote providers is still ambiguous where cost_source is 'unreported'",
+        ],
+        "projects": [asdict(r) for r in reports],
+    }
+
+
+# --------------------------------------------------------------------------
+# markdown
+# --------------------------------------------------------------------------
+
+def render_markdown(report: dict[str, Any], include_probes: bool) -> str:
+    w, c, t = report["window"], report["counts"], report["time"]
+    tp, tools, cost, storage = report["throughput"], report["tools"], report["cost"], report["storage"]
+
+    def fmt(value: Any, suffix: str = "") -> str:
+        return "n/a" if value is None else f"{value}{suffix}"
+
+    def pct(value: Optional[float]) -> str:
+        return "n/a" if value is None else f"{round(value * 100, 2)}%"
+
+    lines = [
+        "# OpenMontage throughput baseline",
+        "",
+        f"Window: {w['first_event']} -> {w['last_event']} ({w['days']} days)",
+        "",
+        "## Output",
+        "",
+        "| metric | value |",
+        "|---|---|",
+        f"| projects (total / with events) | {c['projects_total']} / {c['projects_with_events']} |",
+        f"| projects with render | {c['projects_with_render']} |",
+        f"| accepted (predicate) | {c['accepted']} |",
+        f"| production (accepted minus probes) | {c['production']} |",
+        f"| accepted / day | {fmt(tp['accepted_per_day'])} |",
+        f"| production / day | {fmt(tp['production_per_day'])} |",
+        f"| active hours per accepted | {fmt(tp['active_hours_per_accepted'], ' h')} |",
+        f"| successful tool hours per accepted | {fmt(tp['tool_ok_hours_per_accepted'], ' h')} |",
+        "",
+        "## Where the time goes",
+        "",
+        "| metric | value |",
+        "|---|---|",
+        f"| active hours (union of sessions) | {fmt(t['active_hours_union'], ' h')} |",
+        f"| active hours (sum, overlaps double-counted) | {fmt(t['active_hours_sum'], ' h')} |",
+        f"| tool hours (ok / fail / unknown) | {fmt(t['tool_ok_hours'])} / {fmt(t['tool_fail_hours'])} / "
+        f"{fmt(t['tool_unknown_hours'])} |",
+        f"| utilization (union / calendar) | {pct(t['utilization_union'])} |",
+        f"| tool share of active | {pct(t['tool_share_of_active'])} |",
+        f"| tool share of calendar | {pct(t['tool_share_of_calendar'])} |",
+        f"| sessions / avg session | {t['sessions']} / {fmt(t['avg_session_minutes'], ' min')} |",
+        "",
+        "## Reliability",
+        "",
+        "| metric | value |",
+        "|---|---|",
+        f"| finished / errored / unknown / unfinished (depth 0) | {tools['calls_finished']} / "
+        f"{tools['calls_errored']} / {tools['calls_unknown']} / {tools['calls_unfinished']} |",
+        f"| nested calls excluded (depth >= 1) | {tools['calls_nested']} |",
+        f"| failures (finished=false + errored) | {tools['failures']} "
+        f"({pct(tools['failure_rate'])}) |",
+        f"| failure-kind rows (equals failures by construction) | {tools['failure_kind_total']} |",
+        f"| ok + failed + unknown == finished | "
+        f"{'yes' if tools['partition_consistent'] else 'NO'} |",
+        f"| path reuse (upper bound) | {tools['path_reuse_starts']} |",
+        f"| confirmed duplicate jobs | {tools['confirmed_duplicate_jobs']} "
+        f"(ledger present in {tools['projects_with_job_ledger']} projects) |",
+        f"| calls with request fingerprint | {tools['calls_with_fingerprint']} "
+        f"({pct(tools['fingerprint_coverage'])}) |",
+        f"| fingerprint reuse (path-identical, upper bound) | {tools['fingerprint_reuse_starts']} |",
+        f"| failure kinds | {_format_counts(tools['failure_kinds'])} |",
+        "",
+        "## Cost and storage",
+        "",
+        "| metric | value |",
+        "|---|---|",
+        f"| reported cost | ${cost['usd_reported']} |",
+        f"| cost coverage | {pct(cost['cost_coverage'])} of finished calls report >0 |",
+        f"| cost sources | {_format_counts(cost.get('by_source') or {})} |",
+        f"| cost per accepted (all spend / accepted) | {fmt(cost['usd_per_accepted'])} |",
+        f"| cost per accepted (accepted projects only) | {fmt(cost['usd_per_accepted_direct'])} |",
+        f"| media | {storage['media_files']} files / {round(storage['media_bytes'] / 1e9, 2)} GB |",
+        f"| GB per accepted (all media / accepted) | {fmt(storage['gb_per_accepted'])} |",
+        f"| GB per accepted (accepted projects only) | {fmt(storage['gb_per_accepted_direct'])} |",
+        f"| disk free | {fmt(storage.get('disk_free_gb'), ' GB')} |",
+        f"| days until full at current rate | {fmt(storage.get('days_until_full_current'))} |",
+        f"| days until full at target rate | {fmt(storage.get('days_until_full_target'))} |",
+        "",
+        "## Versioning",
+        "",
+        f"| current / archived stage versions | {report['rework']['stages_current']} / {report['rework']['stages_archived']} |",
+        f"| versioning rate | {pct(report['rework']['versioning_rate'])} |",
+        f"| note | {report['rework']['note']} |",
+        "",
+        "## Top tools by time",
+        "",
+        "| tool | calls | failures | hours | fail hours |",
+        "|---|---|---|---|---|",
+    ]
+    for name, row in list(tools["by_tool"].items())[:15]:
+        lines.append(
+            f"| {name} | {row['calls']} | {row['failures']} | {round(row['seconds'] / 3600, 2)} | "
+            f"{round(row['fail_seconds'] / 3600, 2)} |"
+        )
+
+    lines += ["", "## Projects", "", "| project | pipeline | accepted | production | active h | tool ok h | calls | fail |", "|---|---|---|---|---|---|---|---|"]
+    rows = [p for p in report["projects"] if p["has_events"]]
+    if not include_probes:
+        rows = [p for p in rows if p["probe_pattern"] is None]
+    for p in sorted(rows, key=lambda r: -r["active_seconds"]):
+        lines.append(
+            f"| {p['project_id']} | {p['pipeline_type']} | {p['accepted']} | {p['production']} | "
+            f"{round(p['active_seconds'] / 3600, 2)} | {round(p['tool_ok_seconds'] / 3600, 2)} | "
+            f"{p['calls_finished']} | {p['calls_failed']} |"
+        )
+
+    lines += ["", "## Measurement gaps (not estimated)", ""]
+    lines += [f"- {gap}" for gap in report["measurement_gaps"]]
+    return "\n".join(lines) + "\n"
+
+
+# --------------------------------------------------------------------------
+# main
+# --------------------------------------------------------------------------
+
+def main(argv: Optional[list[str]] = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--projects-dir", default="projects", help="projects directory (default: projects)")
+    parser.add_argument("--session-gap-min", type=float, default=30.0, help="quiet gap that ends a session")
+    parser.add_argument("--probe-pattern", default=",".join(DEFAULT_PROBE_PATTERNS),
+                        help="comma-separated fnmatch patterns for smoke tests/probes")
+    parser.add_argument("--include-probes", action="store_true", help="include probe projects in the markdown table")
+    parser.add_argument("--target-per-day", type=float, default=82.0,
+                        help="output rate used only for the storage projection (default: 82)")
+    parser.add_argument("--json-out", help="write the full report as JSON to this path")
+    args = parser.parse_args(argv)
+
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+
+    projects_dir = Path(args.projects_dir)
+    if not projects_dir.is_dir():
+        print(f"no such directory: {projects_dir}", file=sys.stderr)
+        return 2
+
+    probes = tuple(p.strip() for p in args.probe_pattern.split(",") if p.strip())
+    report = build_report(projects_dir, args.session_gap_min, probes, args.target_per_day)
+
+    if not report["counts"]["projects_with_events"]:
+        print("no events found; nothing to measure", file=sys.stderr)
+        return 2
+
+    if args.json_out:
+        Path(args.json_out).write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    print(render_markdown(report, args.include_probes))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
