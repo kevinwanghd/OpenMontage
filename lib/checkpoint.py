@@ -281,6 +281,40 @@ def _review_blocking(pipeline_type: Optional[str]) -> bool:
     return manifest.get("review_blocking") is True
 
 
+def _review_required(pipeline_type: Optional[str], stage: str) -> bool:
+    """True when the stage itself declares a reviewer PASS requirement.
+
+    ``review_blocking`` says the pipeline *has* blocking semantics; it does not
+    mean every stage (planning, casting, delivery) carries a reviewer payload.
+    Only stages that declare ``review_required: true`` need one on completed,
+    which keeps human approvals of non-review stages working.
+    """
+    if not pipeline_type or pipeline_type == "unknown":
+        return False
+    from lib.pipeline_loader import load_pipeline_readonly
+    try:
+        manifest = load_pipeline_readonly(pipeline_type)
+    except FileNotFoundError:
+        raise CheckpointValidationError(
+            f"Unknown pipeline_type {pipeline_type!r} — cannot resolve whether "
+            f"stage {stage!r} requires a review. Fix the pipeline name."
+        )
+    except Exception as exc:
+        import logging
+        logging.getLogger(__name__).warning(
+            "Review requirement unavailable for pipeline %r (%s) — treating "
+            "stage %r as not requiring a review payload.",
+            pipeline_type, exc, stage,
+        )
+        return False
+    if manifest.get("review_blocking") is not True:
+        return False
+    for item in manifest.get("stages") or []:
+        if isinstance(item, dict) and item.get("name") == stage:
+            return item.get("review_required") is True
+    return False
+
+
 def _p0_review_findings(review: Optional[dict]) -> list[dict]:
     """P0 findings carried by a review payload (v2.7 GATE-01).
 
@@ -619,6 +653,27 @@ def write_checkpoint(
                     f"GENERATION BLOCK VIOLATION: {len(findings)} problem(s). "
                     f"First: scene {first.get('scene')} — {first.get('issue')}"
                 )
+
+    # --- Review presence gate (CARD-T03) ---
+    # Before this, a stage that requires a reviewer PASS could write
+    # `completed` with review=None: the P0 gate below only inspected a payload
+    # that was already present, so "no review at all" silently passed. The
+    # manifest promises a PASS for stages declaring review_required; completed
+    # without any review is the same violation as a P0 finding, not a legacy
+    # shape to tolerate.
+    if _review_required(pipeline_type, stage) and status == "completed":
+        if review is None or (isinstance(review, dict) and not review):
+            raise CheckpointValidationError(
+                f"REVIEW VIOLATION: stage {stage!r} declares review_required and "
+                f"cannot be written as status='completed' without a review "
+                f"payload. Run the reviewer, fix any P0 findings, then pass the "
+                f"review result to write_checkpoint()."
+            )
+        if not isinstance(review, dict):
+            raise CheckpointValidationError(
+                f"REVIEW VIOLATION: stage {stage!r} review must be a dict, got "
+                f"{type(review).__name__}."
+            )
 
     _enforce_stage_prerequisites(
         pipeline_dir,

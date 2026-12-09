@@ -221,6 +221,8 @@ class PixVerseClient:
 
 class PixVerseVideo(BaseTool):
     name = "pixverse_video"
+    ledger_managed = "explicit"
+    submission_state_supported = True
     version = "0.1.0"
     tier = ToolTier.GENERATE
     capability = "video_generation"

@@ -964,6 +964,7 @@ def _cmd_checkpoint_approve(args: argparse.Namespace) -> int:
         checkpoint_policy=checkpoint.get("checkpoint_policy") or "manual_all",
         human_approval_required=True,
         human_approved=True,
+        review=checkpoint.get("review"),
         cost_snapshot=checkpoint.get("cost_snapshot"),
         metadata=metadata,
     )

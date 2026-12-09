@@ -206,6 +206,11 @@
             },
             "description": "What the reviewer checks after this stage"
           },
+          "review_required": {
+            "type": "boolean",
+            "default": false,
+            "description": "Completed requires a reviewer PASS payload for this stage"
+          },
           "checkpoint_required": {
             "type": "boolean",
             "default": true

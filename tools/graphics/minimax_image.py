@@ -44,6 +44,8 @@ REGION_BASE_URLS = {
 
 class MiniMaxImage(BaseTool):
     name = "minimax_image"
+    ledger_managed = "explicit"
+    submission_state_supported = True
     version = "0.1.0"
     tier = ToolTier.GENERATE
     capability = "image_generation"

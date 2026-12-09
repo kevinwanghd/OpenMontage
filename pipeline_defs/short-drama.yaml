@@ -186,6 +186,7 @@ stages:
 
   - name: shot_gen
     skill: pipelines/short-drama/shot-gen-director
+    review_required: true
     required_artifacts_in:
       - asset_manifest
       - scene_plan
