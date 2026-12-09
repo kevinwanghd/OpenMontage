@@ -21,6 +21,28 @@ Definitions (all printed with the report so a reader can challenge them):
                   a completed publish with ``human_approved: true``
   production      accepted minus projects matching a probe pattern
 
+When the append-only acceptance ledger (``projects/_acceptance/ledger.jsonl``)
+exists, it is the authority:
+
+* the accepted / production window comes from the ledger's ``accepted_at``
+  min/max — the disk event window is reported next to it, marked as
+  non-canonical;
+* ``accepted`` is lineage-deduplicated (variants of one source plan count
+  once); ``accepted_deliverables`` counts the distinct project ids;
+* the per-accepted metrics divide by the population they are measured on
+  (accepted projects that still have disk state) — the frozen accepted count
+  stays the north-star number;
+* the ledger is *complete* when every terminal, non-probe project that
+  satisfies accepted-v1 on disk is in the ledger. A project whose pipeline
+  still owes a publish decision is in production (``pending_accept``) and does
+  not block; a probe is not a deliverable. An incomplete ledger reports
+  ``accepted_per_day`` as ``null``, ``ledger_complete=false``, a warning on
+  stderr and exit code 3 — an empty or partial ledger never reports
+  throughput silently.
+
+A corrupt ledger is an error as well — this script refuses to fall back to the
+disk scan.
+
 Measurement gaps are reported as gaps, never guessed:
   * events written before 2026-12-08 carry no ``failure_kind`` /
     ``request_fingerprint`` / ``cost_source``; the report shows coverage so old
@@ -39,7 +61,9 @@ Usage:
     python scripts/throughput_baseline.py --include-probes
     python scripts/throughput_baseline.py --probe-pattern "molica-*,holopix-*"
 
-Exit codes: 0 report produced, 2 no events found (nothing to measure).
+Exit codes: 0 report produced, 2 no events found (nothing to measure),
+3 the acceptance ledger is corrupt or incomplete (never a silent fallback to a
+disk scan, never a silent throughput number).
 """
 
 from __future__ import annotations
@@ -53,6 +77,25 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Iterable, Optional
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from lib.acceptance_ledger import (  # noqa: E402  (path set up above)
+    LEDGER_DIR_NAME,
+    PREDICATE_VERSION,
+    PROBE_PATTERNS,
+    PROBE_VERSION,
+    RENDER_SUFFIXES,
+    AcceptanceLedger,
+    LedgerCorruptError,
+    ProjectIdentityError,
+    acceptance_finality,
+    evaluate_predicate as evaluate_accepted,
+    find_render,
+    ledger_counts,
+    normalize_ts,
+    resolve_project_id,
+)
+
 MEDIA_SUFFIXES = {
     ".mp4", ".mov", ".webm", ".mkv",
     ".png", ".jpg", ".jpeg", ".webp", ".gif",
@@ -61,18 +104,9 @@ MEDIA_SUFFIXES = {
 
 #: Provider smoke tests and harness probes. Reported separately, never mixed
 #: into production throughput. Override with --probe-pattern.
-DEFAULT_PROBE_PATTERNS = (
-    "_selftest",
-    "backlot-demo-run",
-    "*-e2e*",
-    "*-flow-check*",
-    "holopix-*",
-    "molica-LIVE*",
-    "molica-cinematic-*",
-    "molica_selector_demo",
-    "molica-two-scene",
-    "short-drama-01",
-)
+#: Frozen as ``probes-v1`` by PRD §1.2; the acceptance ledger records the same
+#: version so a ledger entry can be traced to the pattern list that produced it.
+DEFAULT_PROBE_PATTERNS = PROBE_PATTERNS
 
 
 # --------------------------------------------------------------------------
@@ -85,10 +119,8 @@ def is_depth_zero(event: dict[str, Any]) -> bool:
 
 
 def parse_ts(value: str) -> Optional[datetime]:
-    try:
-        return datetime.fromisoformat(value)
-    except (TypeError, ValueError):
-        return None
+    """Parse a timestamp into aware UTC (naive input is read as UTC)."""
+    return normalize_ts(value)
 
 
 def matches_any(name: str, patterns: Iterable[str]) -> Optional[str]:
@@ -237,11 +269,44 @@ class ProjectReport:
     publish_human_approved: Optional[bool]
     render_files: int
     render_bytes: int
+    render_present: bool
     media_files: int
     media_bytes: int
     accepted: bool
     accepted_reason: str
     production: bool
+    publish_stage: Optional[bool]
+    publish_checkpoint: bool
+    acceptance_finality: str
+    id_mismatch: bool
+    probe_frozen_pattern: Optional[str]
+    ledger_status: str
+
+
+def _ledger_window(entries: list[Any]) -> dict[str, Any]:
+    """The throughput window of the frozen ledger: min/max ``accepted_at``.
+
+    The disk event window describes when work happened; the ledger window
+    describes when the accepted history was frozen. They are different
+    questions and only the second one belongs to accepted throughput.
+    """
+    stamps = sorted(
+        ts for ts in (parse_ts(getattr(entry, "accepted_at", "")) for entry in entries) if ts
+    )
+    if not stamps:
+        return {
+            "first_accepted_at": None,
+            "last_accepted_at": None,
+            "days": 0.0,
+            "hours": 0.0,
+        }
+    seconds = (stamps[-1] - stamps[0]).total_seconds()
+    return {
+        "first_accepted_at": stamps[0].isoformat(),
+        "last_accepted_at": stamps[-1].isoformat(),
+        "days": round(seconds / 86400.0, 4),
+        "hours": round(seconds / 3600.0, 2),
+    }
 
 
 def scan_project(project_dir: Path, gap_seconds: float, probes: tuple[str, ...]) -> ProjectReport:
@@ -383,24 +448,33 @@ def scan_project(project_dir: Path, gap_seconds: float, probes: tuple[str, ...])
     stages_with_history = len(history_stages)
 
     renders = project_dir / "renders"
-    render_bytes, render_files = dir_bytes(renders, {".mp4", ".mov", ".webm"})
+    # Same suffix set as the accepted predicate, and recursive like
+    # find_render: a render in a sub-directory is still a render.
+    render_bytes, render_files = dir_bytes(renders, set(RENDER_SUFFIXES))
     # Whole project tree: intermediates outside assets/ still consume disk.
     media_bytes, media_files = dir_bytes(project_dir, MEDIA_SUFFIXES)
 
-    accepted = False
-    if render_files == 0:
-        reason = "no render"
-    elif not compose_completed:
-        reason = "compose not completed"
-    elif publish_present and not publish_completed:
-        reason = "publish not completed"
-    elif publish_present and publish_approved is not True:
-        reason = "publish not human-approved"
-    else:
-        accepted = True
-        reason = "publish gate passed" if publish_present else "compose only (no publish stage)"
+    # The accepted predicate has exactly one implementation
+    # (lib.acceptance_ledger.evaluate_predicate). The baseline must never
+    # re-derive it: two implementations would drift and the ledger and the
+    # report would disagree about which projects are accepted. The predicate
+    # is evaluated without hashing the render — the hash is only needed when
+    # an entry is written to the ledger.
+    accepted, reason, _render = evaluate_accepted(project_dir)
+    render_present = find_render(project_dir) is not None
+
+    # Is the acceptance final, or is the project still in production? Only a
+    # terminal project can be "missing from the ledger"; a project whose
+    # pipeline still owes a publish decision is in production.
+    finality = acceptance_finality(project_dir, meta.get("pipeline_type"))
+    try:
+        resolve_project_id(project_dir)
+        id_mismatch = False
+    except ProjectIdentityError:
+        id_mismatch = True
 
     probe = matches_any(project_id, probes)
+    probe_frozen = matches_any(project_id, PROBE_PATTERNS)
 
     return ProjectReport(
         project_id=project_id,
@@ -442,11 +516,18 @@ def scan_project(project_dir: Path, gap_seconds: float, probes: tuple[str, ...])
         publish_human_approved=publish_approved,
         render_files=render_files,
         render_bytes=render_bytes,
+        render_present=render_present,
         media_files=media_files,
         media_bytes=media_bytes,
         accepted=accepted,
         accepted_reason=reason,
         production=accepted and probe is None,
+        publish_stage=finality["publish_stage"],
+        publish_checkpoint=finality["publish_checkpoint"],
+        acceptance_finality=finality["status"],
+        id_mismatch=id_mismatch,
+        probe_frozen_pattern=probe_frozen,
+        ledger_status="no-ledger",
     )
 
 
@@ -497,6 +578,9 @@ def build_report(
     reports: list[ProjectReport] = []
     all_spans: list[tuple[datetime, datetime]] = []
     for project_dir in sorted(p for p in projects_dir.iterdir() if p.is_dir()):
+        if project_dir.name == LEDGER_DIR_NAME:
+            # The acceptance ledger is not a project.
+            continue
         report = scan_project(project_dir, gap_minutes * 60.0, probes)
         reports.append(report)
         events = read_jsonl(project_dir / "events.jsonl")
@@ -504,8 +588,89 @@ def build_report(
         all_spans.extend(session_spans(times, gap_minutes * 60.0))
 
     with_events = [r for r in reports if r.has_events]
-    accepted = [r for r in with_events if r.accepted]
-    production = [r for r in with_events if r.production]
+    by_id = {r.project_id: r for r in reports}
+
+    # The ledger is the authority when it exists (CARD-T04). The disk
+    # predicate is still evaluated, but only to prove the ledger is complete:
+    # a project that satisfies accepted-v1 on disk and is missing from the
+    # ledger means the frozen history is incomplete.
+    ledger_state = ledger_counts(projects_dir)
+    ledger_present = bool(ledger_state["present"])
+    ledger_entries = ledger_state["ledger_entries"]
+    ledger_ids = set(ledger_state["project_ids"])
+    ledger_probe = ledger_state.get("member_probe_patterns") or {}
+    groups = ledger_state["groups"]
+    ledger_damage = ledger_state.get("state") or {}
+
+    if ledger_present:
+        # Completeness (P1-A): only a *terminal* accepted, non-probe project
+        # that is missing from the ledger blocks the report. A project whose
+        # pipeline still owes a publish decision is in production
+        # (pending_accept), and a probe is not a deliverable. A project whose
+        # finality cannot be proven (no pipeline type / unloadable manifest)
+        # is NOT waved through as "in production" — it blocks as
+        # unknown_finality.
+        missing_in_ledger: list[str] = []
+        pending_accept: list[str] = []
+        probe_not_ledgered: list[str] = []
+        id_mismatch_ids: list[str] = []
+        unknown_finality: list[str] = []
+        for row in reports:
+            if not row.accepted:
+                continue
+            if row.id_mismatch:
+                id_mismatch_ids.append(row.project_id)
+                continue
+            if row.probe_frozen_pattern is not None:
+                if row.project_id not in ledger_ids:
+                    probe_not_ledgered.append(row.project_id)
+                continue
+            if row.project_id not in ledger_ids:
+                if row.acceptance_finality == "pending":
+                    pending_accept.append(row.project_id)
+                elif row.acceptance_finality == "unknown":
+                    unknown_finality.append(row.project_id)
+                else:
+                    missing_in_ledger.append(row.project_id)
+            elif row.acceptance_finality == "pending":
+                pending_accept.append(row.project_id)
+        # An empty ledger has frozen nothing: it cannot report throughput.
+        ledger_complete = bool(ledger_entries) and not missing_in_ledger and not unknown_finality
+        for report_row in reports:
+            in_ledger = report_row.project_id in ledger_ids
+            # The frozen ledger decides whether the project is accepted; the
+            # disk reason is kept as-is and the ledger state is reported
+            # separately so the two never overwrite each other.
+            report_row.accepted = in_ledger
+            report_row.ledger_status = "in-ledger" if in_ledger else "not-in-ledger"
+            # The row's production flag uses the same probe list as
+            # counts.production: the frozen list of the entry's probe_version.
+            frozen_probe = ledger_probe.get(report_row.project_id)
+            report_row.production = in_ledger and frozen_probe is None
+        # Same population as the metric denominator (P1-B): one representative
+        # per lineage root. A representative that is gone from disk contributes
+        # no time and no cost, and is reported as accepted_without_disk_state.
+        population = [
+            by_id[group["representative"]]
+            for group in groups
+            if group["representative"] in by_id
+        ]
+        accepted_count = len(groups)
+        production_count = int(ledger_state["production"])
+        accepted_deliverables = int(ledger_state["accepted_deliverables"])
+        ledger_window = _ledger_window(ledger_entries)
+    else:
+        missing_in_ledger = []
+        pending_accept = []
+        probe_not_ledgered = []
+        id_mismatch_ids = [r.project_id for r in reports if r.id_mismatch]
+        unknown_finality = []
+        ledger_complete = None
+        population = [r for r in with_events if r.accepted]
+        accepted_count = len(population)
+        production_count = len([r for r in with_events if r.production])
+        accepted_deliverables = accepted_count
+        ledger_window = None
 
     all_times = sorted(
         t for r in with_events if r.first_event and r.last_event
@@ -513,6 +678,10 @@ def build_report(
     )
     window_seconds = (all_times[-1] - all_times[0]).total_seconds() if len(all_times) >= 2 else 0.0
     window_days = window_seconds / 86400.0 if window_seconds else 0.0
+
+    # Throughput is measured over the ledger window when the ledger exists:
+    # the window must describe the frozen history, not the disk events.
+    metric_window_days = ledger_window["days"] if ledger_present else window_days
 
     union_spans = merge_spans(all_spans)
     union_active = span_seconds(union_spans)
@@ -532,23 +701,33 @@ def build_report(
     cost = sum(r.cost_usd_reported for r in with_events)
     cost_calls = sum(r.calls_with_cost for r in with_events)
 
-    accepted_count = len(accepted)
-    production_count = len(production)
-    per_accepted_active = (sum(r.active_seconds for r in accepted) / accepted_count / 3600.0) if accepted_count else None
-    per_accepted_tool_ok = (sum(r.tool_ok_seconds for r in accepted) / accepted_count / 3600.0) if accepted_count else None
+    # accepted_count / production_count are decided above: from the ledger
+    # when it exists, otherwise from the disk scan.
+    #
+    # P1-B: the per-accepted metrics divide by the population they are
+    # measured on (accepted projects that still have disk state), not by the
+    # frozen accepted count. The frozen count stays the north-star number.
+    metric_population_size = len(population)
+    per_accepted_active = (sum(r.active_seconds for r in population) / metric_population_size / 3600.0) if metric_population_size else None
+    per_accepted_tool_ok = (sum(r.tool_ok_seconds for r in population) / metric_population_size / 3600.0) if metric_population_size else None
     # Capacity numbers divide *all* consumption by accepted output, because
     # probes and failed attempts also burn disk and money. The direct figures
     # answer a different question: what a delivered video itself costs.
-    per_accepted_cost = (cost / accepted_count) if accepted_count else None
-    per_accepted_cost_direct = (sum(r.cost_usd_reported for r in accepted) / accepted_count) if accepted_count else None
-    per_accepted_media = (sum(r.media_bytes for r in with_events) / accepted_count) if accepted_count else None
-    per_accepted_media_direct = (sum(r.media_bytes for r in accepted) / accepted_count) if accepted_count else None
+    per_accepted_cost = (cost / metric_population_size) if metric_population_size else None
+    per_accepted_cost_direct = (sum(r.cost_usd_reported for r in population) / metric_population_size) if metric_population_size else None
+    per_accepted_media = (sum(r.media_bytes for r in with_events) / metric_population_size) if metric_population_size else None
+    per_accepted_media_direct = (sum(r.media_bytes for r in population) / metric_population_size) if metric_population_size else None
 
-    def throughput(count: int) -> Optional[float]:
-        return round(count / window_days, 3) if window_days else None
+    def throughput(count: int, days: float) -> Optional[float]:
+        if ledger_present and not ledger_complete:
+            # An incomplete ledger must not produce a throughput number.
+            return None
+        return round(count / days, 3) if days else None
 
     failure_by_tool: dict[str, dict[str, float]] = {}
     for project_dir in sorted(p for p in projects_dir.iterdir() if p.is_dir()):
+        if project_dir.name == LEDGER_DIR_NAME:
+            continue
         for event in read_jsonl(project_dir / "events.jsonl"):
             if event.get("event") not in ("finish", "error") or not is_depth_zero(event):
                 continue
@@ -575,25 +754,73 @@ def build_report(
         "definitions": {
             "session_gap_minutes": gap_minutes,
             "probe_patterns": list(probes),
-            "accepted": "render > 0 AND compose completed AND (publish absent OR publish completed+human_approved)",
-            "production": "accepted AND project name does not match a probe pattern",
+            "accepted": "accepted-v1: a render under renders/ (recursive, .mp4/.mov/.webm/.mkv, "
+                        "final.* preferred) AND compose completed AND (publish absent OR "
+                        "publish completed+human_approved); single implementation in "
+                        "lib.acceptance_ledger.evaluate_predicate",
+            "accepted_source": (
+                "append-only acceptance ledger (projects/_acceptance/ledger.jsonl)"
+                if ledger_present
+                else "disk scan (no acceptance ledger present - legacy behaviour)"
+            ),
+            "accepted_window": (
+                "ledger accepted_at min/max"
+                if ledger_present
+                else "disk event window (no ledger present - legacy behaviour)"
+            ),
+            "production": "accepted (lineage-deduplicated by derived_from root) AND no "
+                          "deliverable in the lineage group matches a probe pattern",
             "depth": "sums use depth in (None, 0); nested provider calls under a selector are excluded",
             "success": "explicit true = pass; explicit false or a failure_kind = failure; "
                        "missing/None = unknown (its own bucket, not a failure)",
+        },
+        "acceptance_ledger": {
+            "present": ledger_present,
+            "path": str(AcceptanceLedger(projects_dir).path),
+            "entries": len(ledger_entries),
+            "predicate_version": PREDICATE_VERSION,
+            "probe_version": PROBE_VERSION,
+            "ledger_complete": ledger_complete,
+            "missing_in_ledger": missing_in_ledger,
+            "pending_accept": pending_accept,
+            "probe_not_ledgered": probe_not_ledgered,
+            "project_id_mismatch": id_mismatch_ids,
+            "unknown_finality": unknown_finality,
+            "accepted_from_ledger": accepted_count if ledger_present else None,
+            "accepted_deliverables": accepted_deliverables if ledger_present else None,
+            "lineage_groups": len(groups) if ledger_present else None,
+            "accepted_without_disk_state": sorted(
+                pid for pid in ledger_ids if pid not in by_id
+            ) if ledger_present else [],
+            "torn_tail": bool(ledger_damage.get("torn_tail")),
+            "dropped_tail": bool(ledger_damage.get("dropped_tail")),
+            "duplicate_keys": int(ledger_damage.get("duplicate_keys") or 0),
+            "repairs": ledger_damage.get("repairs") or [],
+            "repair_log": ledger_damage.get("repair_log") or [],
+            "note": (
+                "accepted is read from the frozen ledger; deleted renders do not "
+                "rewrite history"
+                if ledger_present
+                else "no ledger yet - run `om accept --backfill` to freeze accepted results"
+            ),
         },
         "window": {
             "first_event": all_times[0].isoformat() if all_times else None,
             "last_event": all_times[-1].isoformat() if all_times else None,
             "days": round(window_days, 2),
             "hours": round(window_seconds / 3600.0, 1),
+            "ledger_window": ledger_window,
+            "accepted_window_days": round(metric_window_days, 4),
         },
         "counts": {
             "projects_total": len(reports),
             "projects_with_events": len(with_events),
-            "projects_with_render": sum(1 for r in with_events if r.render_files),
+            "projects_with_render": sum(1 for r in with_events if r.render_present),
             "accepted": accepted_count,
             "production": production_count,
             "probe_accepted": accepted_count - production_count,
+            "accepted_deliverables": accepted_deliverables,
+            "accepted_with_disk_state": len(population),
         },
         "time": {
             "active_hours_sum": human_hours(sum_active),
@@ -610,10 +837,24 @@ def build_report(
             "avg_session_minutes": round(sum_active / max(1, sum(r.session_count for r in with_events)) / 60.0, 1),
         },
         "throughput": {
-            "accepted_per_day": throughput(accepted_count),
-            "production_per_day": throughput(production_count),
+            # P1-C: both windows are reported; the ledger window is canonical.
+            "accepted_per_day": throughput(accepted_count, metric_window_days),
+            "production_per_day": throughput(production_count, metric_window_days),
+            "accepted_per_day_event_window": throughput(accepted_count, window_days),
+            "production_per_day_event_window": throughput(production_count, window_days),
+            "canonical_window": "ledger" if ledger_present else "event",
             "active_hours_per_accepted": round(per_accepted_active, 2) if per_accepted_active is not None else None,
             "tool_ok_hours_per_accepted": round(per_accepted_tool_ok, 2) if per_accepted_tool_ok is not None else None,
+        },
+        "metric_population": {
+            "name": "accepted projects that still have disk state "
+                    "(one representative per lineage root)",
+            "size": metric_population_size,
+            "accepted_frozen": accepted_count,
+            "accepted_deliverables": accepted_deliverables,
+            "without_disk_state": max(0, accepted_count - metric_population_size),
+            "note": "the per-accepted metrics divide by this population; the "
+                    "north-star accepted count is the frozen ledger value",
         },
         "tools": {
             "calls_finished": calls,
@@ -695,6 +936,7 @@ def build_report(
 def render_markdown(report: dict[str, Any], include_probes: bool) -> str:
     w, c, t = report["window"], report["counts"], report["time"]
     tp, tools, cost, storage = report["throughput"], report["tools"], report["cost"], report["storage"]
+    ledger = report.get("acceptance_ledger") or {}
 
     def fmt(value: Any, suffix: str = "") -> str:
         return "n/a" if value is None else f"{value}{suffix}"
@@ -715,10 +957,40 @@ def render_markdown(report: dict[str, Any], include_probes: bool) -> str:
         f"| projects with render | {c['projects_with_render']} |",
         f"| accepted (predicate) | {c['accepted']} |",
         f"| production (accepted minus probes) | {c['production']} |",
-        f"| accepted / day | {fmt(tp['accepted_per_day'])} |",
-        f"| production / day | {fmt(tp['production_per_day'])} |",
+        f"| accepted / day | {fmt(tp['accepted_per_day'])} (canonical: {tp.get('canonical_window')} window) |",
+        f"| production / day | {fmt(tp['production_per_day'])} (canonical: {tp.get('canonical_window')} window) |",
+        f"| accepted / day (event window) | {fmt(tp.get('accepted_per_day_event_window'))} |",
+        f"| production / day (event window) | {fmt(tp.get('production_per_day_event_window'))} |",
         f"| active hours per accepted | {fmt(tp['active_hours_per_accepted'], ' h')} |",
         f"| successful tool hours per accepted | {fmt(tp['tool_ok_hours_per_accepted'], ' h')} |",
+        "",
+        "## Acceptance ledger",
+        "",
+        "| metric | value |",
+        "|---|---|",
+        f"| ledger | {ledger.get('path')} |",
+        f"| present | {ledger.get('present')} |",
+        f"| entries | {ledger.get('entries')} |",
+        f"| ledger complete | {ledger.get('ledger_complete')} |",
+        f"| missing in ledger (terminal, non-probe) | {len(ledger.get('missing_in_ledger') or [])} |",
+        f"| pending accept (still in production) | {len(ledger.get('pending_accept') or [])} |",
+        f"| unknown finality (blocks) | {len(ledger.get('unknown_finality') or [])} |",
+        f"| probes not in ledger | {len(ledger.get('probe_not_ledgered') or [])} |",
+        f"| project id mismatch | {len(ledger.get('project_id_mismatch') or [])} |",
+        f"| accepted (lineage-deduplicated, frozen) | {c['accepted']} |",
+        f"| accepted deliverables | {c.get('accepted_deliverables')} |",
+        f"| accepted window (canonical) | {report['definitions'].get('accepted_window')} |",
+        f"| accepted window days | {report['window'].get('accepted_window_days')} |",
+        f"| metric population | {report['metric_population']['name']} "
+        f"({report['metric_population']['size']}) |",
+        f"| predicate version | {ledger.get('predicate_version')} |",
+        f"| probe version | {ledger.get('probe_version')} |",
+        f"| accepted source | {report['definitions'].get('accepted_source')} |",
+        f"| accepted without disk state | {len(ledger.get('accepted_without_disk_state') or [])} |",
+        f"| torn tail tolerated | {ledger.get('torn_tail')} |",
+        f"| duplicate idempotency keys | {ledger.get('duplicate_keys')} |",
+        f"| repairs recorded | {len(ledger.get('repair_log') or [])} |",
+        f"| note | {ledger.get('note')} |",
         "",
         "## Where the time goes",
         "",
@@ -827,16 +1099,78 @@ def main(argv: Optional[list[str]] = None) -> int:
         return 2
 
     probes = tuple(p.strip() for p in args.probe_pattern.split(",") if p.strip())
-    report = build_report(projects_dir, args.session_gap_min, probes, args.target_per_day)
+    try:
+        report = build_report(projects_dir, args.session_gap_min, probes, args.target_per_day)
+    except LedgerCorruptError as exc:
+        # Fail loudly: the ledger is the frozen acceptance history. Falling
+        # back to a disk scan would silently rewrite it (CARD-T04).
+        print(f"acceptance ledger is corrupt: {exc}", file=sys.stderr)
+        print(
+            "refusing to fall back to a disk scan - repair or remove the ledger "
+            "explicitly, then re-run.",
+            file=sys.stderr,
+        )
+        return 3
 
+    ledger = report.get("acceptance_ledger") or {}
+    ledger_present = bool(ledger.get("present"))
+    ledger_complete = ledger.get("ledger_complete")
+
+    # P2-6: the exit code for "nothing to measure" does not depend on whether
+    # a ledger exists.
     if not report["counts"]["projects_with_events"]:
         print("no events found; nothing to measure", file=sys.stderr)
         return 2
+
+    if not ledger_present:
+        print(
+            "NOTE: no acceptance ledger at "
+            f"{ledger.get('path')} - accepted is counted by disk scan (legacy). "
+            "Run `om accept --backfill` to freeze the accepted results into the "
+            "append-only ledger.",
+            file=sys.stderr,
+        )
+    elif not ledger_complete:
+        missing = ledger.get("missing_in_ledger") or []
+        pending = ledger.get("pending_accept") or []
+        unknown = ledger.get("unknown_finality") or []
+        print(
+            "acceptance ledger is incomplete: "
+            f"{len(missing)} terminal, non-probe project(s) satisfy accepted-v1 "
+            "on disk but are not in the ledger. accepted_per_day is reported as null.",
+            file=sys.stderr,
+        )
+        if missing:
+            print(f"missing in ledger: {', '.join(missing[:20])}", file=sys.stderr)
+        if unknown:
+            print(
+                f"{len(unknown)} project(s) have an unknown acceptance finality "
+                "(no pipeline type / unloadable manifest) and block the report: "
+                f"{', '.join(unknown[:20])}",
+                file=sys.stderr,
+            )
+        if pending:
+            print(
+                f"{len(pending)} project(s) are still in production "
+                "(publish pending) and do not block the report.",
+                file=sys.stderr,
+            )
+        if not ledger.get("entries"):
+            print("the ledger is empty - nothing has been frozen yet.", file=sys.stderr)
+        print(
+            "run `om accept --backfill` to freeze the missing acceptances, then "
+            "re-run.",
+            file=sys.stderr,
+        )
 
     if args.json_out:
         Path(args.json_out).write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
 
     print(render_markdown(report, args.include_probes))
+    if ledger_present and not ledger_complete:
+        # The report is printed (with null throughput) and the exit code says
+        # "do not trust these numbers yet".
+        return 3
     return 0
 
 

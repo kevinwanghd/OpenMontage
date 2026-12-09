@@ -58,6 +58,7 @@ om demo             --real --approve-live --budget-usd BUDGET [--profile PROFILE
                     [--max-item-cost-cny CNY] [--dry-run-cost] [--json]
 om checkpoint approve --project P --stage STAGE [--note TEXT] [--json]
 om ledger reconcile --project P --episode E --entry-id ID --state free|billed [--note TEXT] [--json]
+om accept          [project] [--backfill] [--derived-from PLAN_ID] [--json]
 om qa               --project P [--stage S] [--episode E] [--json]
 om plan             [--project PROJECT] [--episode EPISODE] [--profile PROFILE] [--json]
 om lesson capture   --reason-code CODE --stage STAGE --evidence TEXT
@@ -492,7 +493,69 @@ om qa --project the-voicemail-m1 --stage shot_gen --json
 
 ---
 
-## 20. Windows 说明
+## 20. `om accept`
+
+```
+usage: om accept [-h] [project] [--backfill] [--derived-from DERIVED_FROM] [--json]
+```
+
+把通过 `accepted-v1` 谓词的项目写入 append-only 验收账本
+`projects/_acceptance/ledger.jsonl`（CARD-T04 / PRD §1.2）。
+
+- 谓词 `accepted-v1`（冻结）：有 render（`renders/` 递归，`.mp4/.mov/.webm/.mkv`，
+  `final.*` 优先）、`compose` 检查点为 `completed`；若存在 `publish` 检查点，
+  则必须 `completed` 且 `human_approved: true`。谓词只有一份实现
+  （`lib/acceptance_ledger.evaluate`），基线脚本直接引用它。
+- 幂等键：`sha256(project_id + render_sha256 + predicate_version)`。重复验收同一
+  渲染不产生第二条记录，返回 `status: already-accepted`。
+- `--backfill`：把磁盘上已满足谓词的存量项目补进账本（幂等，第二次运行
+  `appended=0`）。
+- `--derived-from`：记录变体的来源 plan id；缺省读 `project.json` 的
+  `derived_from`，都没有则记 `null`。基线按血缘根去重计 `accepted`，并单独报
+  `accepted_deliverables`。
+- `accepted_at` 取谓词成立的证据时间（publish 批准 > compose 完成 > render mtime），
+  不用“现在”，否则回填会把历史接受全部压到今天、账本窗口随即塌缩。
+- `project` 只能是 projects 根下的目录名：绝对路径、`..`、符号链接越界一律拒绝；
+  `project.json` 声明的 `project_id` 必须等于目录名。
+- 账本只追加、不改写；并发写入由文件锁串行化（`filelock`，无该依赖时退回
+  `O_EXCL` 锁），读路径用同一把锁。文件末尾的半行（写入进程被 kill）会被容忍并在
+  下次写入时修复：尾行必须是一条**完整合法的条目**（必填字段齐全、幂等键与内容
+  自洽），JSON 合法但字段缺失/幂等键不符的尾行同样会被截断，不会被补成永久损坏行。
+  重复的幂等键按首次记录命中，都不算损坏。
+- 账本损坏时报错退出，**不回退磁盘扫描**。
+- 账本目录以 `_` 开头，Backlot 看板会跳过它。
+
+```powershell
+om accept the-voicemail-m1 --json
+om accept --backfill --json
+```
+
+`scripts/throughput_baseline.py` 读账本：吞吐窗口取账本 `accepted_at` 的
+min/max（canonical），同时并排给出磁盘 events 窗口的同一组数字；磁盘上已满足
+谓词却不在账本里的项目会让账本判为“不完整”，此时 `accepted_per_day` 报 `null`、
+`ledger_complete=false`、stderr 告警、退出码 3。
+
+完备性口径（P1-A）：
+
+- `missing_in_ledger` 只统计**终态 accepted 且非 probe** 的项目——终态指该
+  pipeline manifest 没有 publish 阶段，或 publish checkpoint 已存在
+  （completed / awaiting_human）；
+- 还在制品（manifest 有 publish 阶段但还没有 publish checkpoint）的项目计入
+  `pending_accept`，单列、不阻塞；
+- probe（probes-v1）未入账只计入 `probes not in ledger`，不阻塞；
+- `project.json` 的 `project_id` 与目录名不一致的项目计入 `project id mismatch`，
+  同样不阻塞；
+- 没有 `pipeline_type`、或 manifest 读不出来的项目无法证明“终态”，计入
+  `unknown finality`，**阻塞**（退出码 3），不得当作在制品放过。
+
+派生指标（active/tool/cost per accepted）的分母是**实测总体**
+（`metric_population`：仍在磁盘上的 accepted 项目，每个血缘根一个代表），与分子
+同总体；冻结的 accepted 计数仍是北极星。
+
+`production` 按条目里记录的 `probe_version` 取对应的冻结 probe 名单判定，不用
+当前名单追溯改写历史。
+
+## 21. Windows 说明
 
 - PowerShell 中直接调用 `om` 需要先激活 venv 或把 `Scripts` 加进 PATH；否则用
   `.\.venv\Scripts\python.exe -m shortdrama ...`。
