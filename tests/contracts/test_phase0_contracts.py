@@ -412,6 +412,7 @@ class TestPipelineManifests:
 class DummyTool(BaseTool):
     name = "dummy"
     version = "0.1.0"
+    billing_model = "local"
     tier = ToolTier.CORE
     capabilities = ["test"]
     dependencies = []
@@ -474,6 +475,7 @@ class TestToolRegistry:
                     "class DiscoveredTool(BaseTool):",
                     "    name = 'discovered'",
                     "    tier = ToolTier.CORE",
+                    "    billing_model = 'local'",
                     "    capabilities = ['discover']",
                     "    dependencies = []",
                     "",

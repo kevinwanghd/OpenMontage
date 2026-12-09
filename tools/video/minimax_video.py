@@ -65,6 +65,8 @@ _V1_FAILURE = "Fail"
 
 class MiniMaxVideo(BaseTool):
     name = "minimax_video"
+    ledger_managed = "explicit"
+    submission_state_supported = True
     version = "0.3.0"
     tier = ToolTier.GENERATE
     capability = "video_generation"
