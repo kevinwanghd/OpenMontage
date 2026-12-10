@@ -214,7 +214,11 @@ def test_report_carries_the_s4_calibers(tmp_path: Path) -> None:
 
     calls_title = report["calls_per_title"]
     assert calls_title["calls_per_accepted"] == 1.0
-    assert calls_title["target_calls_per_accepted"] == 12
+    # the total-call target is reference-only and lives inside the
+    # reference block; it is never a top-level field
+    assert "target_calls_per_accepted" not in calls_title
+    assert calls_title["calls_target_reference"]["target_calls_per_accepted"] == 12
+    assert calls_title["meets_target_caliber"] == "orchestration_waste"
 
     transitions = report["checkpoint_transitions"]
     assert transitions["counts"]["total"] == 0
@@ -293,9 +297,78 @@ def test_asset_calls_and_orchestration_waste_are_reported(tmp_path: Path) -> Non
     assert waste["waste_per_accepted"] == 2.0
     assert waste["meets_target"] is True
     assert calls_title["meets_target"] is True
+    # population composition travels with the headline number
+    assert waste["titles_total"] == 1
+    assert waste["probe_titles"] == 0
+    assert waste["production_titles"] == 1
+    assert waste["production_meets_target"] is True
 
     markdown = baseline.render_markdown(report, False)
     assert "orchestration waste calls per accepted" in markdown
+    # the total-call row is marked reference-only and never reads as a verdict
+    reference_line = next(
+        line for line in markdown.splitlines() if "calls per accepted title" in line
+    )
+    assert "reference only" in reference_line
+    # the production tracking caliber has its own row
+    production_line = next(
+        line for line in markdown.splitlines()
+        if "orchestration waste calls per accepted, production" in line
+    )
+    assert "tracking caliber" in production_line
+    assert "meets target: yes" in production_line
+    # the population composition is in the report next to the headline
+    assert "accepted population (total / probe / production)" in markdown
+
+
+def test_markdown_marks_a_failing_production_caliber(tmp_path: Path) -> None:
+    """A probe-heavy population must not hide a failing production bucket."""
+    production = _project(tmp_path, "real-title")
+    probe = _project(tmp_path, "holopix-demo")
+    # the production title burns 20 calls and produces 1 asset
+    _event(
+        production / "events.jsonl",
+        [
+            {"ts": "2026-12-01T00:00:00+00:00", "event": "start", "tool": "t"},
+            {"ts": "2026-12-01T00:10:00+00:00", "event": "finish", "tool": "t",
+             "success": True, "duration_s": 600, "output_path": "a.mp4"},
+        ]
+        + [
+            {"ts": "2026-12-01T00:20:00+00:00", "event": "finish", "tool": "u",
+             "success": False, "duration_s": 60}
+            for _ in range(19)
+        ],
+    )
+    _event(
+        probe / "events.jsonl",
+        [
+            {"ts": "2026-12-01T00:00:00+00:00", "event": "start", "tool": "t"},
+            {"ts": "2026-12-01T00:10:00+00:00", "event": "finish", "tool": "t",
+             "success": True, "duration_s": 600, "output_path": "p.mp4"},
+        ],
+    )
+    report = baseline.build_report(tmp_path, 30, ("molica-*",))
+
+    waste = report["calls_per_title"]["waste_calls"]
+    assert waste["titles_total"] == 2
+    assert waste["probe_titles"] == 1
+    assert waste["production_titles"] == 1
+    assert waste["production"]["waste_per_accepted"] == 19.0
+    assert waste["production_meets_target"] is False
+
+    markdown = baseline.render_markdown(report, False)
+    production_line = next(
+        line for line in markdown.splitlines()
+        if "orchestration waste calls per accepted, production" in line
+    )
+    assert "meets target: no" in production_line
+    assert "19.0" in production_line
+    # the headline row states how many probe titles it contains
+    headline_line = next(
+        line for line in markdown.splitlines()
+        if "orchestration waste calls per accepted (target" in line
+    )
+    assert "headline includes 1 probe title(s)" in headline_line
 
 
 def test_a_caliber_uses_the_ledger_window(tmp_path: Path) -> None:

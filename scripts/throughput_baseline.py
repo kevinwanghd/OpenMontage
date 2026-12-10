@@ -851,11 +851,16 @@ def build_report(
             "a_caliber": "A = 每部作品的流水线墙钟工时（该作品所有会话时长之和，串行口径，不做并集）；"
                          "legacy 并集口径同时给出，差值即被并集合并掉的重叠部分",
             "calls_per_title": "accepted 项目自身 depth-0 finished 调用数 / accepted；"
-                               "仅作参考，不作为 CARD-T14 验收口径",
+                               "仅作参考（reference only），不作为 CARD-T14 验收口径；"
+                               "总调用数的 target 只在 calls_target_reference 内出现",
             "orchestration_waste_calls": metrics.ASSET_CALL_DEFINITION
                                         + "；waste = depth-0 finished 调用总数 - asset_calls；"
                                         "waste_calls_per_accepted = sum(waste_calls) / accepted 项目数（"
-                                        "CARD-T14 验收口径，目标 <= 12.0）",
+                                        "CARD-T14 验收口径，目标 <= 12.0）；"
+                                        "人口构成（titles_total / probe_titles / production_titles）"
+                                        "随数字一同给出，probe 会稀释 headline；"
+                                        "production_meets_target 是 production 桶的跟踪口径，"
+                                        "未达标时显式为 false",
             "checkpoint_transitions": "protocol = in_progress->completed、awaiting_human->completed；"
                                       "failure = 目标状态为 failed；其余为 rewrite（非协议性重写）",
         },
@@ -1078,13 +1083,19 @@ def render_markdown(report: dict[str, Any], include_probes: bool) -> str:
         f"{fmt((a_cal.get('within_window') or {}).get('sum_hours_per_accepted'), ' h')} |",
         f"| calls per accepted title (depth-0 finished, reference only) | "
         f"{fmt(calls_title.get('calls_per_accepted'))} "
-        f"(reference target <= {calls_title.get('target_calls_per_accepted')}) |",
+        f"(reference only — not an acceptance verdict; reference target <= "
+        f"{(calls_title.get('calls_target_reference') or {}).get('target_calls_per_accepted')}) |",
+        f"| accepted population (total / probe / production) | "
+        f"{waste_calls.get('titles_total')} / {waste_calls.get('probe_titles')} / "
+        f"{waste_calls.get('production_titles')} |",
         f"| orchestration waste calls per accepted (target <= "
         f"{waste_calls.get('target_waste_per_accepted')}) | "
         f"{fmt(waste_calls.get('waste_per_accepted'))} "
-        f"(meets target: {'yes' if waste_calls.get('meets_target') else 'no'}) |",
-        f"| orchestration waste calls per accepted, production | "
-        f"{fmt((waste_calls.get('production') or {}).get('waste_per_accepted'))} |",
+        f"(meets target: {'yes' if waste_calls.get('meets_target') else 'no'}; "
+        f"headline includes {waste_calls.get('probe_titles')} probe title(s)) |",
+        f"| orchestration waste calls per accepted, production (tracking caliber) | "
+        f"{fmt((waste_calls.get('production') or {}).get('waste_per_accepted'))} "
+        f"(meets target: {'yes' if waste_calls.get('production_meets_target') else 'no'}) |",
         f"| orchestration waste calls per accepted, series / standalone | "
         f"{fmt((waste_calls.get('series') or {}).get('waste_per_accepted'))} / "
         f"{fmt((waste_calls.get('standalone') or {}).get('waste_per_accepted'))} |",
