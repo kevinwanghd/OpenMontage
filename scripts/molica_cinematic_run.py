@@ -710,41 +710,49 @@ def _planned_scene_calls(scenes: list[dict], manifest: dict, pdir: Path, args) -
     return planned
 
 
-def _preflight_video_batch(planned: list[dict], *, reuse_available: bool = False) -> int:
+def _preflight_video_batch(
+    planned: list[dict], *, reuse_available: bool = False
+) -> tuple[int, bool]:
     """CARD-T14: validate the whole batch before the first paid call.
 
-    Returns a non-zero exit code when the batch must not start; every
-    blocking reason is printed so the plan can be fixed in one pass.
+    Returns ``(exit_code, reuse_only)`` — the batch outcome has three
+    states:
 
-    ``reuse_available`` says the run can fall back to already-generated
-    clips (``--reuse-assets``). A blocked preflight then only warns: the
-    generation loop keeps going, every scene fails as it would have anyway,
-    and the existing failure path picks the reused clip up. Without that
-    fallback the batch is refused outright (exit code 2).
+    * ``(0, False)`` — the batch is runnable, generate as usual.
+    * ``(0, True)`` — the batch is blocked, but ``--reuse-assets`` can serve
+      every scene from a clip that was already generated. The run continues
+      in *reuse-only* mode: it must not issue a single generation call.
+    * ``(2, False)`` — the batch is blocked and no fallback exists, so the
+      run is refused before any paid call.
+
+    Reusing an existing clip is not a generation and costs nothing, which is
+    why it is the one thing a blocked preflight may still allow. It never
+    licenses a generation call: the paid path stays behind a hard gate.
+    Every blocking reason is printed so the plan can be fixed in one pass.
     """
     from lib.selector_preflight import PreflightError, assert_runnable, preflight_calls
 
     if not planned:
-        return 0
+        return 0, False
     try:
         assert_runnable(preflight_calls("video_selector", planned))
     except PreflightError as exc:
         if reuse_available:
             print(
-                "[run] preflight blocked the batch, but --reuse-assets is set - "
-                "continuing so a failed generation can fall back to an existing "
-                "clip:\n"
+                "[run] preflight blocked the batch - the paid path stays closed.\n"
+                "[run] --reuse-assets is set: this run issues no generation call "
+                "at all, it only reuses already generated clips.\n"
                 f"{exc}",
                 file=sys.stderr,
             )
-            return 0
+            return 0, True
         print(
             "[run] preflight blocked the batch - no paid call was made:\n"
             f"{exc}",
             file=sys.stderr,
         )
-        return 2
-    return 0
+        return 2, False
+    return 0, False
 
 
 def _probe_render(path: Path) -> dict:
@@ -850,6 +858,181 @@ def _reuse_clip(index_path: str | None, position: int, destination: Path) -> dic
     destination.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(source, destination)
     return entry
+
+
+def _scene_action(reuse_only: bool, *, scene_has_clip: bool) -> str:
+    """What the scene loop must do with one scene.
+
+    ``skip`` — the clip is already on disk; ``reuse`` — take the existing
+    clip and make no generation call; ``generate`` — call the selector.
+    ``reuse`` is the only outcome a blocked preflight may produce.
+    """
+    if scene_has_clip:
+        return "skip"
+    return "reuse" if reuse_only else "generate"
+
+
+def _reused_asset(scene: dict, reused: dict, out_rel: str, args, out_abs: Path) -> dict:
+    """The manifest entry for a clip that was reused instead of generated."""
+    return {
+        "id": f"clip_{scene['id']}",
+        "type": "video",
+        "path": out_rel,
+        "scene_id": scene["id"],
+        "source_tool": "molica_video",
+        "model": reused.get("model", args.model),
+        "prompt": scene["prompt"],
+        "provider": "molica",
+        "original_url": reused.get("video_url"),
+        "duration_seconds": (
+            reused.get("duration_seconds")
+            or probe_output(out_abs).get("duration_seconds")
+            or args.duration
+        ),
+        "resolution": reused.get("resolution", ""),
+        "format": "mp4",
+        "cost_usd": 0.0,
+        "quality_score": 0.9,
+        "generation_summary": (
+            f"generated earlier by the Molica membership (task {reused.get('video_id')}); "
+            f"source prompt: {reused.get('prompt')}"
+        ),
+    }
+
+
+def _write_assets_progress(pid: str, done_ids: list[str], args) -> None:
+    """Record the assets-stage heartbeat after one clip landed."""
+    write_checkpoint(
+        PROJECTS_DIR, pid, "assets", "in_progress", {},
+        pipeline_type="cinematic",
+        metadata={"partial_progress": {"completed_scene_ids": done_ids}},
+        cost_snapshot={"total_spent_usd": 0.0, "total_reserved_usd": 0.0,
+                       "budget_remaining_usd": args.budget_usd},
+    )
+
+
+def _acquire_scene_clips(
+    selector,
+    scenes: list[dict],
+    *,
+    pdir: Path,
+    args,
+    manifest: dict,
+    done_ids: list[str],
+    reuse_only: bool,
+) -> int:
+    """Give every scene its clip; return 0 when all scenes are covered.
+
+    ``reuse_only`` is the mode a blocked preflight forces when
+    ``--reuse-assets`` can serve the batch: every unfinished scene is taken
+    from the reuse index and ``selector.execute`` is never called — the paid
+    path stays behind the preflight gate.
+    """
+    pid = pdir.name
+    for scene in scenes:
+        action = _scene_action(
+            reuse_only, scene_has_clip=_scene_has_clip(manifest, pdir, scene["id"])
+        )
+        if action == "skip":
+            done_ids.append(scene["id"])
+            print(f"[run] {scene['id']} already has a clip — skipping generation")
+            continue
+        out_rel = f"assets/video/{scene['id']}.mp4"
+        out_abs = pdir / out_rel
+        if action == "reuse":
+            reused = _reuse_clip(args.reuse_assets, len(done_ids), out_abs)
+            if reused is None:
+                print(
+                    f"[run] {scene['id']} FAILED: the preflight blocked the batch "
+                    "and no reusable clip is available"
+                )
+                emit_event(pdir, {"tool": "molica_video", "event": "error",
+                                  "scene_id": scene["id"],
+                                  "error": "reuse-only run: no reusable clip available",
+                                  "note": "no generation call was made"})
+                _checkpoint(pid, "assets", "in_progress", {},
+                            metadata={"partial_progress": {"completed_scene_ids": done_ids}},
+                            cost_snapshot={"total_spent_usd": 0.0, "total_reserved_usd": 0.0,
+                                           "budget_remaining_usd": args.budget_usd})
+                return 3
+            print(
+                f"[run] {scene['id']} reused Molica task {reused['video_id']} "
+                "(no generation call was made)"
+            )
+            emit_event(pdir, {"tool": "molica_video", "event": "finish", "scene_id": scene["id"],
+                              "success": True, "cost_usd": 0.0, "duration_s": 0.0,
+                              "output_path": out_rel,
+                              "note": f"reused Molica task {reused['video_id']}"})
+            manifest["assets"].append(_reused_asset(scene, reused, out_rel, args, out_abs))
+            _artifact(pdir, "asset_manifest", manifest)
+            done_ids.append(scene["id"])
+            _write_assets_progress(pid, done_ids, args)
+            continue
+        print(f"[run] generating {scene['id']} via video_selector -> {args.model}")
+        emit_event(pdir, {"tool": "video_selector", "event": "start", "scene_id": scene["id"]})
+        result = selector.execute(
+            {
+                "prompt": scene["prompt"],
+                "operation": "text_to_video",
+                "preferred_tool": args.tool,
+                "model": args.model,
+                "duration": args.duration,
+                "aspect_ratio": args.scale,
+                "resolution": args.resolution,
+                "fast_model": args.fast_queue,
+                "timeout_seconds": args.timeout_seconds,
+                **({"task_id": args.adopt_task} if args.adopt_task else {}),
+                "expand_prompt": False,
+                "output_path": str(out_abs),
+            }
+        )
+        if not result.success:
+            reused = _reuse_clip(args.reuse_assets, len(done_ids), out_abs)
+            if reused is None:
+                print(f"[run] {scene['id']} FAILED: {result.error}")
+                emit_event(pdir, {"tool": "video_selector", "event": "error", "scene_id": scene["id"],
+                                  "error": str(result.error)[:300]})
+                _checkpoint(pid, "assets", "in_progress", {},
+                            metadata={"partial_progress": {"completed_scene_ids": done_ids}},
+                            cost_snapshot={"total_spent_usd": 0.0, "total_reserved_usd": 0.0,
+                                           "budget_remaining_usd": args.budget_usd})
+                return 3
+            print(f"[run] {scene['id']} live generation refused; reusing Molica task {reused['video_id']}")
+            emit_event(pdir, {"tool": "molica_video", "event": "finish", "scene_id": scene["id"],
+                              "success": True, "cost_usd": 0.0, "duration_s": 0.0,
+                              "output_path": out_rel,
+                              "note": f"reused Molica task {reused['video_id']}"})
+            manifest["assets"].append(_reused_asset(scene, reused, out_rel, args, out_abs))
+            _artifact(pdir, "asset_manifest", manifest)
+            done_ids.append(scene["id"])
+            _write_assets_progress(pid, done_ids, args)
+            continue
+        manifest["assets"].append(
+            {
+                "id": f"clip_{scene['id']}",
+                "type": "video",
+                "path": out_rel,
+                "scene_id": scene["id"],
+                "source_tool": result.data.get("selected_tool", "molica_video"),
+                "provider": args.tool.split("_", 1)[0],
+                "model": result.data.get("model", args.model),
+                "prompt": scene["prompt"],
+                "original_url": result.data.get("video_url"),
+                "duration_seconds": result.data.get("duration_seconds"),
+                "resolution": f"{result.data.get('video_width')}x{result.data.get('video_height')}",
+                "format": "mp4",
+                "cost_usd": 0.0,
+                "quality_score": 0.9,
+                "generation_summary": f"generated by the {_provider_label(args.tool)}",
+            }
+        )
+        _artifact(pdir, "asset_manifest", manifest)
+        done_ids.append(scene["id"])
+        emit_event(pdir, {"tool": result.data.get("selected_tool", "molica_video"), "event": "finish",
+                          "scene_id": scene["id"], "success": True, "cost_usd": 0.0,
+                          "duration_s": result.duration_seconds, "output_path": out_rel})
+        _write_assets_progress(pid, done_ids, args)
+    return 0
 
 
 _SUPPORTED_PIPELINE = "cinematic"
@@ -1084,116 +1267,22 @@ def main() -> int:
                 if path.is_file():
                     manifest["assets"].append(asset)
                     print(f"[run] resumed asset {asset['id']} from a previous run")
-    code = _preflight_video_batch(
+    code, reuse_only = _preflight_video_batch(
         _planned_scene_calls(scenes, manifest, pdir, args),
         reuse_available=bool(args.reuse_assets),
     )
     if code:
         return code
-    for index, scene in enumerate(scenes):
-        if _scene_has_clip(manifest, pdir, scene["id"]):
-            done_ids.append(scene["id"])
-            print(f"[run] {scene['id']} already has a clip — skipping generation")
-            continue
-        out_rel = f"assets/video/{scene['id']}.mp4"
-        out_abs = pdir / out_rel
-        print(f"[run] generating {scene['id']} via video_selector -> {args.model}")
-        emit_event(pdir, {"tool": "video_selector", "event": "start", "scene_id": scene["id"]})
-        result = selector.execute(
-            {
-                "prompt": scene["prompt"],
-                "operation": "text_to_video",
-                "preferred_tool": args.tool,
-                "model": args.model,
-                "duration": args.duration,
-                "aspect_ratio": args.scale,
-                "resolution": args.resolution,
-                "fast_model": args.fast_queue,
-                "timeout_seconds": args.timeout_seconds,
-                **({"task_id": args.adopt_task} if args.adopt_task else {}),
-                "expand_prompt": False,
-                "output_path": str(out_abs),
-            }
-        )
-        if not result.success:
-            reused = _reuse_clip(args.reuse_assets, len(done_ids), pdir / out_rel)
-            if reused is None:
-                print(f"[run] {scene['id']} FAILED: {result.error}")
-                emit_event(pdir, {"tool": "video_selector", "event": "error", "scene_id": scene["id"],
-                                  "error": str(result.error)[:300]})
-                _checkpoint(pid, "assets", "in_progress", {},
-                            metadata={"partial_progress": {"completed_scene_ids": done_ids}},
-                            cost_snapshot={"total_spent_usd": 0.0, "total_reserved_usd": 0.0,
-                                           "budget_remaining_usd": args.budget_usd})
-                return 3
-            print(f"[run] {scene['id']} live generation refused; reusing Molica task {reused['video_id']}")
-            emit_event(pdir, {"tool": "molica_video", "event": "finish", "scene_id": scene["id"],
-                              "success": True, "cost_usd": 0.0, "duration_s": 0.0,
-                              "output_path": out_rel,
-                              "note": f"reused Molica task {reused['video_id']}"})
-            manifest["assets"].append(
-                {
-                    "id": f"clip_{scene['id']}",
-                    "type": "video",
-                    "path": out_rel,
-                    "scene_id": scene["id"],
-                    "source_tool": "molica_video",
-                    "model": reused.get("model", args.model),
-                    "prompt": scene["prompt"],
-                    "provider": "molica",
-                    "original_url": reused.get("video_url"),
-                    "duration_seconds": (
-                        reused.get("duration_seconds")
-                        or probe_output(out_abs).get("duration_seconds")
-                        or args.duration
-                    ),
-                    "resolution": reused.get("resolution", ""),
-                    "format": "mp4",
-                    "cost_usd": 0.0,
-                    "quality_score": 0.9,
-                    "generation_summary": (
-                        f"generated earlier by the Molica membership (task {reused.get('video_id')}); "
-                        f"source prompt: {reused.get('prompt')}"
-                    ),
-                }
-            )
-            _artifact(pdir, "asset_manifest", manifest)
-            done_ids.append(scene["id"])
-            write_checkpoint(PROJECTS_DIR, pid, "assets", "in_progress", {},
-                             pipeline_type="cinematic",
-                             metadata={"partial_progress": {"completed_scene_ids": done_ids}},
-                             cost_snapshot={"total_spent_usd": 0.0, "total_reserved_usd": 0.0,
-                                            "budget_remaining_usd": args.budget_usd})
-            continue
-        manifest["assets"].append(
-            {
-                "id": f"clip_{scene['id']}",
-                "type": "video",
-                "path": out_rel,
-                "scene_id": scene["id"],
-                "source_tool": result.data.get("selected_tool", "molica_video"),
-                "provider": args.tool.split("_", 1)[0],
-                "model": result.data.get("model", args.model),
-                "prompt": scene["prompt"],
-                "original_url": result.data.get("video_url"),
-                "duration_seconds": result.data.get("duration_seconds"),
-                "resolution": f"{result.data.get('video_width')}x{result.data.get('video_height')}",
-                "format": "mp4",
-                "cost_usd": 0.0,
-                "quality_score": 0.9,
-                "generation_summary": f"generated by the {_provider_label(args.tool)}",
-            }
-        )
-        _artifact(pdir, "asset_manifest", manifest)
-        done_ids.append(scene["id"])
-        emit_event(pdir, {"tool": result.data.get("selected_tool", "molica_video"), "event": "finish",
-                          "scene_id": scene["id"], "success": True, "cost_usd": 0.0,
-                          "duration_s": result.duration_seconds, "output_path": out_rel})
-        write_checkpoint(PROJECTS_DIR, pid, "assets", "in_progress", {},
-                         pipeline_type="cinematic",
-                         metadata={"partial_progress": {"completed_scene_ids": done_ids}},
-                         cost_snapshot={"total_spent_usd": 0.0, "total_reserved_usd": 0.0,
-                                        "budget_remaining_usd": args.budget_usd})
+    if reuse_only:
+        print("[run] reuse-only mode: every clip comes from --reuse-assets, "
+              "no generation call is made.")
+    code = _acquire_scene_clips(
+        selector, scenes,
+        pdir=pdir, args=args, manifest=manifest, done_ids=done_ids,
+        reuse_only=reuse_only,
+    )
+    if code:
+        return code
     # Narration + subtitles (OpenMontage's own TTS selector).
     voice_tracks, subtitle_rel = _narration(pdir, scenes, args.duration)
     for track in voice_tracks:

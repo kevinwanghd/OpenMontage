@@ -51,12 +51,21 @@ def voice_lock_category(inputs: Any) -> str:
     (a doubao ``resource_id`` means nothing to elevenlabs). The freeze is per
     voice instead: the same voice reuses its frozen provider, different
     voices freeze independently.
+
+    The category names the *source* of the voice on top of its value:
+    ``resource_id`` and ``voice_id`` can carry the same literal for two
+    different providers, and one shared bucket would let one provider's
+    freeze decide another provider's voice. The source is therefore part of
+    the key: ``voice_selection:resource:<value>``,
+    ``voice_selection:voice_id:<value>``, ``voice_selection:voice:<value>``
+    and ``voice_selection:default`` are four different buckets.
     """
     if isinstance(inputs, dict):
-        for key in ("resource_id", "voice_id", "voice"):
+        for key, namespace in (("resource_id", "resource"), ("voice_id", "voice_id"),
+                               ("voice", "voice")):
             value = inputs.get(key)
             if isinstance(value, str) and value.strip():
-                return f"{VOICE_SELECTION_PREFIX}:{value.strip()}"
+                return f"{VOICE_SELECTION_PREFIX}:{namespace}:{value.strip()}"
     return f"{VOICE_SELECTION_PREFIX}:default"
 
 

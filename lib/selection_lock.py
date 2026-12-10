@@ -173,6 +173,10 @@ def _freeze_locked(
         "revisions": revisions,
     }
     existing[category] = record
+    # The parent directory is created here, not only inside the atomic write:
+    # the guarantee that a freeze always lands in an existing project
+    # directory is then visible at the call site, not buried in the writer.
+    path.parent.mkdir(parents=True, exist_ok=True)
     payload = {"version": LOCK_VERSION, "updated_at": _now(), "locks": existing}
     atomic_write_json(path, payload)
     return {**record, "project": project_id, "already_frozen": False,
