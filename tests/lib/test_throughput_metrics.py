@@ -112,16 +112,81 @@ def test_calls_per_title_uses_accepted_titles_only() -> None:
     report = metrics.calls_per_title(titles, accepted_count=2, all_projects_calls=104)
 
     assert report["calls_per_accepted"] == 23.5
-    assert report["target_calls_per_accepted"] == 12
+    # the total-call target is NOT a top-level field: pairing the headline
+    # total with a target would read as a verdict
+    assert "target_calls_per_accepted" not in report
     # CARD-T14: the verdict is the waste caliber, not the total call count
     assert report["waste_calls"]["waste"] == 22
     assert report["waste_calls"]["waste_per_accepted"] == 11.0
     assert report["meets_target"] is True
+    assert report["meets_target_caliber"] == "orchestration_waste"
     # the total call count keeps a reference status, never the verdict
+    assert report["calls_target_reference"]["target_calls_per_accepted"] == 12
     assert report["calls_target_reference"]["calls_per_accepted"] == 23.5
     assert report["calls_target_reference"]["meets_target"] is False
+    assert "reference" in report["calls_target_reference"]["note"]
     # failure waste is a separate number
     assert report["waste"]["calls_per_output_all"] == 52.0
+
+
+def test_total_call_target_is_not_a_top_level_field() -> None:
+    """A reader must not be able to pair the headline total with a target."""
+    titles = [_title("a", [], calls_finished=24, asset_calls=20)]
+    report = metrics.calls_per_title(titles, accepted_count=1)
+
+    assert "target_calls_per_accepted" not in report
+    assert report["meets_target_caliber"] == "orchestration_waste"
+    # the total call count is over its reference target...
+    assert report["calls_per_accepted"] == 24.0
+    assert report["calls_target_reference"]["meets_target"] is False
+    # ...while the acceptance caliber (waste) is under target
+    assert report["waste_calls"]["waste_per_accepted"] == 4.0
+    assert report["meets_target"] is True
+
+
+def test_probe_dilution_is_visible_in_the_population_fields() -> None:
+    """The headline average carries the population that produced it."""
+    titles = [
+        _title("real", [], calls_finished=30, asset_calls=10),
+        _title("probe", [], calls_finished=5, asset_calls=5, is_probe=True),
+    ]
+    report = metrics.calls_per_title(titles, accepted_count=2)
+
+    waste_calls = report["waste_calls"]
+    assert waste_calls["titles_total"] == 2
+    assert waste_calls["probe_titles"] == 1
+    assert waste_calls["production_titles"] == 1
+    # headline: 20 waste over 2 accepted titles -> under target
+    assert waste_calls["waste_per_accepted"] == 10.0
+    assert report["meets_target"] is True
+    # production: 20 waste over 1 production title -> over target
+    assert waste_calls["production"]["waste_per_accepted"] == 20.0
+    assert waste_calls["production_meets_target"] is False
+
+
+def test_production_meets_target_is_true_when_production_is_under_target() -> None:
+    titles = [
+        _title("real", [], calls_finished=10, asset_calls=8),
+        _title("probe", [], calls_finished=40, asset_calls=20, is_probe=True),
+    ]
+    report = metrics.calls_per_title(titles, accepted_count=2)
+
+    waste_calls = report["waste_calls"]
+    assert waste_calls["production_titles"] == 1
+    assert waste_calls["production"]["waste_per_accepted"] == 2.0
+    assert waste_calls["production_meets_target"] is True
+    # the headline is still judged on the accepted population
+    assert report["meets_target"] is True
+
+
+def test_production_bucket_without_titles_is_not_a_pass() -> None:
+    """No production title means the production caliber was never measured."""
+    titles = [_title("probe", [], calls_finished=5, asset_calls=5, is_probe=True)]
+    report = metrics.calls_per_title(titles, accepted_count=1)
+
+    waste_calls = report["waste_calls"]
+    assert waste_calls["production_titles"] == 0
+    assert waste_calls["production_meets_target"] is False
 
 
 # --- CARD-T14: orchestration waste calls ---------------------------------

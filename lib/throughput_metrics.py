@@ -389,6 +389,13 @@ def calls_per_title(
     asset. ``waste.calls_per_output_all`` stays what it always was: the calls
     burned by titles that never got accepted, which belongs to the failure /
     rework metrics instead.
+
+    ``waste_calls`` also carries the population composition (``titles_total``,
+    ``probe_titles``, ``production_titles``) and ``production_meets_target``:
+    a probe-heavy population dilutes the headline average, so the reader can
+    see how much of the headline is production work and whether the
+    production bucket itself is under target. The verdict set of
+    ``meets_target`` is unchanged — it stays the accepted population.
     """
     count = len(titles)
     calls = sum(t.calls_finished for t in titles)
@@ -418,26 +425,39 @@ def calls_per_title(
     production_bucket = _bucket([t for t in titles if not t.is_probe])
     series_bucket = _bucket([t for t in titles if t.is_series])
     standalone_bucket = _bucket([t for t in titles if not t.is_series])
+    probe_titles = sum(1 for t in titles if t.is_probe)
+    production_titles = production_bucket["titles"]
+    production_waste_per_accepted = production_bucket["waste_per_accepted"]
+    # No production title means the production caliber was never measured:
+    # it is *not* a pass.
+    production_meets_target = (
+        production_waste_per_accepted is not None
+        and production_waste_per_accepted <= TARGET_WASTE_CALLS_PER_ACCEPTED
+    )
     return {
         "definition": "accepted 项目自身 depth-0 finished 调用数 / accepted（不含失败项目消耗）",
         "accepted": accepted_count,
         "accepted_with_disk_state": count,
         "calls": calls,
         "calls_per_accepted": per_accepted,
-        "target_calls_per_accepted": TARGET_CALLS_PER_ACCEPTED,
         # CARD-T14: the acceptance caliber is the orchestration waste. The
         # total call count keeps a reference field, never the verdict.
+        # The target of the *total* call count lives in
+        # ``calls_target_reference`` only, so a reader can never pair the
+        # headline total with a target and read a verdict out of it.
         "meets_target": (
             waste_per_accepted is not None
             and waste_per_accepted <= TARGET_WASTE_CALLS_PER_ACCEPTED
         ),
+        "meets_target_caliber": "orchestration_waste",
         "calls_target_reference": {
             "target_calls_per_accepted": TARGET_CALLS_PER_ACCEPTED,
             "calls_per_accepted": per_accepted,
             "meets_target": (
                 per_accepted is not None and per_accepted <= TARGET_CALLS_PER_ACCEPTED
             ),
-            "note": "总调用数仅作参考，不作为 CARD-T14 验收口径；验收看 waste_calls.meets_target",
+            "note": "总调用数仅作参考（reference only），不作为 CARD-T14 验收口径；"
+                    "验收看 waste_calls.meets_target（口径见 meets_target_caliber）",
         },
         "distribution": _distribution(per_title),
         "production": production_bucket,
@@ -453,6 +473,12 @@ def calls_per_title(
                 waste_per_accepted is not None
                 and waste_per_accepted <= TARGET_WASTE_CALLS_PER_ACCEPTED
             ),
+            # Population composition of the headline number: a probe-heavy
+            # population dilutes the average, so the counts travel with it.
+            "titles_total": count,
+            "probe_titles": probe_titles,
+            "production_titles": production_titles,
+            "production_meets_target": production_meets_target,
             "production": dict(production_bucket),
             "series": dict(series_bucket),
             "standalone": dict(standalone_bucket),
