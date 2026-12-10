@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from lib.config_model import BudgetMode
+from lib.state_file import atomic_write_json
 
 
 class EntryStatus(str, Enum):
@@ -499,8 +500,9 @@ class CostTracker:
             "entries": self.entries,
         }
         self.cost_log_path.parent.mkdir(parents=True, exist_ok=True)
-        with open(self.cost_log_path, "w") as f:
-            json.dump(data, f, indent=2)
+        # Atomic replace (CARD-T07): a reader never sees a truncated cost
+        # log, and a killed writer leaves the previous log intact.
+        atomic_write_json(self.cost_log_path, data)
 
     def _load(self) -> None:
         with open(self.cost_log_path) as f:  # type: ignore[arg-type]

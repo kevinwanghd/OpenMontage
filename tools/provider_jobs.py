@@ -10,6 +10,8 @@ from urllib.parse import urlparse
 
 import requests
 
+from lib.state_file import atomic_write_text
+
 
 def request_json(method, url, *, headers=None, **kwargs):
     response = requests.request(method, url, headers=headers, timeout=60, **kwargs)
@@ -42,9 +44,7 @@ def save_job(path, data):
     if path:
         target = Path(path)
         target.parent.mkdir(parents=True, exist_ok=True)
-        temporary = target.with_name(target.name + ".part")
-        temporary.write_text(json.dumps(data, indent=2), encoding="utf-8")
-        temporary.replace(target)
+        atomic_write_text(target, json.dumps(data, indent=2))
 
 
 def poll(fetch, *, timeout=600, interval=2):

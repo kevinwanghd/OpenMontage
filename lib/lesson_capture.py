@@ -24,6 +24,8 @@ from typing import Any, Iterable, Mapping, Optional
 
 import yaml
 
+from lib.state_file import atomic_write_text, state_lock
+
 PENDING_DIRNAME = Path(".governance") / "pending-lessons"
 SOURCE_REPO_DEFAULT = "OpenMontage"
 
@@ -92,44 +94,50 @@ def _write_or_bump(
     directory = _pending_dir(root)
     directory.mkdir(parents=True, exist_ok=True)
     fp = fingerprint(pattern_type, snippet)
-    existing = _existing_by_fingerprint(directory, fp)
-    if existing is not None:
-        data = yaml.safe_load(existing.read_text(encoding="utf-8")) or {}
-        data["occurrence_count"] = int(data.get("occurrence_count") or 1) + 1
-        repos = list(data.get("repos_seen") or [source_repo])
-        if source_repo not in repos:
-            repos.append(source_repo)
-        data["repos_seen"] = repos
-        existing.write_text(
-            yaml.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8"
-        )
-        return existing
-
-    record = {
-        "id": str(uuid.uuid4()),
-        "pattern_type": pattern_type,
-        "source_repo": source_repo,
-        "source_ref": source_ref,
-        "fingerprint": fp,
-        "detected_at": _now(),
-        "failure_context": {
-            "file": file,
-            "line": int(line),
-            "snippet": snippet[:200],
-        },
-        "evidence": {
-            "rule_id": rule_id,
-            "scan_summary": summary,
-            "raw_diff_fragment": raw_fragment[:500],
-        },
-        "regression": regression,
-        "status": "pending",
-        "occurrence_count": 1,
-        "repos_seen": [source_repo],
-    }
+    # The lock is taken on the file this fingerprint maps to, so the "does it
+    # exist yet?" check and the write are one critical section (CARD-T07).
+    # Locking only the bump path would let two sessions both create the file
+    # and the last writer would reset the occurrence count to 1.
     path = directory / f"{_slug(pattern_type)}-{fp[:8]}.yml"
-    path.write_text(yaml.safe_dump(record, allow_unicode=True, sort_keys=False), encoding="utf-8")
-    return path
+    with state_lock(path):
+        existing = _existing_by_fingerprint(directory, fp)
+        if existing is not None:
+            data = yaml.safe_load(existing.read_text(encoding="utf-8")) or {}
+            data["occurrence_count"] = int(data.get("occurrence_count") or 1) + 1
+            repos = list(data.get("repos_seen") or [source_repo])
+            if source_repo not in repos:
+                repos.append(source_repo)
+            data["repos_seen"] = repos
+            atomic_write_text(
+                existing,
+                yaml.safe_dump(data, allow_unicode=True, sort_keys=False),
+            )
+            return existing
+
+        record = {
+            "id": str(uuid.uuid4()),
+            "pattern_type": pattern_type,
+            "source_repo": source_repo,
+            "source_ref": source_ref,
+            "fingerprint": fp,
+            "detected_at": _now(),
+            "failure_context": {
+                "file": file,
+                "line": int(line),
+                "snippet": snippet[:200],
+            },
+            "evidence": {
+                "rule_id": rule_id,
+                "scan_summary": summary,
+                "raw_diff_fragment": raw_fragment[:500],
+            },
+            "regression": regression,
+            "status": "pending",
+            "occurrence_count": 1,
+            "repos_seen": [source_repo],
+        }
+        atomic_write_text(path, yaml.safe_dump(record, allow_unicode=True, sort_keys=False))
+        return path
 
 
 def capture_rejection(
@@ -215,15 +223,18 @@ def capture_manual(
         regression=regression or evidence,
     )
     if enforcement == "hard" or fix or predicate:
-        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-        data["enforcement"] = enforcement
-        if fix:
-            data["fix"] = fix
-        if predicate:
-            data["predicate"] = dict(predicate)
-        if regression_fixture:
-            data["regression_fixture"] = regression_fixture
-        path.write_text(yaml.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8")
+        with state_lock(path):
+            data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+            data["enforcement"] = enforcement
+            if fix:
+                data["fix"] = fix
+            if predicate:
+                data["predicate"] = dict(predicate)
+            if regression_fixture:
+                data["regression_fixture"] = regression_fixture
+            atomic_write_text(
+                path, yaml.safe_dump(data, allow_unicode=True, sort_keys=False)
+            )
     return path
 
 

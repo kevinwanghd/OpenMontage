@@ -41,6 +41,7 @@ from jsonschema import Draft202012Validator
 
 from lib.checkpoint import PROJECTS_DIR
 from lib.review_strategies import effective_decision_chain
+from lib.state_file import append_jsonl, atomic_write_json, read_jsonl, state_lock
 from lib.review_strategies import (
     BLOCKED_WHEN_TRIPPED, BreakerState, RetryPolicy,
     effective_decision_chain, evaluate_breaker,
@@ -253,8 +254,7 @@ class ReviewStore:
         _VALIDATOR.validate(record)  # enforce the contract on every write
         self.dir.mkdir(parents=True, exist_ok=True)
         with self._lock:
-            with self.path.open("a", encoding="utf-8") as fh:
-                fh.write(json.dumps(record, ensure_ascii=False) + "\n")
+            append_jsonl(self.path, record)
         return record
 
     def records(self) -> list[dict[str, Any]]:
@@ -262,14 +262,7 @@ class ReviewStore:
         return self._records()
 
     def _records(self) -> list[dict[str, Any]]:
-        if not self.path.exists():
-            return []
-        out = []
-        for line in self.path.read_text(encoding="utf-8").splitlines():
-            line = line.strip()
-            if line:
-                out.append(json.loads(line))
-        return out
+        return read_jsonl(self.path)
 
     def _decision_records(self) -> dict[str, Optional[dict[str, Any]]]:
         """Latest effective decision *record* per review_id (REV-13/14).
@@ -307,10 +300,8 @@ class ReviewStore:
         policy.validate()
         self.dir.mkdir(parents=True, exist_ok=True)
         path = self.dir / POLICY_FILE
-        tmp = path.with_name(path.name + ".tmp")
-        tmp.write_text(json.dumps(asdict(policy), ensure_ascii=False, indent=2) + "\n",
-                       encoding="utf-8", newline="\n")
-        tmp.replace(path)
+        with state_lock(path):
+            atomic_write_json(path, asdict(policy))
         return policy
 
     # --- items & effective decisions ---

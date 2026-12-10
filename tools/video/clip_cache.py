@@ -26,9 +26,10 @@ Design decisions
   manifest.
 
 - **File locking on every mutation.** Concurrent corpus_builder runs
-  against the same cache serialize on ``cache_manifest.lock``. Uses
-  ``filelock`` when available (it is, per pip), else a naive exclusive
-  create-file fallback with a polling retry. 60s timeout.
+  against the same cache serialize on ``cache_manifest.lock``. Uses the
+  shared state-file lock (``lib.state_file``): ``filelock`` when available,
+  else an OS advisory lock the operating system releases even if the owner
+  is killed. 60s timeout.
 
 - **Hard links first, copies as fallback.** On the same filesystem,
   hard-linking the cache blob into the caller's dest dir is free on
@@ -69,11 +70,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Iterator, Optional
 
-try:
-    import filelock  # type: ignore
-    _HAVE_FILELOCK = True
-except ImportError:
-    _HAVE_FILELOCK = False
+from lib.state_file import file_lock, lock_backend
 
 
 # Default 20 GB cap. Overridable via OPENMONTAGE_CACHE_MAX_GB.
@@ -253,44 +250,12 @@ class ClipCache:
     def _locked(self, timeout: float = 60.0) -> Iterator[None]:
         """Acquire an exclusive lock for the duration of the block.
 
-        Prefers ``filelock.FileLock`` (proper cross-platform, timeout
-        support, reentrant). Falls back to a naive O_EXCL create-file
-        lock with polling retry so the cache still works if filelock
-        is somehow unavailable. The fallback is not reentrant — don't
-        nest ``_locked()`` blocks.
+        Uses the shared state-file lock (CARD-T07): ``filelock`` when it is
+        importable, otherwise an OS advisory lock that the operating system
+        releases even if the process is killed.
         """
-        if _HAVE_FILELOCK:
-            lock = filelock.FileLock(str(self.lock_path), timeout=timeout)
-            with lock:
-                yield
-            return
-
-        # Fallback: O_EXCL create-file lock.
-        deadline = time.time() + timeout
-        acquired = False
-        while time.time() < deadline:
-            try:
-                fd = os.open(
-                    str(self.lock_path),
-                    os.O_CREAT | os.O_EXCL | os.O_WRONLY,
-                )
-                os.close(fd)
-                acquired = True
-                break
-            except FileExistsError:
-                time.sleep(0.05)
-        if not acquired:
-            raise TimeoutError(
-                f"ClipCache: could not acquire lock at {self.lock_path} "
-                f"after {timeout}s"
-            )
-        try:
+        with file_lock(self.lock_path, timeout=timeout):
             yield
-        finally:
-            try:
-                os.unlink(self.lock_path)
-            except OSError:
-                pass
 
     # ------------------------------------------------------------------
     # Manifest I/O (caller holds the lock)
@@ -521,7 +486,7 @@ class ClipCache:
             "misses_this_session": self.misses,
             "evictions_this_session": self.evictions_count,
             "bytes_evicted_this_session": self.bytes_evicted,
-            "filelock_backend": "filelock" if _HAVE_FILELOCK else "o_excl_fallback",
+            "lock_backend": lock_backend(),
         }
 
     # ------------------------------------------------------------------

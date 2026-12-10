@@ -412,7 +412,7 @@ def test_stats_reports_cache_state_and_session_counters(tmp_path):
     assert s["evictions_this_session"] == 0
     assert s["max_total_bytes"] == 10 * 1024 * 1024
     assert "cache_dir" in s
-    assert s["filelock_backend"] in ("filelock", "o_excl_fallback")
+    assert s["lock_backend"] in ("filelock", "os_lock")
 
 
 # ----------------------------------------------------------------------

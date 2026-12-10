@@ -9,13 +9,13 @@ this log owns everything shot-level. M0: local files, zero external API.
 """
 from __future__ import annotations
 
-import json
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
 from lib.checkpoint import PROJECTS_DIR
+from lib.state_file import append_jsonl, read_jsonl, state_lock
 
 # event_type -> resulting shot state
 STATE_EVENTS = {
@@ -66,32 +66,33 @@ class EpisodeLog:
         self.path = self.dir / "events.jsonl"
 
     def events(self) -> list[dict[str, Any]]:
-        if not self.path.exists():
-            return []
-        return [json.loads(l) for l in self.path.read_text(encoding="utf-8").splitlines() if l.strip()]
+        return read_jsonl(self.path)
 
     def append_event(self, event_type: str, shot_id: str, *,
                      candidate_version: Optional[str] = None,
                      payload: Optional[dict] = None) -> dict[str, Any]:
         if event_type not in STATE_EVENTS:
             raise EpisodeLogError(f"unknown event_type '{event_type}'")
-        target = STATE_EVENTS[event_type]
-        states = self.shot_states()
-        current = states.get(shot_id, {}).get("state")
-        if current is None:
-            if target != "planned":
-                raise IllegalTransitionError(f"shot '{shot_id}' must start at planned, got {target}")
-        elif target not in TRANSITIONS.get(current, set()):
-            raise IllegalTransitionError(f"illegal transition {current} -> {target} for '{shot_id}'")
+        # The sequence number is derived from the log, so the read and the
+        # append must be one critical section -- otherwise two sessions
+        # appending at the same time mint the same ``seq`` and the replay
+        # projection loses an event.
+        with state_lock(self.path):
+            target = STATE_EVENTS[event_type]
+            states = self.shot_states()
+            current = states.get(shot_id, {}).get("state")
+            if current is None:
+                if target != "planned":
+                    raise IllegalTransitionError(f"shot '{shot_id}' must start at planned, got {target}")
+            elif target not in TRANSITIONS.get(current, set()):
+                raise IllegalTransitionError(f"illegal transition {current} -> {target} for '{shot_id}'")
 
-        seq = len(self.events()) + 1
-        rec = {"seq": seq, "event_type": event_type, "shot_id": shot_id,
-               "state": target, "candidate_version": candidate_version,
-               "payload": payload or {}, "ts": _now()}
-        self.dir.mkdir(parents=True, exist_ok=True)
-        with self._lock:
-            with self.path.open("a", encoding="utf-8") as fh:
-                fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+            seq = len(self.events()) + 1
+            rec = {"seq": seq, "event_type": event_type, "shot_id": shot_id,
+                   "state": target, "candidate_version": candidate_version,
+                   "payload": payload or {}, "ts": _now()}
+            self.dir.mkdir(parents=True, exist_ok=True)
+            append_jsonl(self.path, rec)
         return rec
 
     def shot_states(self) -> dict[str, dict[str, Any]]:

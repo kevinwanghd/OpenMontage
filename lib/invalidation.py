@@ -28,7 +28,6 @@ M0: local files, zero external API calls.
 """
 from __future__ import annotations
 
-import json
 import threading
 from collections import deque
 from dataclasses import dataclass, field
@@ -37,6 +36,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional
 
 from lib.checkpoint import PROJECTS_DIR
+from lib.state_file import append_jsonl, read_jsonl
 
 STALE = "stale"
 UNKNOWN = "UNKNOWN"
@@ -88,15 +88,11 @@ class InvalidationLog:
                "episode": self.episode, "ts": _now(), **record}
         self.dir.mkdir(parents=True, exist_ok=True)
         with self._lock:
-            with self.path.open("a", encoding="utf-8") as fh:
-                fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+            append_jsonl(self.path, rec)
         return rec
 
     def events(self) -> list[dict[str, Any]]:
-        if not self.path.exists():
-            return []
-        return [json.loads(line) for line in
-                self.path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        return read_jsonl(self.path)
 
     # --- projections ---
 

@@ -37,6 +37,7 @@ from typing import Any, Iterable, Optional
 import numpy as np
 
 from lib.corpus import EMBED_DIM, ClipRecord, Corpus
+from lib.state_file import append_jsonl, atomic_write_json, state_lock
 
 KINDS = ("image", "video")
 # LIB-02: the seven *semantic* asset tables. Unlike ``KINDS`` (the corpus media
@@ -272,9 +273,7 @@ class AssetLibrary:
     def _write_asset(self, record: dict) -> None:
         path = self._asset_path(record["kind"], record["asset_id"])
         path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(".json.tmp")
-        tmp.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
-        tmp.replace(path)
+        atomic_write_json(path, record)
 
     def _iter_assets(self, kind: str) -> Iterable[dict]:
         base = self.library_dir / kind
@@ -311,8 +310,7 @@ class AssetLibrary:
             "prior_status": prior_status,
             "at": _now(),
         }
-        with path.open("a", encoding="utf-8") as fh:
-            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        append_jsonl(path, row)
 
     def status_index(self) -> dict[str, dict]:
         """Latest status journal row per asset (empty before the first write)."""
@@ -376,29 +374,32 @@ class AssetLibrary:
             if promote and asset_id is not None:
                 self._promote_locked(asset_id)
 
-            for row in self._read_shots():
-                if (
-                    row.get("project") == project
-                    and row.get("episode") == episode
-                    and row.get("shot_id") == shot_id
-                ):
-                    return copy.deepcopy(row)
-
-            row = {
-                "table_version": SHOTS_INDEX_VERSION,
-                "shot_id": shot_id,
-                "project": project,
-                "episode": episode,
-                "asset_id": asset_id,
-                "status": "accepted",
-                "metadata": metadata or {},
-                "recorded_at": _now(),
-            }
+            # Idempotency is a read-then-append, so it needs the file's state
+            # lock: two sessions recording the same shot must not both append
+            # a row (CARD-T07).
             path = self.shots_index_path
-            path.parent.mkdir(parents=True, exist_ok=True)
-            with path.open("a", encoding="utf-8") as fh:
-                fh.write(json.dumps(row, ensure_ascii=False) + "\n")
-            return copy.deepcopy(row)
+            with state_lock(path):
+                for row in self._read_shots():
+                    if (
+                        row.get("project") == project
+                        and row.get("episode") == episode
+                        and row.get("shot_id") == shot_id
+                    ):
+                        return copy.deepcopy(row)
+
+                row = {
+                    "table_version": SHOTS_INDEX_VERSION,
+                    "shot_id": shot_id,
+                    "project": project,
+                    "episode": episode,
+                    "asset_id": asset_id,
+                    "status": "accepted",
+                    "metadata": metadata or {},
+                    "recorded_at": _now(),
+                }
+                path.parent.mkdir(parents=True, exist_ok=True)
+                append_jsonl(path, row)
+                return copy.deepcopy(row)
 
     def list_shots(
         self,
@@ -492,8 +493,7 @@ class AssetLibrary:
 
         entry = {"asset_id": asset_id, "kind": kind, "row": row, "dim": dim,
                  "registered_at": _now()}
-        with (store / "index.jsonl").open("a", encoding="utf-8") as fh:
-            fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        append_jsonl(store / "index.jsonl", entry)
 
         manifest = {
             "store_version": IDENTITY_STORE_VERSION,
@@ -502,8 +502,7 @@ class AssetLibrary:
             "rows": row + 1,
             "updated_at": _now(),
         }
-        (store / "manifest.json").write_text(
-            json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+        atomic_write_json(store / "manifest.json", manifest)
 
         return {
             "embedder_model": embedder_model,
