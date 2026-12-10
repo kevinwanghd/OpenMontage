@@ -60,6 +60,7 @@ from lib.asset_library import (
     _search_text,
 )
 from lib.review import REASON_CODES
+from lib.state_file import append_jsonl
 
 ASSET_TABLES = SEMANTIC_KINDS
 TABLE_INDEX_VERSION = "1.0"
@@ -514,8 +515,7 @@ class AssetTables(AssetLibrary):
             code = (metadata or {}).get("reason_code")
             if code:
                 row["reason_code"] = code
-        with path.open("a", encoding="utf-8") as fh:
-            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        append_jsonl(path, row)
 
     def table_index(self, table: str) -> dict[str, dict]:
         """Latest table-index row per asset (empty before the first write)."""

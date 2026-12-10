@@ -14,6 +14,7 @@ from typing import Any, Optional
 
 import jsonschema
 
+from lib.state_file import atomic_write_json, state_lock
 from schemas.artifacts import ARTIFACT_NAMES, validate_artifact
 
 #: Reviewer severities that block a `completed` checkpoint (v2.8 GATE-D2).
@@ -251,8 +252,10 @@ def init_project(
     if style_playbook is not None:
         marker["style_playbook"] = style_playbook
 
-    with open(marker_path, "w", encoding="utf-8") as f:
-        json.dump(marker, f, indent=2)
+    # Atomic replace: a concurrent session must never observe a half-written
+    # marker (the board reads it to render the project identity).
+    with state_lock(marker_path):
+        atomic_write_json(marker_path, marker)
 
     return project_dir
 
@@ -523,24 +526,26 @@ def _merge_decision_log(
     full audit trail.
     """
     path = _decision_log_path(pipeline_dir, project_id)
-    if path.exists():
-        with open(path, encoding="utf-8") as f:
-            existing = json.load(f)
-    else:
-        existing = {
-            "version": "1.0",
-            "project_id": project_id,
-            "decisions": [],
-        }
+    # Read-modify-write under the state lock: two sessions appending
+    # decisions concurrently must not lose each other's entries.
+    with state_lock(path):
+        if path.exists():
+            with open(path, encoding="utf-8") as f:
+                existing = json.load(f)
+        else:
+            existing = {
+                "version": "1.0",
+                "project_id": project_id,
+                "decisions": [],
+            }
 
-    existing_ids = {d["decision_id"] for d in existing.get("decisions", [])}
-    for decision in new_log.get("decisions", []):
-        if decision.get("decision_id") not in existing_ids:
-            existing["decisions"].append(decision)
+        existing_ids = {d["decision_id"] for d in existing.get("decisions", [])}
+        for decision in new_log.get("decisions", []):
+            if decision.get("decision_id") not in existing_ids:
+                existing["decisions"].append(decision)
 
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(existing, f, indent=2)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        atomic_write_json(path, existing)
 
 
 def write_checkpoint(
@@ -766,15 +771,14 @@ def write_checkpoint(
     # Serialize to a temp file first so a mid-write failure (disk full,
     # unserializable metadata) can never leave the stage with a truncated
     # current checkpoint; then archive the superseded file and swap in the
-    # new one atomically.
-    tmp_path = path.with_suffix(".json.tmp")
-    with open(tmp_path, "w", encoding="utf-8") as f:
-        json.dump(checkpoint, f, indent=2)
-    # Preserve run history: a superseded completed/awaiting_human checkpoint
-    # is copied to history/ (stage versioning, gate audit trail, replay).
-    _archive_superseded_checkpoint(path, stage)
-    import os
-    os.replace(tmp_path, path)
+    # new one atomically. The temp name is unique per writer and the swap
+    # happens under the state lock, so two sessions writing the same stage
+    # cannot corrupt each other's scratch file or lose a history entry.
+    with state_lock(path):
+        # Preserve run history: a superseded completed/awaiting_human checkpoint
+        # is copied to history/ (stage versioning, gate audit trail, replay).
+        _archive_superseded_checkpoint(path, stage)
+        atomic_write_json(path, checkpoint)
 
     return path
 

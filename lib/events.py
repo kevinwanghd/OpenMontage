@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from lib.paths import PROJECTS_DIR, REPO_ROOT  # single source of truth
+from lib.state_file import QUICK_LOCK_TIMEOUT, append_jsonl
 
 EVENTS_FILENAME = "events.jsonl"
 
@@ -319,10 +320,9 @@ def emit_event(project_dir: Path | str, payload: dict[str, Any]) -> None:
         entry = {"ts": datetime.now(timezone.utc).isoformat()}
         entry.update({k: v for k, v in payload.items() if v is not None})
         path = project_dir / EVENTS_FILENAME
-        line = json.dumps(entry, default=str)
-        with _write_lock:
-            with open(path, "a", encoding="utf-8") as f:
-                f.write(line + "\n")
+        # CARD-T07: appends are serialized across processes by the state lock,
+        # so two sessions can neither lose a line nor interleave two records.
+        append_jsonl(path, entry, timeout=QUICK_LOCK_TIMEOUT, default=str)
     except Exception:
         pass
 

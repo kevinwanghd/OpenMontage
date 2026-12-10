@@ -30,6 +30,7 @@ from typing import Any, Optional
 from jsonschema import Draft202012Validator
 
 from lib.checkpoint import PROJECTS_DIR
+from lib.state_file import append_jsonl, read_jsonl
 
 _SCHEMA_PATH = Path(__file__).resolve().parents[1] / "schemas" / "artifacts" / "decision_log.schema.json"
 _SCHEMA = json.loads(_SCHEMA_PATH.read_text(encoding="utf-8"))
@@ -86,7 +87,12 @@ class DecisionEntry:
 
 
 class DecisionLog:
-    """Append-only per-project decision log. Single writer (ORC-10)."""
+    """Append-only per-project decision log.
+
+    Writes are atomic and safe across processes (CARD-T07): each record is
+    appended as one line under the file's state lock, so two concurrent
+    sessions cannot lose or interleave a decision.
+    """
 
     _lock = threading.Lock()
 
@@ -109,19 +115,11 @@ class DecisionLog:
         _VALIDATOR.validate(rec)  # enforce the contract on every write
         self.dir.mkdir(parents=True, exist_ok=True)
         with self._lock:
-            with self.path.open("a", encoding="utf-8") as fh:
-                fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+            append_jsonl(self.path, rec)
         return rec
 
     def entries(self) -> list[dict[str, Any]]:
-        if not self.path.exists():
-            return []
-        out = []
-        for line in self.path.read_text(encoding="utf-8").splitlines():
-            line = line.strip()
-            if line:
-                out.append(json.loads(line))
-        return out
+        return read_jsonl(self.path)
 
     # --- query (ORC-04: by episode / category / time) ---
 

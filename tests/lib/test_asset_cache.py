@@ -295,7 +295,7 @@ def test_stats_reports_state_and_counters(tmp_path):
     assert s["hits_this_session"] == 1
     assert s["misses_this_session"] == 1
     assert s["cost_saved_usd_this_session"] == 0.30
-    assert s["filelock_backend"] in ("filelock", "o_excl_fallback")
+    assert s["lock_backend"] in ("filelock", "os_lock")
 
 
 def test_get_default_asset_cache_honors_env_and_is_singleton(monkeypatch, tmp_path):

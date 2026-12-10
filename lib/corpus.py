@@ -30,6 +30,8 @@ implements the operations the agent names.
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -37,8 +39,35 @@ from typing import Any, Iterable, Optional
 
 import numpy as np
 
+from lib.state_file import atomic_write_text, state_lock
+
 
 EMBED_DIM = 512
+
+
+def _save_npy_atomic(path: Path, array: Any) -> None:
+    """Write a numpy stack through a temp file and swap it in.
+
+    ``np.save(path, ...)`` writes in place, so a crash (or a concurrent
+    writer) could leave a truncated ``.npy`` that no longer matches the JSONL
+    index. The temp file + ``os.replace`` keeps the old stack readable until
+    the new one is complete.
+    """
+    fd, tmp_name = tempfile.mkstemp(
+        prefix=f".{path.name}.", suffix=".npy.tmp", dir=str(path.parent)
+    )
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            np.save(handle, array)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_name, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
 
 
 @dataclass
@@ -165,20 +194,25 @@ class Corpus:
             self.tag_embeddings = self.tag_embeddings[:n]
 
     def save(self) -> None:
-        """Persist index + both embedding stacks atomically-ish."""
+        """Persist index + both embedding stacks atomically.
+
+        Every file is written through a unique temp file and swapped in with
+        ``os.replace`` (CARD-T07), so a concurrent reader never sees a
+        half-written index or a truncated embedding stack, and a killed writer
+        leaves the previous version intact. The whole save runs under the
+        index's state lock so two sessions cannot interleave their writes.
+        """
         self.ensure_dirs()
 
-        # JSONL first — if a crash interrupts the .npy writes the JSONL
-        # is the source of truth for what exists, and load() will
-        # auto-truncate the embeddings to match.
-        tmp_index = self.index_path.with_suffix(".jsonl.tmp")
-        with open(tmp_index, "w", encoding="utf-8") as f:
-            for rec in self.records:
-                f.write(json.dumps(asdict(rec)) + "\n")
-        tmp_index.replace(self.index_path)
+        with state_lock(self.index_path):
+            # JSONL first — if a crash interrupts the .npy writes the JSONL
+            # is the source of truth for what exists, and load() will
+            # auto-truncate the embeddings to match.
+            payload = "".join(json.dumps(asdict(rec)) + "\n" for rec in self.records)
+            atomic_write_text(self.index_path, payload)
 
-        np.save(self.embed_path, self.clip_embeddings)
-        np.save(self.tag_embed_path, self.tag_embeddings)
+            _save_npy_atomic(self.embed_path, self.clip_embeddings)
+            _save_npy_atomic(self.tag_embed_path, self.tag_embeddings)
 
     # ------------------------------------------------------------------
     # Mutation

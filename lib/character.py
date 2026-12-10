@@ -39,6 +39,8 @@ from typing import Any, Callable, Iterable, Optional, Sequence
 
 from jsonschema import Draft202012Validator
 
+from lib.state_file import atomic_write_json, state_lock
+
 from lib import capability_slots
 from lib.asset_library import IDENTITY_STORE_VERSION, AssetLibrary, _model_slug
 
@@ -203,26 +205,29 @@ class FaceThresholdConfig:
             raise UnknownThresholdError("binding and embedder_model are required")
         if not 0.0 <= float(threshold) <= 1.0:
             raise InvalidCharacterError("threshold must be within [0, 1]")
-        records = self._load()
-        now = calibrated_at or _now()
-        updated = None
-        for record in records:
-            if (record.get("binding") == binding
-                    and record.get("embedder_model") == embedder_model):
-                record.update({"threshold": float(threshold), "evidence": evidence,
-                               "calibrated_at": now})
-                updated = record
-                break
-        if updated is None:
-            updated = {"binding": binding, "embedder_model": embedder_model,
-                       "threshold": float(threshold), "evidence": evidence,
-                       "calibrated_at": now}
-            records.append(updated)
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_suffix(".json.tmp")
-        tmp.write_text(json.dumps({"version": self.VERSION, "calibrations": records},
-                                  ensure_ascii=False, indent=2), encoding="utf-8")
-        tmp.replace(self.path)
+        # Read-modify-write under the state lock (CARD-T07): two sessions
+        # calibrating different bindings must not lose each other's record.
+        with state_lock(self.path):
+            records = self._load()
+            now = calibrated_at or _now()
+            updated = None
+            for record in records:
+                if (record.get("binding") == binding
+                        and record.get("embedder_model") == embedder_model):
+                    record.update({"threshold": float(threshold), "evidence": evidence,
+                                   "calibrated_at": now})
+                    updated = record
+                    break
+            if updated is None:
+                updated = {"binding": binding, "embedder_model": embedder_model,
+                           "threshold": float(threshold), "evidence": evidence,
+                           "calibrated_at": now}
+                records.append(updated)
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            atomic_write_json(
+                self.path,
+                {"version": self.VERSION, "calibrations": records},
+            )
         return copy.deepcopy(updated)
 
     def resolve(

@@ -16,6 +16,8 @@ import json
 from pathlib import Path
 from typing import Any, Optional
 
+from lib.state_file import atomic_write_json
+
 PACK_DIRNAME = "evidence"
 FRAME_TIMEPOINTS = (0, 25, 50, 75, 100)
 MIN_CONTACT_SHEET_FRAMES = 12
@@ -126,9 +128,7 @@ def bind(project_dir: Path | str, shot_id: str, artifact_path: Path | str,
         "timepoints": list(FRAME_TIMEPOINTS),
     }
     target = directory / PACK_MANIFEST
-    temp = target.with_suffix(".json.tmp")
-    temp.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
-    temp.replace(target)
+    atomic_write_json(target, manifest)
     return target
 
 

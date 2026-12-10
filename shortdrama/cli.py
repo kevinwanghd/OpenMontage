@@ -43,6 +43,7 @@ from pydantic import ValidationError as PydanticValidationError
 from lib import capability_slots as slots
 from lib.checkpoint import read_checkpoint, write_checkpoint
 from lib.episode_log import EpisodeLog
+from lib.state_file import atomic_write_text, state_lock
 from lib.review import (
     ReviewDecision,
     ReviewItem,
@@ -721,12 +722,15 @@ def _cmd_profile_use(args: argparse.Namespace) -> int:
             )
 
     pointer = bindings_dir / "model_bindings.yaml"
-    data = yaml.safe_load(pointer.read_text(encoding="utf-8")) if pointer.is_file() else {}
-    data = data if isinstance(data, dict) else {}
-    data["version"] = str(data.get("version") or "1.0")
-    data["active_profile"] = args.name
-    data.setdefault("profiles_dir", "profiles")
-    pointer.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
+    # Atomic replace (CARD-T07): a profile switch must never leave a
+    # half-written bindings pointer behind.
+    with state_lock(pointer):
+        data = yaml.safe_load(pointer.read_text(encoding="utf-8")) if pointer.is_file() else {}
+        data = data if isinstance(data, dict) else {}
+        data["version"] = str(data.get("version") or "1.0")
+        data["active_profile"] = args.name
+        data.setdefault("profiles_dir", "profiles")
+        atomic_write_text(pointer, yaml.safe_dump(data, sort_keys=False))
 
     decision_id = _append_profile_decision(bindings_dir, previous, args.name)
     _write(

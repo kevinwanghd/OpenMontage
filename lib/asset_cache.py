@@ -33,8 +33,9 @@ Design decisions
   ``os.replace`` so readers always see a consistent snapshot.
 
 - **File locking on every mutation.** Concurrent runs against the same cache
-  serialize on ``asset_cache.lock``. Uses ``filelock`` when importable, else a
-  naive ``O_EXCL`` create-file fallback with a polling retry. 60s timeout.
+  serialize on ``asset_cache.lock``. Uses the shared state-file lock
+  (``lib.state_file``): ``filelock`` when importable, else an OS advisory
+  lock the operating system releases even if the owner is killed. 60s timeout.
 
 - **Blobs are copied, never hard-linked.** A hard link would share an inode
   with the caller's output file, so a later in-place rewrite of that file (a
@@ -70,12 +71,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Iterator, Optional
 
-try:
-    import filelock  # type: ignore
-    _HAVE_FILELOCK = True
-except ImportError:
-    _HAVE_FILELOCK = False
-
+from lib.state_file import file_lock, lock_backend
 
 # Default 20 GB cap. Overridable via OPENMONTAGE_ASSET_CACHE_MAX_GB.
 _DEFAULT_MAX_TOTAL_BYTES = 20 * 1024 * 1024 * 1024
@@ -232,41 +228,13 @@ class AssetCache:
     def _locked(self, timeout: float = 60.0) -> Iterator[None]:
         """Acquire an exclusive lock for the duration of the block.
 
-        Prefers ``filelock.FileLock``; falls back to a naive O_EXCL create-file
-        lock with polling retry so the cache still works without ``filelock``
-        installed. The fallback is not reentrant, so do not nest ``_locked()``.
+        Uses the shared state-file lock (CARD-T07): ``filelock`` when it is
+        importable, otherwise an OS advisory lock that the operating system
+        releases even if the process is killed. The lock is reentrant inside
+        one process.
         """
-        if _HAVE_FILELOCK:
-            lock = filelock.FileLock(str(self.lock_path), timeout=timeout)
-            with lock:
-                yield
-            return
-
-        deadline = time.time() + timeout
-        acquired = False
-        while time.time() < deadline:
-            try:
-                fd = os.open(
-                    str(self.lock_path),
-                    os.O_CREAT | os.O_EXCL | os.O_WRONLY,
-                )
-                os.close(fd)
-                acquired = True
-                break
-            except FileExistsError:
-                time.sleep(0.05)
-        if not acquired:
-            raise TimeoutError(
-                f"AssetCache: could not acquire lock at {self.lock_path} "
-                f"after {timeout}s"
-            )
-        try:
+        with file_lock(self.lock_path, timeout=timeout):
             yield
-        finally:
-            try:
-                os.unlink(self.lock_path)
-            except OSError:
-                pass
 
     # ------------------------------------------------------------------
     # Manifest I/O (caller holds the lock)
@@ -473,7 +441,7 @@ class AssetCache:
             "cost_saved_usd_this_session": round(self.cost_saved_usd, 4),
             "evictions_this_session": self.evictions_count,
             "bytes_evicted_this_session": self.bytes_evicted,
-            "filelock_backend": "filelock" if _HAVE_FILELOCK else "o_excl_fallback",
+            "lock_backend": lock_backend(),
         }
 
     # ------------------------------------------------------------------

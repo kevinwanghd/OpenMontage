@@ -25,6 +25,7 @@ from typing import Any, Optional
 from jsonschema import Draft202012Validator
 
 from lib.checkpoint import PROJECTS_DIR
+from lib.state_file import append_jsonl, read_jsonl, state_lock
 
 _SCHEMA_PATH = Path(__file__).resolve().parents[1] / "schemas" / "artifacts" / "submission_ledger.schema.json"
 _VALIDATOR = Draft202012Validator(json.loads(_SCHEMA_PATH.read_text(encoding="utf-8")))
@@ -80,14 +81,11 @@ class SubmissionLedger:
         _VALIDATOR.validate(rec)
         self.dir.mkdir(parents=True, exist_ok=True)
         with self._lock:
-            with self.path.open("a", encoding="utf-8") as fh:
-                fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+            append_jsonl(self.path, rec)
         return rec
 
     def _records(self) -> list[dict[str, Any]]:
-        if not self.path.exists():
-            return []
-        return [json.loads(l) for l in self.path.read_text(encoding="utf-8").splitlines() if l.strip()]
+        return read_jsonl(self.path)
 
     def _latest(self) -> dict[str, dict[str, Any]]:
         """Latest state per entry_id (append-only updates fold by entry_id)."""
@@ -112,17 +110,19 @@ class SubmissionLedger:
         inputs already exists (idempotency / no duplicate paid submission)."""
         # Check-and-append is one critical section: if the duplicate check ran
         # outside the append lock, two concurrent writers for the same inputs
-        # would both pass it and double-book the budget (ORC-03).
+        # would both pass it and double-book the budget (ORC-03). The lock is
+        # cross-process, so the same holds for two agent sessions.
         with self._lock:
-            for prior in self.find_by_input_hash(input_hash):
-                if prior["billing_state"] in ("pending", "submitted", UNKNOWN, "reserved"):
-                    raise DuplicateSubmissionError(
-                        f"unresolved attempt {prior['entry_id']} for same inputs; reconcile first")
-            reservation = {"amount": reserve_amount, "max_age_s": max_age_s, "state": HELD} if reserve_amount else None
-            entry = LedgerEntry(intent=intent, provider=provider, input_hash=input_hash,
-                                currency=currency, reservation=reservation,
-                                billing_state="reserved" if reservation else "pending", **kw)
-            return self._append(entry)
+            with state_lock(self.path):
+                for prior in self.find_by_input_hash(input_hash):
+                    if prior["billing_state"] in ("pending", "submitted", UNKNOWN, "reserved"):
+                        raise DuplicateSubmissionError(
+                            f"unresolved attempt {prior['entry_id']} for same inputs; reconcile first")
+                reservation = {"amount": reserve_amount, "max_age_s": max_age_s, "state": HELD} if reserve_amount else None
+                entry = LedgerEntry(intent=intent, provider=provider, input_hash=input_hash,
+                                    currency=currency, reservation=reservation,
+                                    billing_state="reserved" if reservation else "pending", **kw)
+                return self._append(entry)
 
     def _update(self, entry_id: str, **changes) -> dict[str, Any]:
         rec = dict(self.get(entry_id))

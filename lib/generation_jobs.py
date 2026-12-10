@@ -31,6 +31,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable, Optional
 
+from lib.state_file import atomic_write_json, state_lock
+
 JOBS_FILE = Path("artifacts") / "generation_jobs.json"
 
 #: States from which a *new* submission of the same content is a duplicate.
@@ -135,7 +137,10 @@ class JobLedger:
     def _write(self, records: Iterable[JobRecord]) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         payload = [record.to_dict() for record in records]
-        self.path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        # Atomic replace: a reader (or a second session) never sees a
+        # half-written job array, and a killed writer leaves the previous
+        # array intact.
+        atomic_write_json(self.path, payload)
 
     # -- queries ---------------------------------------------------------
     def records(self) -> list[JobRecord]:
@@ -161,26 +166,31 @@ class JobLedger:
     # -- transitions -----------------------------------------------------
     def submit(self, record: JobRecord) -> JobRecord:
         """Record a new submission, refusing duplicates and unresolved unknowns."""
-        existing = self.by_fingerprint(record.request_fingerprint)
-        unknown = [r for r in existing if r.state in UNKNOWN_STATES]
-        if unknown:
-            raise UnresolvedUnknown(
-                f"previous attempt {unknown[-1].job_id} for this request is in "
-                f"'unknown' state; reconcile with the provider (record.recover) "
-                f"before submitting again"
-            )
-        in_flight = [r for r in existing if r.state in SUBMITTED_STATES]
-        if in_flight:
-            raise DuplicateSubmission(
-                f"request already {in_flight[-1].state} as {in_flight[-1].job_id}; "
-                f"refusing a duplicate paid submission"
-            )
-        if record.state == "planned":
-            record.state = "submitted"
-        self._validate_state(record.state)
-        records = self._read()
-        records.append(record)
-        self._write(records)
+        # The duplicate check, the unknown check and the append are ONE
+        # critical section. Splitting them let two sessions both pass the
+        # check and pay twice for the same request -- the exact failure this
+        # ledger exists to prevent.
+        with state_lock(self.path):
+            existing = self.by_fingerprint(record.request_fingerprint)
+            unknown = [r for r in existing if r.state in UNKNOWN_STATES]
+            if unknown:
+                raise UnresolvedUnknown(
+                    f"previous attempt {unknown[-1].job_id} for this request is in "
+                    f"'unknown' state; reconcile with the provider (record.recover) "
+                    f"before submitting again"
+                )
+            in_flight = [r for r in existing if r.state in SUBMITTED_STATES]
+            if in_flight:
+                raise DuplicateSubmission(
+                    f"request already {in_flight[-1].state} as {in_flight[-1].job_id}; "
+                    f"refusing a duplicate paid submission"
+                )
+            if record.state == "planned":
+                record.state = "submitted"
+            self._validate_state(record.state)
+            records = self._read()
+            records.append(record)
+            self._write(records)
         return record
 
     def mark_unknown(self, job_id: str, reason: str = "") -> JobRecord:
@@ -213,9 +223,12 @@ class JobLedger:
                                 metadata=payload)
 
     def transition(self, job_id: str, target_state: str,
-                   *, metadata: Optional[dict[str, Any]] = None) -> JobRecord:
+                   *, provider_task_id: Optional[str] = None,
+                   metadata: Optional[dict[str, Any]] = None) -> JobRecord:
         self._validate_state(target_state)
-        return self._transition(job_id, None, target_state, metadata=metadata)
+        return self._transition(job_id, None, target_state,
+                                provider_task_id=provider_task_id,
+                                metadata=metadata)
 
     # -- internals -------------------------------------------------------
     @staticmethod
@@ -226,22 +239,25 @@ class JobLedger:
     def _transition(self, job_id: str, allowed_from: Optional[frozenset], target: str,
                     *, provider_task_id: Optional[str] = None,
                     metadata: Optional[dict[str, Any]] = None) -> JobRecord:
-        records = self._read()
-        for record in records:
-            if record.job_id != job_id:
-                continue
-            if allowed_from is not None and record.state not in allowed_from:
-                raise JobLedgerError(
-                    f"job {job_id} is in state {record.state!r}; "
-                    f"only {sorted(allowed_from)} can move to {target!r}"
-                )
-            record.state = target
-            if provider_task_id:
-                record.provider_task_id = provider_task_id
-            if metadata:
-                record.metadata.update(metadata)
-            self._write(records)
-            return record
+        # Read-modify-write under the state lock: a concurrent transition on
+        # another job must not be dropped by this one's full-array rewrite.
+        with state_lock(self.path):
+            records = self._read()
+            for record in records:
+                if record.job_id != job_id:
+                    continue
+                if allowed_from is not None and record.state not in allowed_from:
+                    raise JobLedgerError(
+                        f"job {job_id} is in state {record.state!r}; "
+                        f"only {sorted(allowed_from)} can move to {target!r}"
+                    )
+                record.state = target
+                if provider_task_id:
+                    record.provider_task_id = provider_task_id
+                if metadata:
+                    record.metadata.update(metadata)
+                self._write(records)
+                return record
         raise JobLedgerError(f"unknown job id {job_id!r}")
 
 # -- provider wiring -------------------------------------------------------
