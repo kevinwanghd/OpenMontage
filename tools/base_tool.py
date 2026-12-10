@@ -13,6 +13,7 @@ import inspect
 import json
 import os
 import platform
+import re
 import subprocess
 import shutil
 import time
@@ -249,14 +250,28 @@ def _cost_source(tool: "BaseTool", result: Any, cost: Optional[float]) -> str:
 
     Values:
       ``cache_hit``        restored from the asset cache; no provider call
+      ``membership``       subscription-backed gateway: the charge is the
+                           fixed entry in ``tools.cost_reporting``
       ``provider_reported`` a positive cost the tool measured
-      ``membership``       subscription-backed gateway (no per-call billing)
+      ``declared_unavailable``
+                           the tool declared (with a reason) that its cost
+                           cannot be observed — an enumerated exception, not
+                           missing instrumentation
       ``local``            local CPU/GPU work; no API cost
       ``unreported``       zero or missing cost that cannot be distinguished
                            from missing instrumentation — the honest default
     """
     if getattr(result, "from_cache", False):
         return "cache_hit"
+    from tools.cost_reporting import cost_reporting_for
+
+    mode = cost_reporting_for(
+        getattr(tool, "name", "") or "", getattr(tool, "cost_reporting", None)
+    )
+    if mode == "fixed":
+        # A membership call is never "provider_reported": its charge comes
+        # from the fixed table, not from a per-call invoice.
+        return "membership"
     if cost is not None:
         try:
             value = float(cost)
@@ -264,6 +279,8 @@ def _cost_source(tool: "BaseTool", result: Any, cost: Optional[float]) -> str:
             value = None
         if value is not None and value > 0:
             return "provider_reported"
+    if mode == "unavailable":
+        return "declared_unavailable"
     # Zero or missing cost: fall back to the declared billing model/runtime.
     # A local tool that throws still ran locally; it is not "unreported".
     if getattr(tool, "billing_model", "unknown") == "membership":
@@ -273,6 +290,148 @@ def _cost_source(tool: "BaseTool", result: Any, cost: Optional[float]) -> str:
     return "unreported"
 
 
+#: Failure kinds that mean the request may already have been accepted. Every
+#: other kind leaves the submission state unknown to the text alone, so a
+#: charge is only recorded with evidence from the tool.
+_POST_SUBMISSION_FAILURE_KINDS = frozenset({
+    "unknown_submission",
+})
+
+#: Data keys that prove the provider already accepted a call. A membership
+#: tool that fails *after* the submission must carry one of them (or set
+#: ``resumable`` / ``charged``) so the charge is not lost.
+_SUBMISSION_EVIDENCE_KEYS = (
+    "video_id",
+    "task_id",
+    "client_id",
+    "artwork_id",
+    "job_id",
+    "request_id",
+)
+
+
+#: Data keys that carry the charge of one call in the gateway's own account
+#: unit (credits, compute points). ``0`` means the call was free.
+_CHARGE_UNIT_KEYS = ("credits_required", "charged_units", "cost_units")
+#: Messages that say nothing was submitted: such a call cannot have been
+#: billed, whatever the failure classifier made of the text.
+_NOT_SUBMITTED_RE = re.compile(
+    r"no task was created|nothing was (?:submitted|created|queued)|"
+    r"no (?:task|request) was (?:queued|sent|made)",
+    re.IGNORECASE,
+)
+
+
+def _charge_units(result: Any) -> Optional[float]:
+    """The charge of this call in the gateway's account unit, if reported."""
+    data = getattr(result, "data", None)
+    if not isinstance(data, dict):
+        return None
+    for key in _CHARGE_UNIT_KEYS:
+        if key not in data:
+            continue
+        value = data.get(key)
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            continue
+        return float(value)
+    return None
+
+
+def _submission_accepted(result: Any) -> bool:
+    """Whether the provider already accepted this call (a charge is possible)."""
+    data = getattr(result, "data", None)
+    if not isinstance(data, dict):
+        return False
+    if data.get("resumable") is True or data.get("charged") is True:
+        return True
+    return any(str(data.get(key) or "").strip() for key in _SUBMISSION_EVIDENCE_KEYS)
+
+
+def _fixed_cost_applies(
+    tool: "BaseTool",
+    result: Any,
+    cost: Any,
+    failure_kind: Optional[str] = None,
+    error_text: str = "",
+) -> bool:
+    """Whether this call actually incurred the membership's fixed charge.
+
+    Evidence first, text second:
+
+    * the tool priced the call in its own unit (``credits_required``) — that
+      number decides (``0`` = the standard queue of a membership is free);
+    * a refund cancels the charge;
+    * a message that says nothing was submitted means it was never billed;
+    * a successful call that reports no price was charged (the fixed table
+      fills the gap), while a successful call that reports ``0`` was not;
+    * a failed call is charged only when the provider had already accepted it
+      — a task id, ``resumable``/``charged``, or a failure that happened
+      after the request went out (timeout, dropped connection, provider
+      error).
+    """
+    from tools.cost_reporting import cost_reporting_for
+
+    mode = cost_reporting_for(
+        getattr(tool, "name", "") or "", getattr(tool, "cost_reporting", None)
+    )
+    if mode != "fixed":
+        return False
+    if getattr(result, "from_cache", False):
+        return False
+    data = getattr(result, "data", None)
+    if isinstance(data, dict) and data.get("refunded") is True:
+        return False
+    if isinstance(data, dict) and data.get("charged") is False:
+        # The tool says this call spent nothing (collecting an already-paid
+        # task, a free queue).
+        return False
+    success = _success_flag(getattr(result, "success", None))
+    if success is True:
+        units = _charge_units(result)
+        if units is not None:
+            # The tool priced the call in its own unit: that number decides
+            # (0 = the membership's free queue).
+            return units > 0
+        # cost is None -> a real charge with an unknown price.
+        return cost is None
+    if _NOT_SUBMITTED_RE.search(error_text or ""):
+        return False
+    # A failed call is charged only with evidence that the provider accepted
+    # it. The unit price alone is not evidence: a refusal quotes the price
+    # of a run that never happened.
+    if _submission_accepted(result):
+        return True
+    return failure_kind in _POST_SUBMISSION_FAILURE_KINDS
+
+
+def _fixed_cost_fields(tool: "BaseTool", applies: bool, result: Any = None) -> dict[str, Any]:
+    """The membership fixed charge of one call, as event fields.
+
+    ``amount``/``unit`` are present for an applicable ``fixed`` call and
+    always positive — a membership call is never recorded as 0. The amount is
+    the tool's own measured charge when it reported one (a membership prices
+    per model, not one flat rate); the table is the floor and the fallback.
+    ``usd`` appears only when the operator priced the account.
+    """
+    if not applies:
+        return {}
+    from tools.cost_reporting import fixed_cost_for
+
+    entry = fixed_cost_for(getattr(tool, "name", "") or "")
+    if entry is None:
+        return {}
+    units = _charge_units(result)
+    amount = units if (units is not None and units > 0) else entry.amount
+    fields: dict[str, Any] = {
+        "fixed_cost_amount": amount,
+        "fixed_cost_unit": entry.unit,
+    }
+    usd = entry.usd_for(amount)
+    if usd is not None:
+        fields["fixed_cost_usd"] = usd
+    return fields
+
+
 _PRE_SUBMIT_FAILURE_KINDS = frozenset({
     "auth",
     "not_found",
@@ -280,6 +439,180 @@ _PRE_SUBMIT_FAILURE_KINDS = frozenset({
     "no_provider",
     "local_error",
 })
+
+#: Exceptions raised *before* the provider was contacted (a refused duplicate
+#: never spent anything, so its reservation must be released).
+try:
+    from lib.generation_jobs import DuplicateSubmission, UnresolvedUnknown
+
+    _PRE_SUBMIT_EXCEPTIONS: tuple[type[BaseException], ...] = (
+        DuplicateSubmission,
+        UnresolvedUnknown,
+    )
+except Exception:  # pragma: no cover - the ledger module is always present
+    _PRE_SUBMIT_EXCEPTIONS = ()
+
+#: Failure kinds that prove the provider never took the call. Deliberately
+#: narrower than the retry ledger's set: ``local_error`` happens *after* a
+#: provider call too (the provider answered, the download failed), and the
+#: quota gate counts an ambiguous outcome as spend — it may have been billed.
+_QUOTA_PRE_SUBMIT_KINDS = frozenset({
+    "auth",
+    "not_found",
+    "invalid_input",
+    "no_provider",
+})
+
+
+#: Process-wide dedupe for the "quota gate is inactive" warning.
+_quota_inactive_warned = False
+
+
+def reset_quota_warning_state() -> None:
+    """Allow the inactive-gate warning to fire again (tests)."""
+    global _quota_inactive_warned
+    _quota_inactive_warned = False
+
+
+def _quota_gate():
+    """The quota gate for this call, or ``None`` when nothing is enforced.
+
+    The repository config decides what "nothing is enforced" means:
+    ``budget.mode: cap`` activates the gate from the configured daily cap,
+    ``warn``/``observe`` leave it inactive and the paid-call path says so
+    once per process. A broken gate must fail the call, not silently disable
+    the hard stop.
+    """
+    from lib.quota_gate import QuotaGate, activate_from_config, gate_policy
+
+    policy = gate_policy()
+    if not policy.active:
+        _warn_quota_inactive(policy)
+        return None
+    if policy.mode == "cap":
+        # First use in cap mode: the configured cap becomes a real gate.
+        activate_from_config()
+    return QuotaGate()
+
+
+def _warn_quota_inactive(policy: Any) -> None:
+    """Say once per process that the daily cap is not being enforced."""
+    global _quota_inactive_warned
+    if _quota_inactive_warned:
+        return
+    _quota_inactive_warned = True
+    import logging
+
+    logging.getLogger(__name__).warning(
+        "quota gate inactive: %s (state file: %s)", policy.reason, policy.state_path
+    )
+
+
+def _quota_reserve(tool: "BaseTool", inputs: Any):
+    """Reserve quota for a paid call before the provider is contacted.
+
+    Raises ``lib.quota_gate.QuotaPaused`` when the gate says no — the paid
+    call must not happen, so no request and no ledger entry is produced.
+    """
+    if getattr(tool, "billing_model", None) not in ("metered", "membership"):
+        return None
+    gate = _quota_gate()
+    if gate is None:
+        return None
+    estimate = 0.0
+    cost_unknown = False
+    try:
+        estimate = float(tool.estimate_cost(inputs) or 0.0)
+    except Exception:
+        # A provider that cannot price the call (a membership account with
+        # no credit price) must not look free: the reservation is recorded as
+        # unpriced so the cap's blind spot stays visible.
+        estimate = 0.0
+        cost_unknown = True
+    points = 0.0
+    estimator = getattr(tool, "estimate_points", None)
+    if callable(estimator):
+        try:
+            points = float(estimator(inputs) or 0.0)
+        except Exception:
+            points = 0.0
+    entry = gate.reserve(
+        str(getattr(tool, "provider", "") or ""),
+        tool=str(getattr(tool, "name", "") or ""),
+        cost_usd=estimate,
+        points=points,
+        cost_unknown=cost_unknown,
+    )
+    entry["state_path"] = str(gate.state_path)
+    return entry
+
+
+def _quota_settle(entry, *, success: bool, actual_usd: Optional[float],
+                  failure_kind: Optional[str], pre_submit: bool = False) -> None:
+    """Close a quota reservation.
+
+    The verdict follows the retry ledger's, except that the quota gate is
+    deliberately more conservative: an outcome it cannot prove to be
+    pre-submission keeps its reserve counted, because the provider may have
+    billed the call.
+    """
+    if not entry:
+        return
+    try:
+        from lib.quota_gate import ENTRY_COMPLETED, ENTRY_FAILED, ENTRY_UNKNOWN
+
+        if success:
+            state = ENTRY_COMPLETED
+        elif pre_submit or failure_kind in _QUOTA_PRE_SUBMIT_KINDS:
+            state = ENTRY_FAILED
+        else:
+            # The provider may have taken the call: the reserve stays counted.
+            state = ENTRY_UNKNOWN
+        from lib.quota_gate import QuotaGate
+
+        QuotaGate(entry["state_path"]).settle(
+            entry["id"],
+            state=state,
+            actual_usd=actual_usd,
+            failure_kind=failure_kind,
+        )
+    except Exception:
+        # The quota ledger is a safety net; it must never turn a successful
+        # generation into a failed call.
+        import logging
+        logging.getLogger(__name__).warning(
+            "quota settlement failed for entry %s", entry.get("id"), exc_info=True
+        )
+
+
+def _quota_report_balance(tool: "BaseTool", result: Any) -> None:
+    """Let a provider refresh the gate's point balance.
+
+    A membership tool that knows its own balance (Molica reports its credit
+    balance) keeps the gate's balance honest without a second query. The
+    convention is ``result.data["credits_balance"]``.
+    """
+    if getattr(tool, "billing_model", None) != "membership":
+        return
+    data = getattr(result, "data", None)
+    if not isinstance(data, dict):
+        return
+    balance = data.get("credits_balance")
+    if not isinstance(balance, (int, float)) or isinstance(balance, bool):
+        return
+    try:
+        from lib.quota_gate import QuotaGate
+
+        QuotaGate().report_balance(
+            str(getattr(tool, "provider", "") or ""), float(balance)
+        )
+    except Exception:
+        # A balance refresh is observability: it must never fail a call.
+        import logging
+        logging.getLogger(__name__).warning(
+            "quota balance refresh failed for %s", getattr(tool, "provider", ""),
+            exc_info=True,
+        )
 
 
 def _ledger_begin(tool: "BaseTool", inputs: Any):
@@ -333,6 +666,108 @@ def _ledger_finish(handle, *, success: bool, failure_kind: Optional[str]) -> Non
         logging.getLogger(__name__).warning(
             "submission ledger update failed for job %s", job_id, exc_info=True
         )
+
+
+def _failure_kind(*, exc: Optional[BaseException] = None, message: Any = None) -> str:
+    """Classify a failure for the books (ledger + quota).
+
+    The event layer is optional, so a missing module degrades to
+    ``"unknown"`` — the conservative kind for the quota gate.
+    """
+    try:
+        from lib.events import classify_failure
+
+        return classify_failure(exc=exc, message=message)
+    except Exception:
+        return "unknown"
+
+
+def _quota_blocked_result(exc: Exception) -> Optional["ToolResult"]:
+    """Turn a quota refusal or gate failure into a normal tool failure.
+
+    ``execute()`` keeps its contract (it returns a ``ToolResult`` and never
+    leaks a new exception type); the agent still decides what to do with the
+    failure. A paused gate and an unusable gate both fail closed: no provider
+    call happens, and the failure is visible instead of stalling the caller.
+    """
+    from lib.quota_gate import QuotaGateError, QuotaPaused
+
+    if not isinstance(exc, QuotaGateError):
+        return None
+    paused = isinstance(exc, QuotaPaused)
+    data: dict[str, Any] = {
+        "failure_kind": "quota_paused" if paused else "quota_unavailable"
+    }
+    if paused:
+        data["quota"] = exc.decision.to_dict()
+    return ToolResult(
+        success=False,
+        error=f"quota refused the call: {exc}",
+        data=data,
+    )
+
+
+def _paid_call_execute(fn: Callable) -> Callable:
+    """Wrap a tool's execute() with the quota gate and the paid-call ledger.
+
+    The wrapper sits *inside* the asset cache: a cache hit costs nothing and
+    submits nothing, so it must not be reserved, counted or refused. A quote
+    (``dry_run``) is likewise not a submission.
+
+    The order inside the wrapper is the contract: the quota gate is asked
+    first (a paused gate must produce no provider request and no ledger
+    entry), the ledger records the intent second, and the call happens last.
+    Both books are settled from the same verdict, except that the quota gate
+    is deliberately more conservative about an outcome it cannot prove to be
+    pre-submission.
+    """
+    if getattr(fn, "_paid_call_gated", False):
+        return fn
+
+    @functools.wraps(fn)
+    def wrapper(self, inputs: Any, *args: Any, **kwargs):
+        if isinstance(inputs, dict) and inputs.get("dry_run"):
+            return fn(self, inputs, *args, **kwargs)
+        try:
+            entry = _quota_reserve(self, inputs)
+        except Exception as exc:
+            blocked = _quota_blocked_result(exc)
+            if blocked is None:
+                raise
+            return blocked
+        ledger_handle = None
+        try:
+            ledger_handle = _ledger_begin(self, inputs)
+            result = fn(self, inputs, *args, **kwargs)
+        except Exception as exc:
+            kind = _failure_kind(exc=exc)
+            _ledger_finish(ledger_handle, success=False, failure_kind=kind)
+            _quota_settle(
+                entry,
+                success=False,
+                actual_usd=None,
+                failure_kind=kind,
+                pre_submit=isinstance(exc, _PRE_SUBMIT_EXCEPTIONS),
+            )
+            raise
+        cost = getattr(result, "cost_usd", None)
+        success = _success_flag(getattr(result, "success", None))
+        failure_kind = None
+        if success is False:
+            failure_kind = _failure_kind(message=getattr(result, "error", None))
+        _ledger_finish(ledger_handle, success=success is True, failure_kind=failure_kind)
+        _quota_settle(
+            entry,
+            success=success is True,
+            actual_usd=cost if isinstance(cost, (int, float)) else None,
+            failure_kind=failure_kind,
+        )
+        if success is True:
+            _quota_report_balance(self, result)
+        return result
+
+    wrapper._paid_call_gated = True  # type: ignore[attr-defined]
+    return wrapper
 
 
 def _instrument_execute(fn: Callable) -> Callable:
@@ -415,14 +850,19 @@ def _instrument_execute(fn: Callable) -> Callable:
             )
 
         started = time.monotonic()
-        ledger_handle = None
         try:
-            ledger_handle = _ledger_begin(self, inputs)
             result = fn(self, inputs, *args, **kwargs)
         except Exception as exc:
             kind = classify_failure(exc=exc)
-            _ledger_finish(ledger_handle, success=False, failure_kind=kind)
             if project_dir is not None:
+                # A membership call that failed *after* the submission was
+                # still paid for: the charge is recorded, so a failed run
+                # does not hide the subscription spend.
+                error_applies = _fixed_cost_applies(
+                    self, None, None, kind, str(exc)[:300]
+                )
+                error_fixed = _fixed_cost_fields(self, error_applies)
+                error_cost = error_fixed.get("fixed_cost_usd")
                 emit_event(
                     project_dir,
                     {
@@ -433,6 +873,8 @@ def _instrument_execute(fn: Callable) -> Callable:
                         "failure_kind": kind,
                         "retry_safe": kind in RETRY_SAFE_FAILURE_KINDS,
                         "cost_source": _cost_source(self, None, None),
+                        "cost_usd": error_cost,
+                        **error_fixed,
                         "duration_s": round(time.monotonic() - started, 2),
                     },
                 )
@@ -454,13 +896,25 @@ def _instrument_execute(fn: Callable) -> Callable:
             # consumer's unknown bucket is reachable.
             failure_kind = None
             success_state = "unknown"
+        # The membership charge is only recorded when this call actually
+        # incurred it: a resumed collect, a cache hit or a pre-submission
+        # failure cost nothing, and saying otherwise would double-count a
+        # video.
+        fixed_applies = _fixed_cost_applies(self, result, cost, failure_kind, str(error_text or ""))
+        fixed_fields = _fixed_cost_fields(self, fixed_applies, result)
+        if fixed_fields:
+            # A membership call costs the fixed charge, never 0: prefer the
+            # priced cash value over the unknown the tool reported.
+            fixed_usd = fixed_fields.get("fixed_cost_usd")
+            if fixed_usd is not None:
+                cost = fixed_usd
+            elif cost is None or cost == 0.0:
+                # The account is unpriced and the charge is real: "unknown",
+                # never a fake zero next to a positive fixed charge.
+                cost = None
 
-        # Settle the paid ledger from the same verdict the event layer records.
-        _ledger_finish(
-            ledger_handle,
-            success=success is True,
-            failure_kind=failure_kind,
-        )
+        # The paid-call ledger and the quota reservation are settled by the
+        # inner wrapper, which owns both books around the provider call.
 
         if project_dir is None:
             # The tool may have created its own project dir during execute
@@ -488,6 +942,13 @@ def _instrument_execute(fn: Callable) -> Callable:
                     # NOTE: 0.0 is meaningful (ran for free) — only None is dropped.
                     "cost_usd": cost if isinstance(cost, (int, float)) else None,
                     "cost_source": _cost_source(self, result, cost),
+                    "cost_reporting": self.resolved_cost_reporting(),
+                    "cost_reporting_reason": (
+                        self.resolved_cost_reporting_reason() or None
+                        if self.resolved_cost_reporting() == "unavailable"
+                        else None
+                    ),
+                    **fixed_fields,
                     "failure_kind": failure_kind,
                     "retry_safe": (
                         failure_kind in RETRY_SAFE_FAILURE_KINDS
@@ -677,7 +1138,9 @@ class BaseTool(ABC):
             # Instrumentation is outermost so a cache *hit* still produces an
             # event: it is the only way cost_source="cache_hit" can be observed
             # and the only way tool time saved by the cache is measurable.
-            cls.execute = _instrument_execute(_cache_execute(impl))
+            # The quota gate sits inside the cache: a cache hit submits
+            # nothing, so it neither spends nor gets refused.
+            cls.execute = _instrument_execute(_cache_execute(_paid_call_execute(impl)))
 
     # --- Identity (override in subclasses) ---
     name: str = ""
@@ -695,6 +1158,19 @@ class BaseTool(ABC):
     #: tool has no explicit entry. Used only to label ``cost_source`` — never
     #: to compute cost.
     billing_model: Optional[str] = None
+
+    #: How this tool's cost is observed: ``provider`` (the tool reports the
+    #: provider's per-call cost), ``fixed`` (subscription/membership gateway
+    #: with a fixed charge per call) or ``unavailable`` (the cost cannot be
+    #: observed; ``cost_reporting_reason`` must then say why).
+    #: ``None`` means "not declared here"; the registry resolves it from
+    #: ``tools.cost_reporting.COST_REPORTING`` and fails registration when a
+    #: paid tool has no explicit entry.
+    cost_reporting: Optional[str] = None
+
+    #: Why the cost cannot be observed. Required for ``cost_reporting ==
+    #: "unavailable"``; ignored otherwise.
+    cost_reporting_reason: str = ""
 
     #: ``wrapper`` (default) lets the execute wrapper open/close the paid
     #: submission ledger around the call. ``explicit`` is for tools that wire
@@ -830,6 +1306,11 @@ class BaseTool(ABC):
             "agent_skills": self.agent_skills,
             "related_skills": self.agent_skills,
             "user_visible_verification": self.user_visible_verification,
+            "cost_reporting": self.resolved_cost_reporting(),
+            "cost_reporting_reason": self.resolved_cost_reporting_reason() or None,
+            # The tool's declared fixed charge (a static property of the
+            # contract), not a per-call claim.
+            **_fixed_cost_fields(self, True),
             "quality_score": self.quality_score,
             "historical_success_rate": self.historical_success_rate,
             "latency_p50_seconds": self.latency_p50_seconds,
@@ -837,8 +1318,34 @@ class BaseTool(ABC):
 
     # ---- Cost estimation ----
 
+    def resolved_cost_reporting(self) -> Optional[str]:
+        """This tool's cost-reporting mode.
+
+        The class declaration wins; otherwise the central table answers, so a
+        tool used without the registry does not silently lose its contract.
+        """
+        from tools.cost_reporting import cost_reporting_for
+
+        return cost_reporting_for(self.name, getattr(self, "cost_reporting", None))
+
+    def resolved_cost_reporting_reason(self) -> str:
+        """Why this tool's cost cannot be observed (empty when it can)."""
+        from tools.cost_reporting import cost_reporting_reason_for
+
+        return cost_reporting_reason_for(
+            self.name, getattr(self, "cost_reporting_reason", "") or ""
+        )
+
     def estimate_cost(self, inputs: dict[str, Any]) -> float:
         """Estimate cost in USD for the given inputs. Override for paid tools."""
+        return 0.0
+
+    def estimate_points(self, inputs: dict[str, Any]) -> float:
+        """Estimate membership points consumed by one call.
+
+        Override for membership-backed tools so the quota gate can track
+        point consumption per provider.
+        """
         return 0.0
 
     def estimate_runtime(self, inputs: dict[str, Any]) -> float:

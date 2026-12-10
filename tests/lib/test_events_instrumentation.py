@@ -42,6 +42,12 @@ from tools.base_tool import BaseTool, ToolResult, ToolRuntime, _cost_source  # n
         ("content policy violation", "rejected"),
         ("404 not found", "not_found"),
         ("400 invalid parameter: duration", "invalid_input"),
+        ("prompt is required", "invalid_input"),
+        ("target_lang is required for qwen-mt-* models", "invalid_input"),
+        ("missing required field: seed", "invalid_input"),
+        ("duration_seconds is required", "invalid_input"),
+        ("music_gen: duration_seconds is required.", "invalid_input"),
+        ("image_url or image_path is required for text_to_video", "invalid_input"),
         ("503 Service Unavailable", "unknown_submission"),
         ("something weird happened", "unknown"),
         ("", "unknown"),
@@ -103,6 +109,16 @@ def test_classify_failure_never_raises(kwargs: dict) -> None:
         ("[Errno 13] Permission denied: 'out.mp4'", "local_error"),
         ("invalid parameter: timeout must be > 0", "invalid_input"),
         ("connection refused", "connection"),
+        # A provider sentence that merely mentions a required input is not a
+        # local rejection: the call may have been submitted and charged.
+        ("video generated but download is required", "unknown"),
+        ("the model is required to respond within 300s", "unknown"),
+        ("model is required to respond within 300s", "unknown"),
+        ("provider response missing input tokens", "unknown"),
+        # A bare number is not an HTTP status: "500 credits" is a balance.
+        ("the account holds 500 credits, needs 105. No task was created.", "unknown"),
+        ("500 Internal Server Error", "provider_error"),
+        ("http 500", "provider_error"),
     ],
 )
 def test_classify_failure_real_world_strings(message: str, expected: str) -> None:
