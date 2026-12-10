@@ -48,6 +48,7 @@ Two rules that are easy to misread:
 from __future__ import annotations
 
 import json
+import logging
 import math
 import os
 import time
@@ -137,6 +138,11 @@ def default_config_path() -> Path:
 
 #: Cached budget config, keyed by path, invalidated by the file's mtime.
 _budget_cache: dict[str, tuple[Any, Any]] = {}
+#: Why the last read of a config failed, keyed by path. A broken config must
+#: not look like "no budget declared": the operator has to be told that the
+#: cap they believe is on is not on.
+_budget_errors: dict[str, str] = {}
+_log = logging.getLogger(__name__)
 
 
 def budget_config(config_path: Optional[Path | str] = None):
@@ -159,10 +165,16 @@ def budget_config(config_path: Optional[Path | str] = None):
         from lib.config_model import OpenMontageConfig
 
         budget = OpenMontageConfig.load(path).budget
-    except Exception:
-        # A broken config must not make the gate explode; it reads as "no
-        # budget declared" and the gate stays inactive.
+    except Exception as exc:
+        # A broken config must not make the gate explode, but it must not look
+        # like an absent one either: the policy below reports the error so the
+        # operator learns the cap is not enforced.
+        if path.exists():
+            _budget_errors[str(path)] = f"{type(exc).__name__}: {exc}"
+            _log.error("quota budget config %s could not be read: %s", path, exc)
         budget = None
+    else:
+        _budget_errors.pop(str(path), None)
     _budget_cache[str(path)] = (stamp, budget)
     return budget
 
@@ -209,6 +221,18 @@ def gate_policy(
             state_path=path,
         )
     budget = budget_config(config_path)
+    config_error = _budget_errors.get(str(default_config_path() if config_path is None else config_path))
+    if config_error:
+        return GatePolicy(
+            active=False,
+            mode="config_error",
+            daily_limit_usd=None,
+            reason=(
+                f"budget config could not be read ({config_error}): "
+                f"the daily cap is NOT enforced"
+            ),
+            state_path=path,
+        )
     mode = getattr(getattr(budget, "mode", None), "value", None) or "warn"
     if mode == "cap":
         total = float(getattr(budget, "total_usd", 0.0) or 0.0)
