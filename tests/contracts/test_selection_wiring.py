@@ -21,6 +21,7 @@ import pytest
 from lib.selection_lock import (
     LOCK_FILENAME,
     PROVIDER_SELECTION,
+    VOICE_SELECTION,
     freeze_selection,
 )
 from lib.selection_wiring import voice_lock_category
@@ -328,6 +329,137 @@ def test_each_voice_freezes_its_own_provider(project, monkeypatch):
     })
     assert third.success
     assert provider_a.inputs[1]["preferred_provider"] == "fakevoice_a"
+
+
+# ---------------------------------------------------------------------------
+# The legacy project-level voice lock (the first TTS freeze) is not dropped
+# ---------------------------------------------------------------------------
+
+
+def _tts_pair(monkeypatch):
+    """Two TTS providers, the first one ranked first."""
+    provider_a = _FakeTTSProvider(name="fake_tts_a", provider="fakevoice_a")
+    provider_b = _FakeTTSProvider(name="fake_tts_b", provider="fakevoice_b")
+    monkeypatch.setattr(
+        TTSSelector, "_providers", lambda self: [provider_a, provider_b]
+    )
+    monkeypatch.setattr("lib.scoring.rank_providers", _rank_stub(["fake_tts_a", "fake_tts_b"]))
+    return provider_a, provider_b
+
+
+def test_a_legacy_project_level_voice_lock_still_serves_its_own_voice(project, monkeypatch):
+    """The old ``voice_selection`` lock is honoured when the voice matches."""
+    projects, pid = project
+    provider_a, provider_b = _tts_pair(monkeypatch)
+    freeze_selection(projects, pid, VOICE_SELECTION, {
+        "provider": "fakevoice_b",
+        "tool": "fake_tts_b",
+        "voice_id": "voice-1",
+    })
+
+    result = TTSSelector().execute({
+        "text": "narration line",
+        "voice_id": "voice-1",
+        "output_path": _out(projects, pid, "audio/sc1.mp3"),
+    })
+
+    assert result.success
+    # The old lock still decides the provider for the voice it names.
+    assert provider_b.inputs[0]["preferred_provider"] == "fakevoice_b"
+    assert not provider_a.inputs
+
+
+def test_a_legacy_voice_lock_does_not_cross_voices(project, monkeypatch):
+    """Character A's old lock must not be handed to character B."""
+    projects, pid = project
+    provider_a, provider_b = _tts_pair(monkeypatch)
+    freeze_selection(projects, pid, VOICE_SELECTION, {
+        "provider": "fakevoice_b",
+        "tool": "fake_tts_b",
+        "voice_id": "A",
+    })
+
+    result = TTSSelector().execute({
+        "text": "line of character B",
+        "voice_id": "B",
+        "output_path": _out(projects, pid, "audio/b.mp3"),
+    })
+
+    assert result.success
+    assert provider_a.inputs, "character B must not inherit character A's provider"
+    assert "preferred_provider" not in provider_a.inputs[0]
+    assert not provider_b.inputs
+
+
+def test_a_legacy_voice_lock_does_not_serve_the_default_narration(project, monkeypatch):
+    """A voice's old lock must not land on a narration without a voice."""
+    projects, pid = project
+    provider_a, provider_b = _tts_pair(monkeypatch)
+    freeze_selection(projects, pid, VOICE_SELECTION, {
+        "provider": "fakevoice_b",
+        "tool": "fake_tts_b",
+        "voice_id": "A",
+    })
+
+    result = TTSSelector().execute({
+        "text": "plain narration",
+        "output_path": _out(projects, pid, "audio/n.mp3"),
+    })
+
+    assert result.success
+    assert provider_a.inputs
+    assert "preferred_provider" not in provider_a.inputs[0]
+    assert not provider_b.inputs
+
+
+def test_a_legacy_voice_lock_transitions_to_the_per_voice_key(project, monkeypatch):
+    """The honoured old lock freezes the *new* key; the old entry stays as it was."""
+    projects, pid = project
+    _provider_a, provider_b = _tts_pair(monkeypatch)
+    freeze_selection(projects, pid, VOICE_SELECTION, {
+        "provider": "fakevoice_b",
+        "tool": "fake_tts_b",
+        "voice_id": "voice-1",
+    })
+    legacy_before = _lock(projects, pid)["locks"][VOICE_SELECTION]
+
+    result = TTSSelector().execute({
+        "text": "narration line",
+        "voice_id": "voice-1",
+        "output_path": _out(projects, pid, "audio/sc1.mp3"),
+    })
+
+    assert result.success
+    locks = _lock(projects, pid)["locks"]
+    # The new per-voice key carries the freeze ...
+    category = voice_lock_category({"voice_id": "voice-1"})
+    assert category == "voice_selection:voice_id:voice-1"
+    assert locks[category]["selection"] == {
+        "provider": "fakevoice_b",
+        "tool": "fake_tts_b",
+        "voice_id": "voice-1",
+    }
+    # ... and the old project-level entry is untouched.
+    assert locks[VOICE_SELECTION] == legacy_before
+
+
+def test_without_a_legacy_lock_the_per_voice_key_still_works(project, monkeypatch):
+    """No legacy entry: the per-voice freeze is the only source of truth."""
+    projects, pid = project
+    provider_a, _provider_b = _tts_pair(monkeypatch)
+
+    first = TTSSelector().execute({
+        "text": "narration line",
+        "voice_id": "voice-1",
+        "output_path": _out(projects, pid, "audio/sc1.mp3"),
+    })
+    assert first.success
+    assert provider_a.inputs
+
+    locks = _lock(projects, pid)["locks"]
+    assert VOICE_SELECTION not in locks
+    assert locks[voice_lock_category({"voice_id": "voice-1"})]["selection"]["provider"] \
+        == "fakevoice_a"
 
 
 def test_a_broken_lock_file_does_not_break_the_generation(project, monkeypatch, capsys):
