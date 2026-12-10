@@ -1,0 +1,17 @@
+{
+  "tool": "doubao_tts",
+  "provider": "doubao",
+  "note": "Published data of one Doubao Speech 2.0 call; 'text_words' is the character count Volcengine billed.",
+  "inputs": {
+    "text": "In the beginning the universe was created.",
+    "voice_id": "zh_female_qingxin"
+  },
+  "response": {
+    "provider": "doubao",
+    "model": "seed-tts-2.0",
+    "output": "projects/demo/assets/audio/doubao.wav",
+    "usage": {
+      "text_words": 40
+    }
+  }
+}

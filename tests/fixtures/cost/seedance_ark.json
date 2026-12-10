@@ -1,0 +1,22 @@
+{
+  "tool": "seedance_ark",
+  "provider": "ark",
+  "note": "Published data of one finished Ark task; 'completion_tokens' is what the task was billed for.",
+  "inputs": {
+    "prompt": "a paper boat on a rain puddle",
+    "model_variant": "standard",
+    "resolution": "720p",
+    "duration": 5
+  },
+  "response": {
+    "provider": "ark",
+    "task_id": "cgt-fixture-0001",
+    "status": "succeeded",
+    "model": "doubao-seedance-2-0-260128",
+    "resolution": "720p",
+    "duration": 5,
+    "usage": {
+      "completion_tokens": 250000
+    }
+  }
+}

@@ -34,6 +34,13 @@ from tools.base_tool import (
     ToolStatus,
     ToolTier,
 )
+from tools.provider_cost_extraction import (
+    GEMINI_INPUT_USD_PER_MILLION as _INPUT_COST_PER_MILLION_TOKENS,
+    GEMINI_OUTPUT_TEXT_USD_PER_MILLION as _OUTPUT_TEXT_COST_PER_MILLION_TOKENS,
+    GEMINI_OUTPUT_VIDEO_USD_PER_MILLION as _OUTPUT_VIDEO_COST_PER_MILLION_TOKENS,
+    GEMINI_OMNI_EXTRACTION,
+    extract_gemini_usage,
+)
 
 _BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
 _UPLOAD_URL = "https://generativelanguage.googleapis.com/upload/v1beta/files"
@@ -43,9 +50,6 @@ _DEFAULT_MODEL = "gemini-omni-1.1-flash"
 _OUTPUT_VIDEO_TOKENS_PER_SECOND = 5_792
 _MAX_OUTPUT_DURATION_SECONDS = 10
 _MAX_VIDEO_TOKEN_ESTIMATE = _MAX_OUTPUT_DURATION_SECONDS * _OUTPUT_VIDEO_TOKENS_PER_SECOND
-_INPUT_COST_PER_MILLION_TOKENS = 1.50
-_OUTPUT_TEXT_COST_PER_MILLION_TOKENS = 9.00
-_OUTPUT_VIDEO_COST_PER_MILLION_TOKENS = 17.50
 # Gemini image accounting has a 258-token floor; larger inline images use their
 # base64 byte count as a deliberately conservative token upper estimate.
 _MIN_IMAGE_INPUT_TOKENS = 258
@@ -259,75 +263,11 @@ class GeminiOmniVideo(BaseTool):
 
     @staticmethod
     def _cost_from_usage(usage: Any) -> float | None:
+        """The cost of one Gemini interaction, from the provider's own usage."""
         if not isinstance(usage, dict):
             return None
-
-        def token_count(value: Any) -> int | None:
-            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-                return None
-            return value
-
-        input_tokens = token_count(usage.get("total_input_tokens"))
-        output_tokens = token_count(usage.get("total_output_tokens"))
-        thought_tokens = token_count(usage.get("total_thought_tokens", 0))
-        if input_tokens is None or output_tokens is None or thought_tokens is None:
-            return None
-
-        input_breakdown = usage.get("input_tokens_by_modality")
-        if input_breakdown is not None:
-            if not isinstance(input_breakdown, list):
-                return None
-            classified_input_tokens = 0.0
-            for item in input_breakdown:
-                if (
-                    not isinstance(item, dict)
-                    or not isinstance(item.get("modality"), str)
-                    or not item["modality"].strip()
-                ):
-                    return None
-                count = token_count(item.get("tokens"))
-                if count is None:
-                    return None
-                classified_input_tokens += count
-            if classified_input_tokens > input_tokens:
-                return None
-
-        output_cost = 0.0
-        breakdown = usage.get("output_tokens_by_modality")
-        if breakdown is None:
-            output_cost = output_tokens * _OUTPUT_VIDEO_COST_PER_MILLION_TOKENS
-        else:
-            if not isinstance(breakdown, list):
-                return None
-            classified_tokens = 0.0
-            for item in breakdown:
-                if (
-                    not isinstance(item, dict)
-                    or not isinstance(item.get("modality"), str)
-                    or not item["modality"].strip()
-                ):
-                    return None
-                count = token_count(item.get("tokens"))
-                if count is None:
-                    return None
-                classified_tokens += count
-                rate = (
-                    _OUTPUT_TEXT_COST_PER_MILLION_TOKENS
-                    if item["modality"].strip().lower() == "text"
-                    else _OUTPUT_VIDEO_COST_PER_MILLION_TOKENS
-                )
-                output_cost += count * rate
-            if classified_tokens > output_tokens:
-                return None
-            output_cost += (
-                output_tokens - classified_tokens
-            ) * _OUTPUT_VIDEO_COST_PER_MILLION_TOKENS
-
-        return (
-            input_tokens * _INPUT_COST_PER_MILLION_TOKENS
-            + output_cost
-            + thought_tokens * _OUTPUT_VIDEO_COST_PER_MILLION_TOKENS
-        ) / 1_000_000
+        extracted = extract_gemini_usage({"usage": usage}, GEMINI_OMNI_EXTRACTION)
+        return extracted.amount if extracted is not None else None
 
     def estimate_runtime(self, inputs: dict[str, Any]) -> float:
         return 180.0
@@ -674,6 +614,9 @@ class GeminiOmniVideo(BaseTool):
                 "output": str(output_path),
                 "aspect_ratio": aspect_ratio,
                 "has_audio": True,
+                # The provider's own token usage: the cost source for this
+                # call and the input of the token ledger.
+                "usage": usage,
                 # Feed this back as previous_interaction_id to edit this clip.
                 "interaction_id": interaction_id,
                 "editable": editable,
