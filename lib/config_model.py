@@ -62,6 +62,23 @@ class PathsConfig(BaseModel):
     output_dir: str = "output"
 
 
+class RetentionConfig(BaseModel):
+    """Retention policy and disk gate (CARD-T17, PRD §7.3).
+
+    Every number here is a default the operator can change; nothing about
+    the policy is hardcoded in the behaviour.
+    """
+
+    retention_days: int = 90
+    delete_ratio: float = 0.744
+    archive_mode: str = "move"
+    protect_ledger_referenced: bool = False
+    archive_dir: Optional[str] = None
+    warn_disk_percent: float = 80.0
+    pause_disk_percent: float = 90.0
+    disk_gate_mode: str = "enforce"
+
+
 class OpenMontageConfig(BaseModel):
     """Top-level runtime configuration."""
 
@@ -70,6 +87,7 @@ class OpenMontageConfig(BaseModel):
     checkpoint: CheckpointConfig = Field(default_factory=CheckpointConfig)
     output: OutputConfig = Field(default_factory=OutputConfig)
     paths: PathsConfig = Field(default_factory=PathsConfig)
+    retention: RetentionConfig = Field(default_factory=RetentionConfig)
 
     @classmethod
     def load(cls, config_path: Optional[Path] = None) -> "OpenMontageConfig":
@@ -78,7 +96,9 @@ class OpenMontageConfig(BaseModel):
             config_path = Path(__file__).resolve().parent.parent / "config.yaml"
 
         if config_path.exists():
-            with open(config_path) as f:
+            # YAML files are UTF-8 by default (YAML 1.2); opening them with the
+            # locale encoding breaks the load on a GBK console.
+            with open(config_path, encoding="utf-8") as f:
                 raw = yaml.safe_load(f) or {}
             return cls.model_validate(raw)
 

@@ -626,7 +626,45 @@ om doctor --json                # 含 quota 段（active / 当日上限 / pause�
 
 ---
 
-## 22. Windows 说明
+## 22. `om retention`（保留策略与归档，CARD-T17）
+
+```
+usage: om retention plan    [--retention-days DAYS] [--delete-ratio R] [--archive-dir DIR] [--json]
+usage: om retention apply   [--execute] [--yes] [--retention-days DAYS] [--delete-ratio R] [--archive-dir DIR] [--json]
+usage: om retention status  [--refresh] [--json]
+usage: om retention check   [--json]
+usage: om retention pause   [--reason REASON] [--json]
+usage: om retention resume  [--json]
+usage: om retention restore PROJECT [--json]
+```
+
+保留策略让 14 部/天 的磁盘占用可持续：超出保留窗口（默认 90 天）的单元**移入归档层**
+（默认 `projects/_archive/`，可配置到另一块盘），不做不可逆删除。
+
+- `plan` 只扫描并报告会归档什么；`apply` 默认是 **dry run**，必须 `--execute`
+  才真正移动，批量移动还要 `--yes`。
+- 被其他单元 artifact/checkpoint 引用的文件**受保护**，其所属单元不会被归档；
+  归档后 accepted 账本不变（账本只读，模块从不改写它）。
+- 每次 keep/archive 决策连同引用计数写入 append-only 的
+  `projects/_retention/decisions.jsonl`。
+- `restore PROJECT` 把归档单元移回 `projects/`，用于误归档恢复。
+- 磁盘 80% 触发告警，90% 暂停**新的付费提交**（`tools/base_tool.py` 在执行包装里
+  先过磁盘闸门再连 provider）；`om retention status` 显示压力、策略与闸门状态，
+  `check` 回答"现在能否发起新的付费提交"，`pause` / `resume` 手动控制。
+- 策略在 `config.yaml → retention`：`retention_days`、`delete_ratio`、
+  `archive_mode`（move/copy）、`archive_dir`、`warn_disk_percent`、
+  `pause_disk_percent`、`disk_gate_mode`（enforce/warn/observe）。
+
+```powershell
+om retention plan --json
+om retention apply --execute --yes --json
+om retention status --refresh --json
+om retention restore ep01 --json
+```
+
+---
+
+## 23. Windows 说明
 
 - PowerShell 中直接调用 `om` 需要先激活 venv 或把 `Scripts` 加进 PATH；否则用
   `.\.venv\Scripts\python.exe -m shortdrama ...`。
