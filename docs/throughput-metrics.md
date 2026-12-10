@@ -1,0 +1,72 @@
+# Throughput calibers (CARD-T13a)
+
+`scripts/throughput_baseline.py` is the authority for every throughput claim.
+This file documents the three calibers CARD-T13a added, because S4 is judged
+against them and a number without a caliber is not a number.
+
+All three live in `lib/throughput_metrics.py`; the script only formats them.
+
+## A (每部串行墙钟工时)
+
+PRD §3.1 defines A as **the sum of every session of one title** — serial, never
+a union.
+
+| caliber | field | meaning |
+|---|---|---|
+| sum (canonical) | `a_caliber.sum_hours_per_accepted` | Σ over accepted titles of (that title's session spans) ÷ titles |
+| legacy union | `a_caliber.union_hours_per_accepted` | all sessions merged first, then ÷ titles — overlapping titles are paid for once |
+| delta | `a_caliber.delta_hours_per_accepted` | sum − union = exactly the overlap the sum caliber charges for |
+
+A session ends after `--session-gap-min` (default 30) of quiet. On the legacy
+single-session baseline the overlap is ≈0, so the two calibers nearly agree —
+the delta is reported so a reader can tell "no overlap" from "measured
+differently".
+
+The window used for A is the **accepted window**: the acceptance ledger's
+`accepted_at` min/max when the ledger exists, the disk event window otherwise
+(`a_caliber.window_basis`). `a_caliber.within_window` re-computes A with the
+sessions clipped to that window, so titles that ran outside it are visible
+instead of silently averaged in.
+
+## 每部调用数 (depth-0 finished)
+
+| field | meaning |
+|---|---|
+| `calls_per_title.calls_per_accepted` | finished depth-0 calls of the **accepted titles themselves** ÷ accepted titles (PRD baseline 23.4, target ≤12) |
+| `calls_per_title.waste.calls_per_output_all` | all finished depth-0 calls, including titles that never got accepted ÷ accepted (PRD baseline 51.8) |
+| `calls_per_title.production` | the same caliber over production titles only (probes excluded) |
+| `calls_per_title.series` / `.standalone` | series episodes and standalone films, counted separately |
+| `calls_per_title.distribution` | median / p90 / max per title |
+
+The population is the accepted **deliverables** that still have disk state
+(one title = one finished film or one series episode). Lineage-deduplicated
+representatives remain the throughput denominator; a series episode is a title
+of its own and is counted as one.
+
+Failed titles are not part of the headline number: their calls belong to the
+failure rate and the rework metric, not to the cost of a delivered title.
+
+## 协议性转换 (protocol transitions)
+
+Every checkpoint status transition is classified once:
+
+| kind | transitions | counted as |
+|---|---|---|
+| protocol | `in_progress->completed`, `awaiting_human->completed` | not rework — the normal forward path of a gated stage |
+| failure | target status is `failed` | a failure (failure-rate metric), not a rewrite |
+| rewrite | everything else | 非协议性重写 — a completed stage re-run, a failed stage redone, a gate sent back |
+
+`checkpoint_transitions.rewrite_rate` = rewrites ÷ all transitions, over the
+accepted titles (CARD-T13 target ≤15%). The per-transition breakdown
+(`by_transition`) is printed so the number can be challenged.
+
+The transition history is reconstructed from `history/checkpoint_*.json` plus
+the current checkpoint of each stage. `in_progress` refreshes are never
+archived (they are progress heartbeats, not versions), so a stage's sequence
+is its real version history.
+
+## Frozen identifiers
+
+CARD-T13a changes no frozen identifier: `accepted-v1` (the accepted
+predicate) and `probes-v1` (the probe list) are untouched, and the 14
+accepted/day target is not a script constant.

@@ -28,6 +28,8 @@ M0: local files, zero external API calls.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import threading
 from collections import deque
 from dataclasses import dataclass, field
@@ -363,3 +365,263 @@ class InvalidationLog:
                 if nid in current and current[nid].kind == "identity_score"),
             "evaluated_at": _now(),
         }
+
+
+# ---------------------------------------------------------------------------
+# CARD-T13 — per-pipeline node mapping (generalized invalidation)
+#
+# The short-drama graph above is episode-scoped (script/beat_map/keyframe/
+# shot_media/identity_score). The canonical seven-stage pipeline needs the
+# same machinery at *scene* granularity: rewriting one scene's prompt must
+# re-queue that scene's assets and their downstream (edit, compose, reviews),
+# and must not touch sibling scenes. This mapping is derived from the
+# canonical artifacts themselves — no per-pipeline hand-maintained graph.
+#
+# Independent of :mod:`lib.artifact_write` by design (CARD-T13 "可独立回退"):
+# either half can be reverted without breaking the other.
+# ---------------------------------------------------------------------------
+
+#: Scope segment used inside a project directory for pipeline-level logs.
+#: Underscore-prefixed so it cannot collide with a short-drama episode dir.
+PIPELINE_SCOPE = "_pipeline"
+
+#: canonical artifact name -> pipeline node id
+PIPELINE_ARTIFACT_NODES = {
+    "script": "script",
+    "scene_plan": "scene_plan",
+    "asset_manifest": "asset_manifest",
+    "edit_decisions": "edit",
+    "render_report": "compose",
+}
+
+
+def _content_version(payload: dict[str, Any]) -> str:
+    """Deterministic version for a node payload: its canonical JSON hash."""
+    blob = json.dumps(payload, sort_keys=True, ensure_ascii=False,
+                      separators=(",", ":"))
+    return "sha:" + hashlib.sha256(blob.encode("utf-8")).hexdigest()[:16]
+
+
+def map_pipeline_nodes(
+    script: Optional[dict[str, Any]] = None,
+    scene_plan: Optional[dict[str, Any]] = None,
+    asset_manifest: Optional[dict[str, Any]] = None,
+    edit_decisions: Optional[dict[str, Any]] = None,
+    render_report: Optional[dict[str, Any]] = None,
+) -> tuple[dict[str, dict[str, Any]], list[tuple[str, str]]]:
+    """Build the per-pipeline node map from canonical artifacts.
+
+    Returns ``(nodes, edges)`` where ``nodes`` maps node_id -> {"kind",
+    "payload"} and ``edges`` are ``(upstream, downstream)`` pairs. Node ids:
+
+    * ``script`` / ``script section:<id>`` — one section node per script
+      section, so editing one section does not implicate the others;
+    * ``scene_plan`` / ``scene:<id>`` — one node per planned scene;
+    * ``asset_manifest`` / ``assets:<scene_id>`` — the scene's generated
+      assets as one unit (``assets:general`` for unscoped assets);
+    * ``edit`` and ``compose`` — whole-piece stages downstream of every
+      scene unit they consume.
+    """
+    nodes: dict[str, dict[str, Any]] = {}
+    edges: list[tuple[str, str]] = []
+
+    def add(node_id: str, kind: str, payload: dict[str, Any]) -> None:
+        nodes[node_id] = {"kind": kind, "payload": payload}
+
+    def edge(upstream: str, downstream: str) -> None:
+        pair = (upstream, downstream)
+        if upstream in nodes and downstream in nodes and pair not in edges:
+            edges.append(pair)
+
+    if isinstance(script, dict):
+        add("script", "artifact", {"artifact": "script"})
+        for section in script.get("sections") or []:
+            if isinstance(section, dict) and section.get("id"):
+                sid = str(section["id"])
+                add(f"section:{sid}", "script_section", {
+                    "section_id": sid, "prompt": str(section.get("text") or ""),
+                })
+                edge("script", f"section:{sid}")
+
+    scene_ids: list[str] = []
+    if isinstance(scene_plan, dict):
+        add("scene_plan", "artifact", {"artifact": "scene_plan"})
+        for scene in scene_plan.get("scenes") or []:
+            if not isinstance(scene, dict) or not scene.get("id"):
+                continue
+            scene_id = str(scene["id"])
+            scene_ids.append(scene_id)
+            add(f"scene:{scene_id}", "scene", {
+                "scene_id": scene_id,
+                "prompt": str(scene.get("description") or ""),
+                "shot_language": str(scene.get("shot_language") or ""),
+            })
+            edge("scene_plan", f"scene:{scene_id}")
+            section_id = scene.get("script_section_id")
+            if section_id and f"section:{section_id}" in nodes:
+                edge(f"section:{section_id}", f"scene:{scene_id}")
+
+    unit_scenes: list[str] = []
+    if isinstance(asset_manifest, dict):
+        add("asset_manifest", "artifact", {"artifact": "asset_manifest"})
+        units: dict[str, list[Any]] = {}
+        for asset in asset_manifest.get("assets") or []:
+            if not isinstance(asset, dict):
+                continue
+            scene_id = str(asset.get("scene_id") or "general")
+            units.setdefault(scene_id, []).append(asset)
+        for scene_id, assets in units.items():
+            unit = f"assets:{scene_id}"
+            add(unit, "asset_unit", {
+                "scene_id": scene_id,
+                "asset_ids": sorted(str(a.get("id") or "") for a in assets),
+                "version": _content_version({"assets": assets}),
+            })
+            unit_scenes.append(scene_id)
+            edge("asset_manifest", unit)
+            if f"scene:{scene_id}" in nodes:
+                edge(f"scene:{scene_id}", unit)
+
+    if isinstance(edit_decisions, dict):
+        add("edit", "artifact", {"artifact": "edit_decisions"})
+        for scene_id in unit_scenes or scene_ids:
+            edge(f"assets:{scene_id}" if f"assets:{scene_id}" in nodes
+                  else f"scene:{scene_id}", "edit")
+    if isinstance(render_report, dict):
+        add("compose", "artifact", {"artifact": "render_report"})
+        if "edit" in nodes:
+            edge("edit", "compose")
+        for scene_id in unit_scenes:
+            edge(f"assets:{scene_id}", "compose")
+
+    return nodes, edges
+
+
+class PipelineInvalidation:
+    """Scene-granular invalidation for one pipeline project.
+
+    ``sync()`` mirrors the canonical artifacts into the versioned graph
+    (idempotent: unchanged content produces no new version). The change
+    methods register the new version and return the exact recompute set:
+    the changed unit plus its transitive dependents. Everything else is
+    reported as retained.
+    """
+
+    def __init__(self, project: str, projects_dir: Path = PROJECTS_DIR):
+        self.project = project
+        self.log = InvalidationLog(project, PIPELINE_SCOPE, projects_dir)
+
+    # --- graph sync ---
+
+    def sync(
+        self,
+        *,
+        script: Optional[dict[str, Any]] = None,
+        scene_plan: Optional[dict[str, Any]] = None,
+        asset_manifest: Optional[dict[str, Any]] = None,
+        edit_decisions: Optional[dict[str, Any]] = None,
+        render_report: Optional[dict[str, Any]] = None,
+    ) -> dict[str, Any]:
+        """Register/refresh the pipeline node map. Returns the node summary."""
+        nodes, edges = map_pipeline_nodes(
+            script, scene_plan, asset_manifest, edit_decisions, render_report,
+        )
+        current = self.log.current()
+        created: list[str] = []
+        for node_id, spec in nodes.items():
+            existing = current.get(node_id)
+            version = _content_version(spec["payload"])
+            if existing is not None and existing.version == version:
+                continue  # unchanged content: no new version, no churn
+            self.log.register_node(node_id, spec["kind"], version=version,
+                                   payload=spec["payload"])
+            created.append(node_id)
+        for upstream, downstream in edges:
+            self.log.add_dependency(upstream, downstream)
+        return {
+            "project": self.project,
+            "nodes": sorted(nodes),
+            "edges": [list(e) for e in edges],
+            "changed_nodes": created,
+        }
+
+    # --- change entry points ---
+
+    def scene_prompt_changed(self, scene_id: str, *, new_prompt: str = "",
+                             reason: str = "scene prompt changed") -> dict[str, Any]:
+        """Rewrite one scene: only that scene's unit and downstream recompute."""
+        node_id = f"scene:{scene_id}"
+        current = self.log.current().get(node_id)
+        if current is None:
+            raise InvalidationError(
+                f"scene '{scene_id}' is not in the pipeline graph; sync() first")
+        payload = dict(current.payload, scene_id=scene_id)
+        if new_prompt:
+            payload["prompt"] = new_prompt
+        return self._impact(node_id, reason, payload=payload)
+
+    def script_section_changed(self, section_id: str, *, reason: str =
+                               "script section changed") -> dict[str, Any]:
+        node_id = f"section:{section_id}"
+        if node_id not in self.log.current():
+            raise InvalidationError(f"section '{section_id}' is not in the graph")
+        return self._impact(node_id, reason)
+
+    def asset_unit_changed(self, scene_id: str, *, reason: str =
+                           "assets regenerated") -> dict[str, Any]:
+        node_id = f"assets:{scene_id}"
+        if node_id not in self.log.current():
+            raise InvalidationError(f"asset unit '{scene_id}' is not in the graph")
+        return self._impact(node_id, reason)
+
+    def _impact(self, node_id: str, reason: str,
+                payload: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+        report = self.log.invalidate(node_id, reason=reason, payload=payload)
+        dependents = [n for n in report["affected"]]
+        recompute = sorted({node_id, *dependents})
+        scenes = sorted(
+            n for n in report["retained"] if n.startswith("scene:")
+        )
+        return {
+            **report,
+            "recompute": recompute,
+            "untouched_scenes": [
+                s for s in scenes if not s.startswith(node_id)
+            ],
+        }
+
+    # --- read-only views ---
+
+    def stale_units(self) -> dict[str, Any]:
+        """Which scenes need regeneration vs. which are untouched.
+
+        A scene is implicated when its own node is stale or re-versioned
+        (the prompt changed), or when its asset unit went stale.
+        """
+        stale = self.log.stale_nodes()
+        changed = {
+            nid for nid, history in self.log.versions().items() if len(history) > 1
+        }
+        dirty = set(stale) | changed
+        current = self.log.current()
+
+        implicated: set[str] = set()
+        for nid in dirty:
+            if nid.startswith("scene:"):
+                implicated.add(nid.split(":", 1)[1])
+            elif nid.startswith("assets:"):
+                scene_id = nid.split(":", 1)[1]
+                if f"scene:{scene_id}" in current:
+                    implicated.add(scene_id)
+        all_scenes = {
+            str(current[nid].payload.get("scene_id") or nid.split(":", 1)[1])
+            for nid in current if nid.startswith("scene:")
+        }
+        return {
+            "stale_scenes": sorted(implicated),
+            "stale_nodes": sorted(stale),
+            "current_scenes": sorted(all_scenes - implicated),
+        }
+
+    def summary(self) -> dict[str, Any]:
+        return self.log.summary()

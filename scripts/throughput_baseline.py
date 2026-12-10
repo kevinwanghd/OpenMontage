@@ -55,6 +55,17 @@ Measurement gaps are reported as gaps, never guessed:
   * sums use depth 0 only: selector wrappers would otherwise double-book cost
     and tool time
 
+S4 calibers (CARD-T13a, see ``docs/throughput-metrics.md``):
+
+  a_caliber               A = 每部串行墙钟工时（该作品所有会话之和，不做并集）;
+                          the legacy union caliber is reported next to it so
+                          the delta on the same data is explainable
+  calls_per_title         每部调用数 = accepted 项目自身 depth-0 finished
+                          调用数 / accepted（目标 ≤12）；失败项目消耗单列为 waste
+  checkpoint_transitions  protocol (in_progress->completed,
+                          awaiting_human->completed) / failure / rewrite; the
+                          rewrite rate is the CARD-T13 rework metric
+
 Usage:
     python scripts/throughput_baseline.py
     python scripts/throughput_baseline.py --json-out baseline.json
@@ -93,9 +104,12 @@ from lib.acceptance_ledger import (  # noqa: E402  (path set up above)
     evaluate_predicate as evaluate_accepted,
     find_render,
     ledger_counts,
+    lineage_root,
     normalize_ts,
     resolve_project_id,
 )
+# risk:suppressed-warning reason:"import must follow the sys.path insertion above so the script resolves repo modules; the E402 suppression is intentional" owner:@kevinwanghd reviewed:2026-12-10
+from lib import throughput_metrics as metrics  # noqa: E402  (path set up above)
 
 MEDIA_SUFFIXES = {
     ".mp4", ".mov", ".webm", ".mkv",
@@ -121,7 +135,7 @@ def is_depth_zero(event: dict[str, Any]) -> bool:
 
 def parse_ts(value: str) -> Optional[datetime]:
     """Parse a timestamp into aware UTC (naive input is read as UTC)."""
-    return normalize_ts(value)
+    return metrics.parse_ts(value)
 
 
 def matches_any(name: str, patterns: Iterable[str]) -> Optional[str]:
@@ -135,36 +149,16 @@ def matches_any(name: str, patterns: Iterable[str]) -> Optional[str]:
 
 def session_spans(times: list[datetime], gap_seconds: float) -> list[tuple[datetime, datetime]]:
     """Split sorted timestamps into sessions; a session ends after a quiet gap."""
-    if not times:
-        return []
-    spans: list[tuple[datetime, datetime]] = []
-    start = prev = times[0]
-    for ts in times[1:]:
-        if (ts - prev).total_seconds() > gap_seconds:
-            spans.append((start, prev))
-            start = ts
-        prev = ts
-    spans.append((start, prev))
-    return spans
+    return metrics.session_spans(times, gap_seconds)
 
 
 def merge_spans(spans: list[tuple[datetime, datetime]]) -> list[tuple[datetime, datetime]]:
     """Union of intervals so concurrent projects are not double counted."""
-    if not spans:
-        return []
-    ordered = sorted(spans)
-    merged = [ordered[0]]
-    for start, end in ordered[1:]:
-        last_start, last_end = merged[-1]
-        if start <= last_end:
-            merged[-1] = (last_start, max(last_end, end))
-        else:
-            merged.append((start, end))
-    return merged
+    return metrics.merge_spans(spans)
 
 
 def span_seconds(spans: Iterable[tuple[datetime, datetime]]) -> float:
-    return sum((end - start).total_seconds() for start, end in spans)
+    return metrics.span_seconds(spans)
 
 
 def human_hours(seconds: float) -> float:
@@ -192,22 +186,7 @@ def read_json(path: Path) -> Optional[dict[str, Any]]:
 
 
 def read_jsonl(path: Path) -> list[dict[str, Any]]:
-    rows: list[dict[str, Any]] = []
-    try:
-        with path.open(encoding="utf-8") as handle:
-            for line in handle:
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    row = json.loads(line)
-                except json.JSONDecodeError:
-                    continue
-                if isinstance(row, dict):
-                    rows.append(row)
-    except OSError:
-        return []
-    return rows
+    return metrics.read_jsonl(path)
 
 
 def dir_bytes(path: Path, suffixes: set[str]) -> tuple[int, int]:
@@ -307,6 +286,33 @@ def _ledger_window(entries: list[Any]) -> dict[str, Any]:
         "last_accepted_at": stamps[-1].isoformat(),
         "days": round(seconds / 86400.0, 4),
         "hours": round(seconds / 3600.0, 2),
+    }
+
+
+def _lineage_from_disk(
+    projects_dir: Path,
+    reports: list[ProjectReport],
+) -> dict[str, tuple[str, int]]:
+    """Lineage root and group size per project, from ``project.json``.
+
+    The ledger records the same lineage, but the disk scan has to answer the
+    series question too when no ledger exists (legacy runs).
+    """
+    parents: dict[str, str] = {}
+    for row in reports:
+        meta = read_json(projects_dir / row.project_id / "project.json") or {}
+        raw = meta.get("derived_from")
+        if isinstance(raw, str) and raw:
+            parents[row.project_id] = raw
+        elif isinstance(raw, list) and raw:
+            parents[row.project_id] = str(raw[0])
+    roots = {row.project_id: lineage_root(row.project_id, parents) for row in reports}
+    sizes: dict[str, int] = {}
+    for root in roots.values():
+        sizes[root] = sizes.get(root, 0) + 1
+    return {
+        pid: (root, sizes.get(root, 1))
+        for pid, root in roots.items()
     }
 
 
@@ -719,6 +725,68 @@ def build_report(
     per_accepted_media = (sum(r.media_bytes for r in with_events) / metric_population_size) if metric_population_size else None
     per_accepted_media_direct = (sum(r.media_bytes for r in population) / metric_population_size) if metric_population_size else None
 
+    # --- CARD-T13a: A caliber / calls per title / protocol transitions ---
+    # The title population is the accepted *deliverables* that still have disk
+    # state (PRD: 每部 = 每部片子). Lineage-deduplicated representatives are
+    # used for the throughput numbers; a series episode is a title of its own.
+    title_rows = [r for r in reports if r.accepted and r.has_events]
+    if ledger_present:
+        lineage: dict[str, tuple[str, int]] = {}
+        for group in groups:
+            for pid in group["project_ids"]:
+                lineage[pid] = (group["root"], len(group["project_ids"]))
+    else:
+        lineage = _lineage_from_disk(projects_dir, reports)
+
+    titles = [
+        metrics.TitleWindow(
+            project_id=row.project_id,
+            spans=tuple(
+                metrics.project_session_spans(
+                    projects_dir / row.project_id, gap_minutes * 60.0
+                )
+            ),
+            calls_finished=row.calls_finished,
+            series_root=lineage.get(row.project_id, (row.project_id, 1))[0],
+            series_size=lineage.get(row.project_id, (row.project_id, 1))[1],
+            is_probe=row.probe_frozen_pattern is not None,
+        )
+        for row in title_rows
+    ]
+
+    # The A window is the accepted window: the ledger window when the ledger
+    # exists, the disk event window otherwise. Both are reported.
+    if ledger_present and ledger_window:
+        a_window = (
+            parse_ts(ledger_window["first_accepted_at"]),
+            parse_ts(ledger_window["last_accepted_at"]),
+        )
+        a_window_basis = "ledger"
+    elif all_times:
+        a_window = (all_times[0], all_times[-1])
+        a_window_basis = "event"
+    else:
+        a_window = None
+        a_window_basis = "none"
+
+    a_caliber = metrics.a_caliber(
+        titles,
+        gap_minutes=gap_minutes,
+        window=a_window,
+        window_basis=a_window_basis,
+    )
+    calls_title = metrics.calls_per_title(
+        titles,
+        accepted_count=accepted_deliverables,
+        all_projects_calls=calls,
+    )
+    transitions = metrics.checkpoint_transitions(
+        [(row.project_id, projects_dir / row.project_id) for row in title_rows]
+    )
+    transitions_all = metrics.checkpoint_transitions(
+        [(row.project_id, projects_dir / row.project_id) for row in with_events]
+    )
+
     def throughput(count: int, days: float) -> Optional[float]:
         if ledger_present and not ledger_complete:
             # An incomplete ledger must not produce a throughput number.
@@ -774,6 +842,12 @@ def build_report(
             "depth": "sums use depth in (None, 0); nested provider calls under a selector are excluded",
             "success": "explicit true = pass; explicit false or a failure_kind = failure; "
                        "missing/None = unknown (its own bucket, not a failure)",
+            "a_caliber": "A = 每部作品的流水线墙钟工时（该作品所有会话时长之和，串行口径，不做并集）；"
+                         "legacy 并集口径同时给出，差值即被并集合并掉的重叠部分",
+            "calls_per_title": "accepted 项目自身 depth-0 finished 调用数 / accepted；"
+                               "失败项目消耗单列为 waste 口径",
+            "checkpoint_transitions": "protocol = in_progress->completed、awaiting_human->completed；"
+                                      "failure = 目标状态为 failed；其余为 rewrite（非协议性重写）",
         },
         "acceptance_ledger": {
             "present": ledger_present,
@@ -857,6 +931,17 @@ def build_report(
             "note": "the per-accepted metrics divide by this population; the "
                     "north-star accepted count is the frozen ledger value",
         },
+        "a_caliber": a_caliber,
+        "calls_per_title": calls_title,
+        "checkpoint_transitions": {
+            **transitions,
+            "population": "accepted titles with disk state",
+            "all_projects": {
+                "counts": transitions_all["counts"],
+                "rewrite_rate": transitions_all["rewrite_rate"],
+                "by_transition": transitions_all["by_transition"],
+            },
+        },
         "tools": {
             "calls_finished": calls,
             "calls_errored": errored,
@@ -938,6 +1023,9 @@ def render_markdown(report: dict[str, Any], include_probes: bool) -> str:
     w, c, t = report["window"], report["counts"], report["time"]
     tp, tools, cost, storage = report["throughput"], report["tools"], report["cost"], report["storage"]
     ledger = report.get("acceptance_ledger") or {}
+    a_cal = report.get("a_caliber") or {}
+    calls_title = report.get("calls_per_title") or {}
+    transitions = report.get("checkpoint_transitions") or {}
 
     def fmt(value: Any, suffix: str = "") -> str:
         return "n/a" if value is None else f"{value}{suffix}"
@@ -964,6 +1052,36 @@ def render_markdown(report: dict[str, Any], include_probes: bool) -> str:
         f"| production / day (event window) | {fmt(tp.get('production_per_day_event_window'))} |",
         f"| active hours per accepted | {fmt(tp['active_hours_per_accepted'], ' h')} |",
         f"| successful tool hours per accepted | {fmt(tp['tool_ok_hours_per_accepted'], ' h')} |",
+        "",
+        "## S4 calibers (CARD-T13a)",
+        "",
+        "| metric | value |",
+        "|---|---|",
+        f"| A sum caliber, hours per accepted | {fmt(a_cal.get('sum_hours_per_accepted'), ' h')} "
+        f"(target <= {a_cal.get('target_hours_per_accepted')} h) |",
+        f"| A legacy union caliber, hours per accepted | {fmt(a_cal.get('union_hours_per_accepted'), ' h')} |",
+        f"| A caliber delta (sum - union) | {fmt(a_cal.get('delta_hours_per_accepted'), ' h')} |",
+        f"| A window | {a_cal.get('window_basis')} "
+        f"({a_cal.get('window_start')} -> {a_cal.get('window_end')}) |",
+        f"| A within window, hours per accepted | "
+        f"{fmt((a_cal.get('within_window') or {}).get('sum_hours_per_accepted'), ' h')} |",
+        f"| calls per accepted title (depth-0 finished) | {fmt(calls_title.get('calls_per_accepted'))} "
+        f"(target <= {calls_title.get('target_calls_per_accepted')}) |",
+        f"| calls per title, median / p90 / max | "
+        f"{fmt((calls_title.get('distribution') or {}).get('median'))} / "
+        f"{fmt((calls_title.get('distribution') or {}).get('p90'))} / "
+        f"{fmt((calls_title.get('distribution') or {}).get('max'))} |",
+        f"| calls per title, series / standalone | "
+        f"{fmt((calls_title.get('series') or {}).get('calls_per_title'))} / "
+        f"{fmt((calls_title.get('standalone') or {}).get('calls_per_title'))} |",
+        f"| calls per output, all projects (waste) | "
+        f"{fmt((calls_title.get('waste') or {}).get('calls_per_output_all'))} |",
+        f"| checkpoint transitions protocol / failure / rewrite | "
+        f"{(transitions.get('counts') or {}).get('protocol')} / "
+        f"{(transitions.get('counts') or {}).get('failure')} / "
+        f"{(transitions.get('counts') or {}).get('rewrite')} |",
+        f"| non-protocol rewrite rate | {pct(transitions.get('rewrite_rate'))} "
+        f"(target <= {pct(transitions.get('target_rewrite_rate'))}) |",
         "",
         "## Acceptance ledger",
         "",
