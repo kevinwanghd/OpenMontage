@@ -82,6 +82,12 @@ om quota record     --provider PROVIDER [--tool TOOL] [--cost-usd USD] [--points
                     [--entry-state {completed,unknown,failed}] [--failure-kind KIND]
                     [--json]
 om provider health  [--json]
+om brief add        [TITLE] [--from FILE] [--priority P0|P1|P2] [--topic T] [--state-dir DIR] [--json]
+om brief list       [--state S] [--priority P] [--limit N] [--json]
+om brief next       [--peek] [--only-priority P0,P1] [--owner ID] [--json]
+om brief update     ID [--to queued|running|done|dropped] [--priority P] [--note TEXT] [--reason R] [--json]
+om brief status     [--json]
+om brief rebuild    [--json]
 om serve            [--host HOST] [--port PORT] [--allow-remote] [--auth-token TOKEN]
                     [--projects-dir PROJECTS_DIR] [--json]
 ```
@@ -748,11 +754,38 @@ usage: om provider health [--json]
 
 ```powershell
 om provider health --json
+
+---
+
+## 27. `om brief`（brief 队列，CARD-T15c）
+
+```
+usage: om brief add    [TITLE] [--from FILE] [--priority P0|P1|P2] [--topic T]
+                       [--summary S] [--tags A,B] [--state-dir DIR] [--json]
+usage: om brief list   [--state S] [--priority P] [--limit N] [--json]
+usage: om brief next   [--peek] [--only-priority P0,P1] [--owner ID] [--json]
+usage: om brief update ID [--to queued|running|done|dropped] [--priority P]
+                       [--note TEXT] [--reason R] [--owner ID] [--json]
+usage: om brief status [--json]
+usage: om brief rebuild [--json]
+```
+
+- 来源：手工录入，或 `--from` 导入选题库（JSON/JSONL）；热点源接口预留但不接外部付费 API。
+- 去重：标题/主题哈希；与近 30 天已发布重复则拒绝，拒绝写入 append-only 记录，`status` 可按原因统计。
+- 优先级：P0–P2；P0 有每日上限（`--p0-limit` 或 `OM_BRIEF_P0_DAILY_LIMIT`），超限的 P0 留在 `queued` 并标记 `p0_deferred`，不会丢弃。
+- 状态机：`queued → running → done / dropped`；非法迁移拒绝，`dropped` 必须带原因。
+- `next` 只发放可运行 brief 并标记 `running`，不推进流水线、不写 checkpoint；空队列/积压/今日 P0 用量由 `status` 可见。
+- 队列状态在 `.state/brief`（可用 `--state-dir` 覆盖），日志 append-only，快照可由 `rebuild` 重建。
+
+```powershell
+om brief add "The voicemail that should not exist" --priority P1 --topic mystery --json
+om brief next --only-priority P0,P1 --json
+om brief status --json
 ```
 
 ---
 
-## 27. Windows 说明
+## 28. Windows 说明
 
 - PowerShell 中直接调用 `om` 需要先激活 venv 或把 `Scripts` 加进 PATH；否则用
   `.\.venv\Scripts\python.exe -m shortdrama ...`。

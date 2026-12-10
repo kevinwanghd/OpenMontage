@@ -1734,6 +1734,237 @@ def _cmd_demo(args: argparse.Namespace) -> int:
 
 
 # ---------------------------------------------------------------------------
+# brief queue (CARD-T15c)
+# ---------------------------------------------------------------------------
+
+
+def _brief_queue(args: argparse.Namespace):
+    """Build the queue from flags + env. The queue owns its own state dir."""
+    from lib.brief_queue import BriefQueue
+
+    kwargs: dict[str, Any] = {}
+    if getattr(args, "state_dir", None):
+        kwargs["state_dir"] = Path(args.state_dir)
+    p0_limit = getattr(args, "p0_limit", None)
+    if p0_limit not in (None, ""):
+        kwargs["p0_daily_limit"] = p0_limit
+    if getattr(args, "published_ledger", None):
+        kwargs["published_ledger"] = Path(args.published_ledger)
+    window = getattr(args, "published_window_days", None)
+    if window is not None:
+        kwargs["published_window_days"] = window
+    return BriefQueue(**kwargs)
+
+
+def _brief_error(exc: Exception) -> ApiError:
+    """Map a queue rejection onto the shared §10.3 envelope (no new codes)."""
+    from lib import brief_queue as bq
+
+    context: dict[str, Any] = {}
+    if isinstance(exc, bq.NoRunnableBriefError):
+        return ApiError(
+            ErrorCode.NOTHING_PENDING,
+            str(exc),
+            f"queue a brief with `om brief add`, or raise {bq.P0_LIMIT_ENV}; "
+            "`om brief status --json` shows what is blocked and why",
+            recovery="fix-then-retry",
+            context={"blocked": exc.blocked, "reason": "no_runnable_brief"},
+        )
+    if isinstance(exc, bq.IllegalTransitionError):
+        allowed = ", ".join(exc.allowed) or "nothing (terminal state)"
+        context = {
+            "reason": "illegal_transition",
+            "brief_id": exc.brief_id,
+            "current": exc.current,
+            "target": exc.target,
+            "allowed": exc.allowed,
+        }
+        return ApiError(
+            ErrorCode.VALIDATION_ERROR,
+            str(exc),
+            f"allowed moves from '{exc.current}': {allowed}",
+            recovery="fix-then-retry",
+            context=context,
+        )
+    if isinstance(exc, bq.P0DailyCapError):
+        context = {
+            "reason": "p0_daily_cap",
+            "brief_id": exc.brief_id,
+            "used": exc.used,
+            "limit": exc.limit,
+            "day": exc.day,
+        }
+        return ApiError(
+            ErrorCode.VALIDATION_ERROR,
+            str(exc),
+            f"the brief stays queued; raise {bq.P0_LIMIT_ENV} or wait for "
+            f"{exc.day} to roll over, or take a P1/P2 brief instead",
+            recovery="fix-then-retry",
+            context=context,
+        )
+    if isinstance(exc, bq.PublishedLedgerError):
+        return ApiError(
+            ErrorCode.VALIDATION_ERROR,
+            str(exc),
+            "fix the published ledger file (one JSON object per line with "
+            "title/topic and published_at), or drop --published-ledger",
+            recovery="fix-then-retry",
+            context={"reason": "published_ledger_unusable"},
+        )
+    return ApiError(
+        ErrorCode.VALIDATION_ERROR,
+        str(exc),
+        "check the arguments; `om brief status --json` shows the live queue",
+        recovery="fix-then-retry",
+    )
+
+
+def _brief_tags(raw: Optional[str]) -> list[str]:
+    return [tag.strip() for tag in (raw or "").split(",") if tag.strip()]
+
+
+def _cmd_brief_add(args: argparse.Namespace) -> int:
+    """Queue one brief, or a whole 选题库 file with ``--from``."""
+    from lib import brief_queue as bq
+    from lib.brief_sources import SourceError, ManualSource
+
+    queue = _brief_queue(args)
+    if args.from_file:
+        try:
+            candidates = ManualSource(Path(args.from_file)).collect()
+        except (SourceError, OSError) as exc:
+            raise _brief_error(BriefQueueError := bq.BriefQueueError(str(exc)))
+        accepted: list[dict[str, Any]] = []
+        rejected: list[dict[str, Any]] = []
+        for candidate in candidates:
+            try:
+                result = queue.add_candidate(candidate)
+            except bq.BriefQueueError as exc:
+                rejected.append({
+                    "title": candidate.title,
+                    "priority": candidate.priority,
+                    "error": str(exc),
+                })
+                continue
+            accepted.append(result["brief"])
+        document = {
+            "mode": "import",
+            "source": str(args.from_file),
+            "total": len(candidates),
+            "accepted_count": len(accepted),
+            "rejected_count": len(rejected),
+            "briefs": accepted,
+            "rejected": rejected,
+        }
+        _write(document, args.json)
+        return 0 if accepted or not candidates else 2
+    if not args.title:
+        raise _brief_error(bq.BriefQueueError("a brief title is required (or pass --from FILE)"))
+    try:
+        result = queue.add(
+            args.title,
+            priority=args.priority,
+            topic=args.topic,
+            summary=args.summary,
+            tags=_brief_tags(args.tags),
+            source={
+                "kind": args.source_kind,
+                "ref": args.source_ref,
+                "recorded_at": args.source_recorded,
+            },
+        )
+    except bq.BriefQueueError as exc:
+        raise _brief_error(exc)
+    _write(result, args.json)
+    return 0
+
+
+def _cmd_brief_list(args: argparse.Namespace) -> int:
+    from lib import brief_queue as bq
+
+    queue = _brief_queue(args)
+    try:
+        items = queue.list(state=args.state, priority=args.priority, limit=args.limit)
+    except bq.BriefQueueError as exc:
+        raise _brief_error(exc)
+    _write(
+        {
+            "count": len(items),
+            "state": args.state or "live",
+            "briefs": [
+                {
+                    "brief_id": item["brief_id"],
+                    "title": item["title"],
+                    "topic": item.get("topic") or "",
+                    "priority": item["priority"],
+                    "state": item["state"],
+                    "source": item.get("source") or {},
+                    "created_at": item.get("created_at"),
+                    "started_at": item.get("started_at"),
+                    "finished_at": item.get("finished_at"),
+                    "p0_deferred": bool(item.get("p0_deferred")),
+                }
+                for item in items
+            ],
+        },
+        args.json,
+    )
+    return 0
+
+
+def _cmd_brief_next(args: argparse.Namespace) -> int:
+    """Hand out one runnable brief. Never advances a pipeline (§7.6)."""
+    from lib import brief_queue as bq
+
+    queue = _brief_queue(args)
+    try:
+        # The daily P0 cap is an operator policy applied at the command
+        # boundary; the queue library itself stays a passive store.
+        result = queue.next(
+            peek=args.peek,
+            owner=args.owner,
+            allow_priorities=_brief_tags(args.only_priority) or None,
+            enforce_p0_cap=True,
+        )
+    except bq.BriefQueueError as exc:
+        raise _brief_error(exc)
+    _write(result, args.json)
+    return 0
+
+
+def _cmd_brief_update(args: argparse.Namespace) -> int:
+    """Priority, note, or a legal state move — recorded, never overwritten."""
+    from lib import brief_queue as bq
+
+    if not any([args.to, args.priority, args.note, args.reason and not args.to]):
+        raise _brief_error(bq.BriefQueueError(
+            "nothing to change: pass --to, --priority or --note"
+        ))
+    queue = _brief_queue(args)
+    try:
+        if args.priority:
+            queue.set_priority(args.id, args.priority, reason=args.reason)
+        if args.note:
+            queue.note(args.id, args.note)
+        item = queue.set_state(args.id, args.to, reason=args.reason, owner=args.owner, enforce_p0_cap=True) if args.to else queue.get(args.id)
+    except bq.BriefQueueError as exc:
+        raise _brief_error(exc)
+    _write({"brief": item, "state": item["state"], "priority": item["priority"]}, args.json)
+    return 0
+
+
+def _cmd_brief_status(args: argparse.Namespace) -> int:
+    _write(_brief_queue(args).status(), args.json)
+    return 0
+
+
+def _cmd_brief_rebuild(args: argparse.Namespace) -> int:
+    """Re-derive the snapshot from the append-only log (crash recovery)."""
+    _write(_brief_queue(args).rebuild_snapshot(), args.json)
+    return 0
+
+
+# ---------------------------------------------------------------------------
 # Parser
 # ---------------------------------------------------------------------------
 
@@ -1767,6 +1998,27 @@ def _add_retention_overrides(parser: argparse.ArgumentParser) -> None:
         default=None,
         help="archive layer path (default: projects/_archive)",
     )
+def _add_brief_common(parser: argparse.ArgumentParser) -> None:
+    """Queue state lives in repository state, never under ``projects/``."""
+    parser.add_argument("--state-dir", default=None,
+                        help=f"brief queue state dir (default: {bq_default_hint()})")
+    parser.add_argument("--p0-limit", default=None,
+                        help="daily P0 start cap: a whole number, or off/none for unlimited")
+    parser.add_argument("--published-ledger", default=None,
+                        help="JSONL of already-published titles/topics to dedup against")
+    parser.add_argument("--published-window-days", type=int, default=None,
+                        help="how far back a published match blocks (default 30)")
+    _add_json(parser)
+
+
+def bq_default_hint() -> str:
+    try:
+        # risk:suppressed-warning reason:"the two names are imported only to quote their env var names in the help text; the F401 is intentional" owner:@kevinwanghd reviewed:2026-12-10
+        from lib.brief_queue import P0_LIMIT_ENV, STATE_DIR_ENV  # noqa: F401
+
+        return f".state/brief, or ${STATE_DIR_ENV}"
+    except ImportError:  # pragma: no cover - import failure is a real bug
+        return ".state/brief"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -2165,6 +2417,59 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _add_json(p)
     p.set_defaults(func=_cmd_provider_health)
+
+    brief = commands.add_parser(
+        "brief", help="brief queue: sources, dedupe, priority and state (CARD-T15c)"
+    )
+    brief_sub = brief.add_subparsers(dest="brief_command", required=True)
+
+    p = brief_sub.add_parser("add", help="queue one brief, or import a topic-library file")
+    p.add_argument("title", nargs="?", default=None)
+    p.add_argument("--from", dest="from_file", default=None,
+                   help="JSON or JSONL topic-library file")
+    p.add_argument("--priority", default="P2", choices=["P0", "P1", "P2"])
+    p.add_argument("--topic", default=None)
+    p.add_argument("--summary", default=None)
+    p.add_argument("--tags", default=None, help="comma-separated tags")
+    p.add_argument("--source-kind", dest="source_kind", default="manual")
+    p.add_argument("--source-ref", dest="source_ref", default=None)
+    p.add_argument("--source-recorded", dest="source_recorded", default=None)
+    _add_brief_common(p)
+    p.set_defaults(func=_cmd_brief_add)
+
+    p = brief_sub.add_parser("list", help="list queued/running/done briefs")
+    p.add_argument("--state", default=None)
+    p.add_argument("--priority", default=None)
+    p.add_argument("--limit", type=int, default=None)
+    _add_brief_common(p)
+    p.set_defaults(func=_cmd_brief_list)
+
+    p = brief_sub.add_parser("next", help="claim one runnable brief (never advances a pipeline)")
+    p.add_argument("--peek", action="store_true", help="show the choice without claiming it")
+    p.add_argument("--only-priority", dest="only_priority", default=None,
+                   help="comma-separated priorities to consider")
+    p.add_argument("--owner", default=None)
+    _add_brief_common(p)
+    p.set_defaults(func=_cmd_brief_next)
+
+    p = brief_sub.add_parser("update", help="set priority, add a note, or move state")
+    p.add_argument("id")
+    p.add_argument("--to", default=None,
+                   choices=["queued", "running", "done", "dropped"])
+    p.add_argument("--priority", default=None, choices=["P0", "P1", "P2"])
+    p.add_argument("--note", default=None)
+    p.add_argument("--reason", default=None)
+    p.add_argument("--owner", default=None)
+    _add_brief_common(p)
+    p.set_defaults(func=_cmd_brief_update)
+
+    p = brief_sub.add_parser("status", help="backlog, empty queue and today's P0 usage")
+    _add_brief_common(p)
+    p.set_defaults(func=_cmd_brief_status)
+
+    p = brief_sub.add_parser("rebuild", help="re-derive the snapshot from the append-only log")
+    _add_brief_common(p)
+    p.set_defaults(func=_cmd_brief_rebuild)
 
     p = commands.add_parser("demo", help="seed a mock episode or drive the 9-stage pipeline")
     p.add_argument("--mock", action="store_true",
