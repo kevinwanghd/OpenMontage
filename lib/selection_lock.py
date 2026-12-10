@@ -28,6 +28,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Optional
 
+from lib.state_file import atomic_write_json, state_lock
+
 
 LOCK_FILENAME = "selection_lock.json"
 LOCK_VERSION = "1.0"
@@ -128,9 +130,31 @@ def freeze_selection(
     First freeze wins; a second identical freeze is a no-op. Changing a frozen
     selection requires ``replace=True`` and moves the old value into
     ``revisions`` (append-only history, matching the decision_log rule).
+
+    The read-modify-write runs under the cross-process state lock (CARD-T07
+    convention): two sessions freezing different categories in the same
+    project must not lose each other's entry. The lock is taken around the
+    *whole* read-modify-write, and a lock that cannot be taken surfaces as a
+    :class:`SelectionLockError` — the caller warns and continues, a busy lock
+    never fails a generation.
     """
     projects_dir = Path(projects_dir)
     path = lock_path(projects_dir, project_id)
+    try:
+        with state_lock(path):
+            return _freeze_locked(path, project_id, category, selection, replace)
+    except TimeoutError as exc:
+        raise SelectionLockError(f"could not lock selection lock {path}: {exc}") from exc
+
+
+def _freeze_locked(
+    path: Path,
+    project_id: str,
+    category: str,
+    selection: dict[str, Any],
+    replace: bool,
+) -> dict[str, Any]:
+    """The read-modify-write of one freeze; the caller holds the lock."""
     existing = _read_locks(path)
     entry = existing.get(category)
     if isinstance(entry, dict) and "selection" in entry:
@@ -149,12 +173,8 @@ def freeze_selection(
         "revisions": revisions,
     }
     existing[category] = record
-    path.parent.mkdir(parents=True, exist_ok=True)
     payload = {"version": LOCK_VERSION, "updated_at": _now(), "locks": existing}
-    tmp = path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2),
-                   encoding="utf-8")
-    tmp.replace(path)
+    atomic_write_json(path, payload)
     return {**record, "project": project_id, "already_frozen": False,
             "identical": False}
 

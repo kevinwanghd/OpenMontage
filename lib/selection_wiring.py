@@ -29,6 +29,36 @@ from lib.selection_lock import (
 #: Input keys that mean "the caller pinned the route by hand".
 EXPLICIT_ROUTE_KEYS = ("preferred_tool", "preferred_provider", "allowed_providers", "model")
 
+#: Internal input key carrying a frozen tool as a *soft* hint.
+#:
+#: The lock must never behave like a public route: ``preferred_tool`` hard
+#: filters the candidate list, so a frozen tool that cannot serve the current
+#: operation (or whose provider is circuit-broken) would pin the run to a
+#: dead end. The lock therefore travels under its own key and is honoured
+#: only when the frozen tool is actually selectable.
+LOCKED_TOOL_KEY = "_locked_tool"
+
+#: Lock category prefix for the per-voice TTS freeze.
+VOICE_SELECTION_PREFIX = "voice_selection"
+
+
+def voice_lock_category(inputs: Any) -> str:
+    """The lock category for a TTS call — one freeze per *voice*.
+
+    A project can hold several characters, each with its own voice. A single
+    project-level voice freeze freezes the first character's provider and
+    injects it into every other character, which silently crosses providers
+    (a doubao ``resource_id`` means nothing to elevenlabs). The freeze is per
+    voice instead: the same voice reuses its frozen provider, different
+    voices freeze independently.
+    """
+    if isinstance(inputs, dict):
+        for key in ("resource_id", "voice_id", "voice"):
+            value = inputs.get(key)
+            if isinstance(value, str) and value.strip():
+                return f"{VOICE_SELECTION_PREFIX}:{value.strip()}"
+    return f"{VOICE_SELECTION_PREFIX}:default"
+
 
 def has_explicit_route(inputs: Any) -> bool:
     """True when the caller pinned the provider/tool/model itself."""
@@ -124,7 +154,10 @@ class SelectionLockWire:
 
 __all__ = [
     "EXPLICIT_ROUTE_KEYS",
+    "LOCKED_TOOL_KEY",
     "SelectionLockWire",
+    "VOICE_SELECTION_PREFIX",
     "has_explicit_route",
     "project_scope",
+    "voice_lock_category",
 ]

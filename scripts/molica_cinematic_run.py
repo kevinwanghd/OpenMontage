@@ -710,11 +710,17 @@ def _planned_scene_calls(scenes: list[dict], manifest: dict, pdir: Path, args) -
     return planned
 
 
-def _preflight_video_batch(planned: list[dict]) -> int:
+def _preflight_video_batch(planned: list[dict], *, reuse_available: bool = False) -> int:
     """CARD-T14: validate the whole batch before the first paid call.
 
     Returns a non-zero exit code when the batch must not start; every
     blocking reason is printed so the plan can be fixed in one pass.
+
+    ``reuse_available`` says the run can fall back to already-generated
+    clips (``--reuse-assets``). A blocked preflight then only warns: the
+    generation loop keeps going, every scene fails as it would have anyway,
+    and the existing failure path picks the reused clip up. Without that
+    fallback the batch is refused outright (exit code 2).
     """
     from lib.selector_preflight import PreflightError, assert_runnable, preflight_calls
 
@@ -723,6 +729,15 @@ def _preflight_video_batch(planned: list[dict]) -> int:
     try:
         assert_runnable(preflight_calls("video_selector", planned))
     except PreflightError as exc:
+        if reuse_available:
+            print(
+                "[run] preflight blocked the batch, but --reuse-assets is set - "
+                "continuing so a failed generation can fall back to an existing "
+                "clip:\n"
+                f"{exc}",
+                file=sys.stderr,
+            )
+            return 0
         print(
             "[run] preflight blocked the batch - no paid call was made:\n"
             f"{exc}",
@@ -1069,7 +1084,10 @@ def main() -> int:
                 if path.is_file():
                     manifest["assets"].append(asset)
                     print(f"[run] resumed asset {asset['id']} from a previous run")
-    code = _preflight_video_batch(_planned_scene_calls(scenes, manifest, pdir, args))
+    code = _preflight_video_batch(
+        _planned_scene_calls(scenes, manifest, pdir, args),
+        reuse_available=bool(args.reuse_assets),
+    )
     if code:
         return code
     for index, scene in enumerate(scenes):

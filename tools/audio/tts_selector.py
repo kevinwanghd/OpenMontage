@@ -9,8 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from lib.selection_lock import VOICE_SELECTION
-from lib.selection_wiring import SelectionLockWire
+from lib.selection_wiring import SelectionLockWire, voice_lock_category
 from tools.base_tool import (
     BaseTool,
     ToolResult,
@@ -230,9 +229,13 @@ class TTSSelector(BaseTool):
                 },
             )
 
-        # CARD-T14: one voice selection per project, then reuse it. An
-        # explicit route from the caller is never frozen over.
-        lock = SelectionLockWire(inputs, VOICE_SELECTION)
+        # CARD-T14: one voice selection per *voice*, then reuse it. The freeze
+        # is per voice, not per project: a project with several characters
+        # would otherwise freeze the first character's provider and inject it
+        # into every other character (a doubao resource_id means nothing to
+        # another provider — the wrong voice, silently). An explicit route
+        # from the caller is never frozen over.
+        lock = SelectionLockWire(inputs, voice_lock_category(inputs))
         frozen = lock.frozen_selection()
         if frozen:
             selection = frozen.get("selection") or {}
