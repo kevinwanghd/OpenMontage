@@ -484,6 +484,34 @@ class VideoSelector(BaseTool):
             if self._tool_selectable(tool, inputs)
         }
 
+        # CARD-T12: demote providers whose recent calls fail too often. The
+        # ranking itself stays the score order; health only sinks open
+        # providers, and the switch is written to decision_log.
+        demoted_providers: set[str] = set()
+        # risk:swallowed-exception reason:"health routing is an optimization; an unreadable event history must not break provider selection" owner:@kevinwanghd reviewed:2026-12-10
+        try:
+            from lib.events import infer_project_dir
+            from lib.provider_health import (
+                rank_with_health,
+                record_routing_decision,
+            )
+
+            project_dir = infer_project_dir(inputs)
+            rankings, health = rank_with_health(
+                rankings,
+                selectable_by_name,
+                projects_dir=project_dir.parent if project_dir is not None else None,
+            )
+            demoted_providers = {
+                str(item.get("provider")) for item in health.demoted
+            }
+            if health.switched:
+                record_routing_decision(
+                    project_dir, health, capability=self.capability
+                )
+        except Exception:
+            pass
+
         def _tool_for(score: object) -> BaseTool | None:
             return selectable_by_name.get(getattr(score, "tool_name", None))
 
@@ -511,6 +539,7 @@ class VideoSelector(BaseTool):
             if (
                 preferred_score is not None
                 and preferred_score.weighted_score >= top_score - gap
+                and preferred_score.provider not in demoted_providers
             ):
                 return _tool_for(preferred_score), preferred_score
 

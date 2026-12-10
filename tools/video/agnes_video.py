@@ -45,6 +45,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from lib.retry_safety import may_resubmit, may_retry_in_place
 from tools.base_tool import (
     BaseTool,
     Determinism,
@@ -103,7 +104,15 @@ _BUSY_HTTP = {429, 500, 502, 503, 520}
 
 
 class _BusyError(RuntimeError):
-    """Transient 'gateway busy / rate limited' error, safe to retry."""
+    """Transient 'gateway busy / rate limited' error.
+
+    Carries the status so the CARD-T11 gate can tell a refused request (429,
+    resubmittable) from a lost answer (5xx, never resubmitted).
+    """
+
+    def __init__(self, message: str, *, status_code: int | None = None) -> None:
+        super().__init__(message)
+        self.status_code = status_code
 
 
 class AgnesVideo(BaseTool):
@@ -590,10 +599,18 @@ class AgnesVideo(BaseTool):
                 self._check_response(resp, data)
             except _BusyError as exc:
                 last_busy = exc
-                if attempt == attempts:
+                # CARD-T11: only a pre-submit rate limit may become a second
+                # paid submission. A 5xx means the answer was lost, not that the
+                # gateway took nothing, so it surfaces instead of retrying.
+                if not may_resubmit(
+                    exception=exc,
+                    status_code=exc.status_code,
+                    attempts_used=attempt,
+                    max_attempts=attempts,
+                ):
                     break
                 print(
-                    f"[agnes] 网关繁忙（第 {attempt}/{attempts} 次），"
+                    f"[agnes] 网关限流（第 {attempt}/{attempts} 次），"
                     f"{delay:.0f}s 后重试"
                 )
                 time.sleep(delay)
@@ -639,7 +656,14 @@ class AgnesVideo(BaseTool):
                 self._check_response(resp, data)
             except _BusyError as exc:
                 # The result endpoint rate-limits hard ("查询过于频繁"). The task
-                # is still running upstream, so back off instead of failing it.
+                # is still running upstream, so back off the SAME task; this is
+                # in-place retry and can never pay for a second submission.
+                if not may_retry_in_place(
+                    exception=exc,
+                    status_code=exc.status_code,
+                    task_accepted=True,
+                ):
+                    raise
                 print(f"[agnes] 轮询被限流，退避后继续：{exc}")
                 time.sleep(min(poll_interval * 3, 60.0))
                 continue
@@ -736,5 +760,5 @@ class AgnesVideo(BaseTool):
 
         text = f"Agnes API error: code={code}, message={message}"
         if status in _BUSY_HTTP or str(code) in {str(s) for s in _BUSY_HTTP}:
-            raise _BusyError(text)
+            raise _BusyError(text, status_code=status)
         raise RuntimeError(text)

@@ -146,6 +146,24 @@ class ToolResult:
     seed: Optional[int] = None
     model: Optional[str] = None
     from_cache: bool = False
+    #: How the failure failed (CARD-T11 taxonomy). Facts only -- the retry
+    #: decision is derived, never declared by the tool.
+    failure_kind: Optional[str] = None
+    #: Whether the paid request reached the provider. A tool that knows sets
+    #: it; a missing value means "unknown", which is never retry-safe.
+    submission_state: Optional[str] = None
+
+    @property
+    def retry_safe(self) -> bool:
+        """Whether this failure may be retried automatically.
+
+        Computed by :mod:`lib.retry_safety` from (failure_kind,
+        submission_state). The tool cannot set it: one rule source decides,
+        so two tools cannot disagree about the same failure.
+        """
+        from lib.retry_safety import retry_safe_for_result
+
+        return retry_safe_for_result(self)
 
 
 import threading as _threading
@@ -911,6 +929,42 @@ def _instrument_execute(fn: Callable) -> Callable:
 
     depth_state = _EXECUTE_DEPTH  # shared across all tools (selector → provider)
 
+    def _failure_context(source: Any) -> dict[str, Any]:
+        """Failure facts (kind + submission state) read from one place.
+
+        The event layer and the retry policy must read the same state, so
+        both go through :mod:`lib.retry_safety` instead of each guessing.
+        """
+        try:
+            from lib.retry_safety import decide_for_error, exception_context
+        except Exception:
+            return {}
+        try:
+            if isinstance(source, BaseException):
+                carried = exception_context(source)
+                if carried is not None:
+                    return carried.to_dict()
+                decision = decide_for_error(
+                    source,
+                    status_code=getattr(source, "status_code", None),
+                    submission_state=getattr(source, "submission_state", None),
+                )
+            else:
+                decision = decide_for_error(
+                    getattr(source, "error", None),
+                    status_code=getattr(source, "status_code", None),
+                    kind=getattr(source, "failure_kind", None),
+                    submission_state=getattr(source, "submission_state", None),
+                )
+            return {
+                "failure_kind": decision.failure_kind,
+                "submission_state": decision.submission_state,
+                "retry_safe": decision.retry_safe,
+                "action": decision.action,
+            }
+        except Exception:
+            return {}
+
     @functools.wraps(fn)
     def wrapper(self, inputs: Any, *args: Any, **kwargs: Any):
         # Event layer is fully optional: if it can't import, run untouched.
@@ -988,7 +1042,7 @@ def _instrument_execute(fn: Callable) -> Callable:
         except Exception as exc:
             kind = classify_failure(exc=exc)
             if project_dir is not None:
-                # A membership call that failed *after* the submission was
+# A membership call that failed *after* the submission was
                 # still paid for: the charge is recorded, so a failed run
                 # does not hide the subscription spend.
                 error_applies = _fixed_cost_applies(
@@ -996,15 +1050,17 @@ def _instrument_execute(fn: Callable) -> Callable:
                 )
                 error_fixed = _fixed_cost_fields(self, error_applies)
                 error_cost = error_fixed.get("fixed_cost_usd")
+                context = _failure_context(exc)
                 emit_event(
                     project_dir,
                     {
                         **base,
+                        **context,
                         "event": "error",
                         "error": str(exc)[:300],
                         "success_state": "failed",
                         "failure_kind": kind,
-                        "retry_safe": kind in RETRY_SAFE_FAILURE_KINDS,
+                        "retry_safe": context.get("retry_safe", False),
                         "cost_source": _cost_source(self, None, None, kind),
                         "cost_usd": error_cost,
                         **error_fixed,
@@ -1033,6 +1089,9 @@ def _instrument_execute(fn: Callable) -> Callable:
         # incurred it: a resumed collect, a cache hit or a pre-submission
         # failure cost nothing, and saying otherwise would double-count a
         # video.
+        failure_context = (
+            _failure_context(result) if failure_kind is not None else {}
+        )
         fixed_applies = _fixed_cost_applies(self, result, cost, failure_kind, str(error_text or ""))
         fixed_fields = _fixed_cost_fields(self, fixed_applies, result)
         if fixed_fields:
@@ -1066,6 +1125,7 @@ def _instrument_execute(fn: Callable) -> Callable:
                 {
                     **base,
                     "event": "finish",
+                    "provider": str(getattr(self, "provider", "") or "") or None,
                     "output_path": str(output_path) if output_path else None,
                     "success": success,
                     "success_state": success_state,
@@ -1083,8 +1143,9 @@ def _instrument_execute(fn: Callable) -> Callable:
                     ),
                     **fixed_fields,
                     "failure_kind": failure_kind,
+                    "submission_state": failure_context.get("submission_state"),
                     "retry_safe": (
-                        failure_kind in RETRY_SAFE_FAILURE_KINDS
+                        failure_context.get("retry_safe", False)
                         if failure_kind is not None else None
                     ),
                     "duration_s": round(time.monotonic() - started, 2),

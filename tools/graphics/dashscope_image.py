@@ -14,6 +14,14 @@ import requests
 from pathlib import Path
 from typing import Any, Optional
 
+from lib.generation_jobs import ledger_for_artifact
+from lib.retry_safety import (
+    SubmissionState,
+    may_resubmit,
+    may_retry_in_place,
+    scope_submission_state,
+    submission_state_for_transport,
+)
 from tools.base_tool import (
     BaseTool,
     Determinism,
@@ -146,16 +154,30 @@ class DashscopeImage(BaseTool):
         return n * 0.02
 
     def execute(self, inputs: dict[str, Any]) -> ToolResult:
+        # A ledger is what makes `not_submitted` a claim rather than a guess;
+        # without one every state collapses to `unknown` (CARD-T11 default).
+        output_hint = inputs.get("output_path")
+        scoped = bool(output_hint) and (
+            ledger_for_artifact(Path(str(output_hint))) is not None
+        )
+
+        def _state(state: SubmissionState) -> str:
+            return scope_submission_state(state, scoped=scoped).value
+
         api_key = os.environ.get("DASHSCOPE_API_KEY")
         if not api_key:
             return ToolResult(
                 success=False,
                 error="DASHSCOPE_API_KEY not set. " + self.install_instructions,
+                submission_state=_state(SubmissionState.NOT_SUBMITTED),
             )
 
         import requests
 
         start = time.time()
+        # Set once the provider answers: from then on the paid request exists,
+        # so a later failure can never authorise a new submission.
+        reached_provider = False
         try:
             payload = self._build_payload(inputs)
             response = self._request_with_retry(
@@ -167,7 +189,9 @@ class DashscopeImage(BaseTool):
                 },
                 json=payload,
                 timeout=180,
+                resubmit=True,
             )
+            reached_provider = True
             data = response.json()
 
             image_urls = self._extract_image_urls(data)
@@ -175,6 +199,7 @@ class DashscopeImage(BaseTool):
                 return ToolResult(
                     success=False,
                     error="DashScope returned no image URLs",
+                    submission_state=_state(SubmissionState.SUBMITTED),
                 )
 
             # DashScope bills per image and URLs expire ~24h; save every one.
@@ -191,9 +216,18 @@ class DashscopeImage(BaseTool):
             n_generated = len(image_urls)
 
         except Exception as e:
+            state = (
+                SubmissionState.SUBMITTED
+                if reached_provider
+                else submission_state_for_transport(
+                    exception=e,
+                    status_code=getattr(getattr(e, "response", None), "status_code", None),
+                )
+            )
             return ToolResult(
                 success=False,
                 error=f"DashScope image generation failed: {self._safe_error(e)}",
+                submission_state=_state(state),
             )
 
         return ToolResult(
@@ -270,16 +304,19 @@ class DashscopeImage(BaseTool):
             "parameters": parameters,
         }
 
-    #: Transient failures worth an automatic retry; validation/auth are not.
-    _RETRYABLE_HTTP = {429, 500, 502, 503, 504}
     _MAX_ATTEMPTS = 3
 
     @classmethod
-    def _request_with_retry(cls, fn, *args, **kwargs):
-        """Retry a request on transient network/HTTP errors with backoff.
+    def _request_with_retry(cls, fn, *args, resubmit: bool = False, **kwargs):
+        """Retry one HTTP call, but only as far as CARD-T11 allows.
 
-        A single dropped connection must not turn a paid image call into a
-        hard failure; validation (4xx) and auth errors are raised immediately.
+        ``resubmit=True`` marks a call that creates a NEW paid submission: the
+        gate (``lib.retry_safety``) then allows exactly one case, a rate limit
+        the provider refused before taking the request. A lost response or a 5xx
+        says nothing about billing, so it surfaces instead of quietly paying
+        twice. ``resubmit=False`` repeats a call the provider already holds
+        (a url download), which is in-place backoff and cannot double-pay.
+        Validation and auth errors stay immediate.
         """
         # Force the exceptions submodule to load; a test (or a partial import)
         # may have left ``requests`` in sys.modules without ``.exceptions``.
@@ -291,13 +328,23 @@ class DashscopeImage(BaseTool):
                 response = fn(*args, **kwargs)
                 response.raise_for_status()
                 return response
-            except (requests.exceptions.ConnectionError, requests.exceptions.Timeout) as exc:
+            except (requests.exceptions.ConnectionError,
+                    requests.exceptions.Timeout,
+                    requests.exceptions.HTTPError) as exc:
                 last = exc
-            except requests.exceptions.HTTPError as exc:
                 status = getattr(getattr(exc, "response", None), "status_code", None)
-                if status not in cls._RETRYABLE_HTTP:
+                if resubmit:
+                    allowed = may_resubmit(
+                        exception=exc, status_code=status,
+                        attempts_used=attempt + 1, max_attempts=cls._MAX_ATTEMPTS,
+                    )
+                else:
+                    allowed = may_retry_in_place(
+                        exception=exc, status_code=status, task_accepted=True,
+                        attempts_used=attempt + 1, max_attempts=cls._MAX_ATTEMPTS,
+                    )
+                if not allowed:
                     raise
-                last = exc
             if attempt + 1 < cls._MAX_ATTEMPTS:
                 time.sleep(2.0 * (attempt + 1))
         raise last

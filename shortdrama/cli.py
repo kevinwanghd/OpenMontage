@@ -644,6 +644,16 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
     return 4 if report.get("status") == "BLOCKED" else 0
 
 
+def _cmd_provider_health(args: argparse.Namespace) -> int:
+    """Sliding-window success rate and circuit state per provider (CARD-T12)."""
+    from lib.paths import PROJECTS_DIR
+    from lib.provider_health import health_report
+
+    root = getattr(args, "projects_dir", None) or PROJECTS_DIR
+    _write(health_report(root), args.json)
+    return 0
+
+
 def _profiles_dir() -> Path:
     return slots.bindings_dir() / "profiles"
 
@@ -2146,6 +2156,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _add_json(agent_run)
     agent_run.set_defaults(func=_cmd_agent_run)
+    provider = commands.add_parser(
+        "provider", help="provider health and routing signals (CARD-T12)"
+    )
+    provider_sub = provider.add_subparsers(dest="provider_command", required=True)
+    p = provider_sub.add_parser(
+        "health", help="sliding-window success rate and circuit state per provider"
+    )
+    _add_json(p)
+    p.set_defaults(func=_cmd_provider_health)
 
     p = commands.add_parser("demo", help="seed a mock episode or drive the 9-stage pipeline")
     p.add_argument("--mock", action="store_true",

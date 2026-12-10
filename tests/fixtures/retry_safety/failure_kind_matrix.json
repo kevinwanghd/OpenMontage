@@ -1,0 +1,205 @@
+{
+  "version": "1.0",
+  "description": "Synthetic fixture matrix for CARD-T11: every failure_kind x submission_state combination with the expected retry decision. The expected values are hand-written from PRD S3, not generated from the implementation, so the test is a real cross-check.",
+  "rule": "retry_safe is true for exactly one combination: rate_limited + not_submitted. A submitted or unknown state is never retry_safe; a missing or unscoped state counts as unknown.",
+  "cases": [
+    {
+      "failure_kind": "rate_limited",
+      "submission_state": "not_submitted",
+      "retry_safe": true,
+      "action": "retry"
+    },
+    {
+      "failure_kind": "quota_exhausted",
+      "submission_state": "not_submitted",
+      "retry_safe": false,
+      "action": "escalate"
+    },
+    {
+      "failure_kind": "provider_unavailable",
+      "submission_state": "not_submitted",
+      "retry_safe": false,
+      "action": "escalate"
+    },
+    {
+      "failure_kind": "provider_timeout",
+      "submission_state": "not_submitted",
+      "retry_safe": false,
+      "action": "escalate"
+    },
+    {
+      "failure_kind": "network_error",
+      "submission_state": "not_submitted",
+      "retry_safe": false,
+      "action": "escalate"
+    },
+    {
+      "failure_kind": "auth_error",
+      "submission_state": "not_submitted",
+      "retry_safe": false,
+      "action": "escalate"
+    },
+    {
+      "failure_kind": "invalid_request",
+      "submission_state": "not_submitted",
+      "retry_safe": false,
+      "action": "reject"
+    },
+    {
+      "failure_kind": "content_rejected",
+      "submission_state": "not_submitted",
+      "retry_safe": false,
+      "action": "reject"
+    },
+    {
+      "failure_kind": "local_config_error",
+      "submission_state": "not_submitted",
+      "retry_safe": false,
+      "action": "escalate"
+    },
+    {
+      "failure_kind": "resource_error",
+      "submission_state": "not_submitted",
+      "retry_safe": false,
+      "action": "escalate"
+    },
+    {
+      "failure_kind": "unknown_error",
+      "submission_state": "not_submitted",
+      "retry_safe": false,
+      "action": "escalate"
+    },
+    {
+      "failure_kind": "rate_limited",
+      "submission_state": "submitted",
+      "retry_safe": false,
+      "action": "backoff_in_place"
+    },
+    {
+      "failure_kind": "quota_exhausted",
+      "submission_state": "submitted",
+      "retry_safe": false,
+      "action": "escalate"
+    },
+    {
+      "failure_kind": "provider_unavailable",
+      "submission_state": "submitted",
+      "retry_safe": false,
+      "action": "backoff_in_place"
+    },
+    {
+      "failure_kind": "provider_timeout",
+      "submission_state": "submitted",
+      "retry_safe": false,
+      "action": "backoff_in_place"
+    },
+    {
+      "failure_kind": "network_error",
+      "submission_state": "submitted",
+      "retry_safe": false,
+      "action": "reconcile"
+    },
+    {
+      "failure_kind": "auth_error",
+      "submission_state": "submitted",
+      "retry_safe": false,
+      "action": "escalate"
+    },
+    {
+      "failure_kind": "invalid_request",
+      "submission_state": "submitted",
+      "retry_safe": false,
+      "action": "reject"
+    },
+    {
+      "failure_kind": "content_rejected",
+      "submission_state": "submitted",
+      "retry_safe": false,
+      "action": "reject"
+    },
+    {
+      "failure_kind": "local_config_error",
+      "submission_state": "submitted",
+      "retry_safe": false,
+      "action": "escalate"
+    },
+    {
+      "failure_kind": "resource_error",
+      "submission_state": "submitted",
+      "retry_safe": false,
+      "action": "escalate"
+    },
+    {
+      "failure_kind": "unknown_error",
+      "submission_state": "submitted",
+      "retry_safe": false,
+      "action": "reconcile"
+    },
+    {
+      "failure_kind": "rate_limited",
+      "submission_state": "unknown",
+      "retry_safe": false,
+      "action": "reconcile"
+    },
+    {
+      "failure_kind": "quota_exhausted",
+      "submission_state": "unknown",
+      "retry_safe": false,
+      "action": "escalate"
+    },
+    {
+      "failure_kind": "provider_unavailable",
+      "submission_state": "unknown",
+      "retry_safe": false,
+      "action": "reconcile"
+    },
+    {
+      "failure_kind": "provider_timeout",
+      "submission_state": "unknown",
+      "retry_safe": false,
+      "action": "reconcile"
+    },
+    {
+      "failure_kind": "network_error",
+      "submission_state": "unknown",
+      "retry_safe": false,
+      "action": "reconcile"
+    },
+    {
+      "failure_kind": "auth_error",
+      "submission_state": "unknown",
+      "retry_safe": false,
+      "action": "escalate"
+    },
+    {
+      "failure_kind": "invalid_request",
+      "submission_state": "unknown",
+      "retry_safe": false,
+      "action": "reject"
+    },
+    {
+      "failure_kind": "content_rejected",
+      "submission_state": "unknown",
+      "retry_safe": false,
+      "action": "reject"
+    },
+    {
+      "failure_kind": "local_config_error",
+      "submission_state": "unknown",
+      "retry_safe": false,
+      "action": "escalate"
+    },
+    {
+      "failure_kind": "resource_error",
+      "submission_state": "unknown",
+      "retry_safe": false,
+      "action": "escalate"
+    },
+    {
+      "failure_kind": "unknown_error",
+      "submission_state": "unknown",
+      "retry_safe": false,
+      "action": "reconcile"
+    }
+  ]
+}

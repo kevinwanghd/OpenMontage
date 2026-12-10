@@ -20,6 +20,7 @@ from lib.generation_jobs import (
     begin_submission,
     ledger_for_artifact,
 )
+from lib.retry_safety import SubmissionState
 from tools.base_tool import (
     BaseTool,
     Determinism,
@@ -473,7 +474,11 @@ class MiniMaxVideo(BaseTool):
         output_hint = inputs.get("output_path")
         ledger = ledger_for_artifact(Path(str(output_hint))) if output_hint else None
         if ledger is None:
-            return self._execute_provider(inputs)
+            result = self._execute_provider(inputs)
+            # Unscoped: without a ledger there is no record of what reached
+            # the provider, so the state is unknown (never retry-safe).
+            result.submission_state = SubmissionState.UNKNOWN.value
+            return result
 
         identity = {
             key: value for key, value in inputs.items()
@@ -490,6 +495,7 @@ class MiniMaxVideo(BaseTool):
                 error=f"refusing a duplicate paid submission: {exc}",
                 data={"provider": "minimax", "ledger": str(ledger.path),
                       "refused": "duplicate_submission"},
+                submission_state=SubmissionState.NOT_SUBMITTED.value,
             )
 
         result = self._execute_provider(inputs)
@@ -509,11 +515,26 @@ class MiniMaxVideo(BaseTool):
 
     def _execute_provider(self, inputs: dict[str, Any]) -> ToolResult:
         api_key = self._get_api_key()
+        task_id: str | None = None
+
+        def _fail(error: str, *, ambiguous: bool = False, **fields: Any) -> ToolResult:
+            """Stamp every failure with how far the paid request got.
+
+            A task id means the provider has the request; an ambiguous
+            transport failure means we stopped hearing from it; without
+            either, the request never became a paid submission.
+            """
+            if ambiguous:
+                state = SubmissionState.UNKNOWN
+            elif task_id:
+                state = SubmissionState.SUBMITTED
+            else:
+                state = SubmissionState.NOT_SUBMITTED
+            return ToolResult(success=False, error=error,
+                              submission_state=state.value, **fields)
+
         if not api_key:
-            return ToolResult(
-                success=False,
-                error="MINIMAX_API_KEY not set. " + self.install_instructions,
-            )
+            return _fail("MINIMAX_API_KEY not set. " + self.install_instructions)
 
         import requests
 
@@ -521,9 +542,7 @@ class MiniMaxVideo(BaseTool):
         base_url = self._base_url()
         model = inputs.get("model", DEFAULT_MODEL)
         if model not in MODELS:
-            return ToolResult(
-                success=False, error=f"Unsupported MiniMax model '{model}'."
-            )
+            return _fail(f"Unsupported MiniMax model '{model}'.")
 
         if model in V2_MODELS:
             payload, validation_error = self._build_v2_payload(inputs, base_url)
@@ -532,7 +551,7 @@ class MiniMaxVideo(BaseTool):
             payload, validation_error = self._build_v1_payload(inputs, model)
             api_version = "v1"
         if validation_error:
-            return ToolResult(success=False, error=validation_error)
+            return _fail(validation_error)
         assert payload is not None
 
         headers = {
@@ -551,13 +570,15 @@ class MiniMaxVideo(BaseTool):
         poll_deadline = time.monotonic() + timeout_seconds
 
         def _timeout_result() -> ToolResult:
-            return ToolResult(
-                success=False,
-                error=(
+            # We stopped hearing from a task the provider holds: `unknown`,
+            # never a licence to submit again.
+            return _fail(
+                (
                     f"MiniMax video generation timed out after {timeout_seconds:g}s; "
                     f"the remote task may still complete. Resume or inspect task_id "
                     f"'{task_id}'."
                 ),
+                ambiguous=True,
                 data={
                     "provider": "minimax",
                     "model": model,
@@ -580,12 +601,10 @@ class MiniMaxVideo(BaseTool):
             if api_version == "v1":
                 base_err = self._base_resp_error(submit_data)
                 if base_err:
-                    return ToolResult(success=False, error=base_err)
+                    return _fail(base_err)
             task_id = submit_data.get("task_id")
             if not task_id:
-                return ToolResult(
-                    success=False, error="MiniMax API did not return a task_id."
-                )
+                return _fail("MiniMax API did not return a task_id.")
 
             download_url: str | None = None
             if api_version == "v2":
@@ -610,16 +629,12 @@ class MiniMaxVideo(BaseTool):
                         break
                     if status in _V2_FAILURES:
                         error = task_data.get("error") or "unknown error"
-                        return ToolResult(
-                            success=False,
-                            error=f"MiniMax-H3 video generation {status}: {error}",
+                        return _fail(
+                            f"MiniMax-H3 video generation {status}: {error}",
                         )
                     if status not in _V2_IN_PROGRESS:
-                        return ToolResult(
-                            success=False,
-                            error=(
-                                f"MiniMax-H3 returned unknown task status '{status}'."
-                            ),
+                        return _fail(
+                            f"MiniMax-H3 returned unknown task status '{status}'.",
                         )
             else:
                 while True:
@@ -640,21 +655,16 @@ class MiniMaxVideo(BaseTool):
                     status_data = status_resp.json()
                     base_err = self._base_resp_error(status_data)
                     if base_err:
-                        return ToolResult(success=False, error=base_err)
+                        return _fail(base_err)
                     status = status_data.get("status", "")
                     if status == _V1_SUCCESS:
                         file_id = status_data.get("file_id")
                         break
                     if status == _V1_FAILURE:
-                        return ToolResult(
-                            success=False, error="MiniMax video generation failed."
-                        )
+                        return _fail("MiniMax video generation failed.")
 
                 if not file_id:
-                    return ToolResult(
-                        success=False,
-                        error="MiniMax API did not return a file_id on success.",
-                    )
+                    return _fail("MiniMax API did not return a file_id on success.")
                 file_resp = requests.get(
                     f"{base_url}/v1/files/retrieve",
                     headers=headers,
@@ -665,13 +675,11 @@ class MiniMaxVideo(BaseTool):
                 file_data = file_resp.json()
                 base_err = self._base_resp_error(file_data)
                 if base_err:
-                    return ToolResult(success=False, error=base_err)
+                    return _fail(base_err)
                 download_url = (file_data.get("file") or {}).get("download_url")
 
             if not download_url:
-                return ToolResult(
-                    success=False, error="MiniMax API did not return a download URL."
-                )
+                return _fail("MiniMax API did not return a download URL.")
 
             video_response = requests.get(download_url, timeout=120)
             video_response.raise_for_status()
@@ -679,18 +687,19 @@ class MiniMaxVideo(BaseTool):
             output_path.parent.mkdir(parents=True, exist_ok=True)
             output_path.write_bytes(video_response.content)
         except Exception as e:  # noqa: BLE001 - surface a redacted error to the caller
-            return ToolResult(
-                success=False,
-                error=f"MiniMax video generation failed: {_redact(str(e))}",
+            ambiguous = isinstance(e, (requests.Timeout, requests.ConnectionError))
+            return _fail(
+                f"MiniMax video generation failed: {_redact(str(e))}",
+                ambiguous=ambiguous,
                 data={
                     "provider": "minimax",
                     "model": model,
                     "api_version": api_version,
                     "task_id": task_id,
-                    "ambiguous": isinstance(e, (requests.Timeout, requests.ConnectionError)),
+                    "ambiguous": ambiguous,
                 }
                 if task_id
-                else {"ambiguous": isinstance(e, (requests.Timeout, requests.ConnectionError))},
+                else {"ambiguous": ambiguous},
                 model=model,
             )
 
