@@ -1,9 +1,22 @@
-"""Explicit tool/host/model constraints shared by capability selectors."""
+"""Explicit tool/host/model constraints shared by capability selectors.
+
+Only a *public* route key filters candidates. The selection lock travels
+under its own internal key (``_locked_tool``, see
+:mod:`lib.selection_wiring`) and is deliberately ignored here: a frozen
+tool is a hint the selector may honour, never a hard filter that could
+pin a run to a tool that cannot serve the current operation.
+"""
 
 from __future__ import annotations
 
 
 def filter_explicit_route(inputs, candidates):
+    """Keep the candidates that satisfy the caller's explicit route.
+
+    ``preferred_tool`` / ``hosting_provider`` / ``model`` are hard filters
+    (the caller pinned the route by hand). Any other key — including the
+    internal lock hint — is ignored.
+    """
     tool_name = inputs.get("preferred_tool")
     host = inputs.get("hosting_provider")
     model = inputs.get("model") or inputs.get("model_id") or inputs.get("model_name")

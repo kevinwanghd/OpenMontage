@@ -7,10 +7,15 @@ the tool file in tools/audio/; no changes to this selector are needed.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Optional
 
-from lib.selection_lock import VOICE_SELECTION
-from lib.selection_wiring import SelectionLockWire
+from lib.selection_lock import VOICE_SELECTION, resolve_selection
+from lib.selection_wiring import (
+    SelectionLockWire,
+    legacy_voice_lock_matches,
+    project_scope,
+    voice_lock_category,
+)
 from tools.base_tool import (
     BaseTool,
     ToolResult,
@@ -19,6 +24,31 @@ from tools.base_tool import (
     ToolTier,
     ToolStatus,
 )
+
+
+def _legacy_voice_lock(inputs: dict[str, Any]) -> Optional[dict[str, Any]]:
+    """The legacy project-level ``voice_selection`` lock, when it fits.
+
+    The first TTS freeze was one lock per project; the per-voice freeze
+    (``voice_selection:<source>:<value>``) replaced it. A project that
+    still carries the old key must not have it silently dropped — the
+    provider would simply be re-chosen — but the old lock is honoured only
+    for the exact voice it names, so character A's provider never leaks
+    into character B or the default narration. No data migration is
+    involved: the old entry is read, honoured once, and the freeze that
+    follows is written under the per-voice key (the old key is never
+    written back).
+    """
+    scope = project_scope(inputs)
+    if scope is None:
+        return None
+    projects_dir, project_id = scope
+    entry = resolve_selection(projects_dir, project_id, VOICE_SELECTION)
+    if entry is None:
+        return None
+    if not legacy_voice_lock_matches(inputs, entry.get("selection")):
+        return None
+    return entry
 
 
 class TTSSelector(BaseTool):
@@ -230,9 +260,23 @@ class TTSSelector(BaseTool):
                 },
             )
 
-        # CARD-T14: one voice selection per project, then reuse it. An
-        # explicit route from the caller is never frozen over.
-        lock = SelectionLockWire(inputs, VOICE_SELECTION)
+        # CARD-T14: one voice selection per *voice*, then reuse it. The freeze
+        # is per voice, not per project: a project with several characters
+        # would otherwise freeze the first character's provider and inject it
+        # into every other character (a doubao resource_id means nothing to
+        # another provider — the wrong voice, silently). An explicit route
+        # from the caller is never frozen over.
+        #
+        # A project that still carries the old project-level ``voice_selection``
+        # lock falls back to it — but only when the voice identity matches
+        # exactly (see ``_legacy_voice_lock``). The fallback is honoured
+        # once: the freeze that follows is written under the per-voice key,
+        # and the old entry is never written back.
+        lock = SelectionLockWire(
+            inputs,
+            voice_lock_category(inputs),
+            legacy_fallback=lambda: _legacy_voice_lock(inputs),
+        )
         frozen = lock.frozen_selection()
         if frozen:
             selection = frozen.get("selection") or {}

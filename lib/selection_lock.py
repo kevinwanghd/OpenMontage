@@ -24,9 +24,12 @@ number T14's call-count caliber is supposed to move.
 from __future__ import annotations
 
 import json
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Optional
+
+from lib.state_file import atomic_write_json, state_lock
 
 
 LOCK_FILENAME = "selection_lock.json"
@@ -128,9 +131,31 @@ def freeze_selection(
     First freeze wins; a second identical freeze is a no-op. Changing a frozen
     selection requires ``replace=True`` and moves the old value into
     ``revisions`` (append-only history, matching the decision_log rule).
+
+    The read-modify-write runs under the cross-process state lock (CARD-T07
+    convention): two sessions freezing different categories in the same
+    project must not lose each other's entry. The lock is taken around the
+    *whole* read-modify-write, and a lock that cannot be taken surfaces as a
+    :class:`SelectionLockError` — the caller warns and continues, a busy lock
+    never fails a generation.
     """
     projects_dir = Path(projects_dir)
     path = lock_path(projects_dir, project_id)
+    try:
+        with state_lock(path):
+            return _freeze_locked(path, project_id, category, selection, replace)
+    except TimeoutError as exc:
+        raise SelectionLockError(f"could not lock selection lock {path}: {exc}") from exc
+
+
+def _freeze_locked(
+    path: Path,
+    project_id: str,
+    category: str,
+    selection: dict[str, Any],
+    replace: bool,
+) -> dict[str, Any]:
+    """The read-modify-write of one freeze; the caller holds the lock."""
     existing = _read_locks(path)
     entry = existing.get(category)
     if isinstance(entry, dict) and "selection" in entry:
@@ -149,12 +174,12 @@ def freeze_selection(
         "revisions": revisions,
     }
     existing[category] = record
+    # The parent directory is created here, not only inside the atomic write:
+    # the guarantee that a freeze always lands in an existing project
+    # directory is then visible at the call site, not buried in the writer.
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = {"version": LOCK_VERSION, "updated_at": _now(), "locks": existing}
-    tmp = path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2),
-                   encoding="utf-8")
-    tmp.replace(path)
+    atomic_write_json(path, payload)
     return {**record, "project": project_id, "already_frozen": False,
             "identical": False}
 
@@ -169,12 +194,21 @@ def select_once(
 
     The chooser (a provider probe, a voice audition, a style pick) runs only
     when nothing is frozen for ``category`` on the project's lineage chain.
+
+    A lock that cannot be written (a busy cross-process lock) only warns:
+    the chooser already ran and the selection is valid, so the chooser
+    contract must not fail because the freeze did not land.
     """
     frozen = resolve_selection(projects_dir, project_id, category)
     if frozen is not None:
         return dict(frozen["selection"]), False
     selection = chooser()
-    freeze_selection(projects_dir, project_id, category, dict(selection))
+    try:
+        freeze_selection(projects_dir, project_id, category, dict(selection))
+    except SelectionLockError as exc:
+        print(f"[selection_lock] selection not frozen ({exc}); "
+              "the run continues without a frozen selection",
+              file=sys.stderr)
     return dict(selection), True
 
 

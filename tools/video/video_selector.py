@@ -10,7 +10,7 @@ from __future__ import annotations
 import os
 
 from lib.selection_lock import PROVIDER_SELECTION
-from lib.selection_wiring import SelectionLockWire
+from lib.selection_wiring import LOCKED_TOOL_KEY, SelectionLockWire
 from tools.base_tool import (
     BaseTool,
     ToolResult,
@@ -389,12 +389,18 @@ class VideoSelector(BaseTool):
 
         # CARD-T14: one selection per project, then reuse it. An explicit
         # route from the caller is never frozen over.
+        #
+        # The frozen tool travels as a soft hint (``_locked_tool``), not as
+        # ``preferred_tool``: the public route key hard-filters the candidate
+        # list, which would pin the run to a tool that cannot serve the
+        # current operation (a text_to_video provider asked for image_to_video)
+        # or whose provider is circuit-broken.
         lock = SelectionLockWire(inputs, PROVIDER_SELECTION)
         frozen = lock.frozen_selection()
         if frozen:
             frozen_tool = (frozen.get("selection") or {}).get("tool")
             if frozen_tool and not inputs.get("preferred_tool"):
-                inputs = {**inputs, "preferred_tool": frozen_tool}
+                inputs = {**inputs, LOCKED_TOOL_KEY: frozen_tool}
 
         # Normal generation — use scored selection
         task_context = self._prepare_task_context(inputs)
@@ -406,6 +412,7 @@ class VideoSelector(BaseTool):
 
         # Adapt input keys: stock tools use 'query' while generators use 'prompt'
         adapted = dict(inputs)
+        adapted.pop(LOCKED_TOOL_KEY, None)
         if hasattr(tool, "input_schema"):
             required = tool.input_schema.get("properties", {})
             if "query" in required and "query" not in adapted:
@@ -526,6 +533,25 @@ class VideoSelector(BaseTool):
 
         def _tool_for(score: object) -> BaseTool | None:
             return selectable_by_name.get(getattr(score, "tool_name", None))
+
+        # CARD-T14: honour the frozen tool when it can actually serve this
+        # call. The lock is a hint, never a veto: a tool that does not support
+        # the current operation is not selectable at all, and a circuit-broken
+        # provider must not be pinned back into the run. In both cases the
+        # lock is ignored and normal scoring decides.
+        locked_tool = inputs.get(LOCKED_TOOL_KEY)
+        if locked_tool:
+            locked = selectable_by_name.get(str(locked_tool))
+            if locked is not None and locked.provider not in demoted_providers:
+                locked_score = next(
+                    (
+                        s
+                        for s in rankings
+                        if getattr(s, "tool_name", None) == locked_tool
+                    ),
+                    None,
+                )
+                return locked, locked_score
 
         # If a preferred provider is explicitly requested, honor it ONLY when its
         # best ranked tool is within a configurable score gap of the overall top.
