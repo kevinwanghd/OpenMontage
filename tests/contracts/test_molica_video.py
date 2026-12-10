@@ -124,8 +124,20 @@ class TestContract:
     def test_estimate_cost_converts_credits_into_usd(self, monkeypatch):
         monkeypatch.delenv("MOLICA_COST_USD_PER_VIDEO", raising=False)
         monkeypatch.setenv("MOLICA_USD_PER_CREDIT", "0.01")
-        # wan30video's measured cheapest run costs 105 credits.
-        assert MolicaVideo().estimate_cost({"prompt": "x", "model": "wan30video"}) == 1.05
+        # wan30video's measured cheapest run costs 105 credits. Only the fast
+        # queue is billed; the standard queue spends no credits.
+        assert MolicaVideo().estimate_cost(
+            {"prompt": "x", "model": "wan30video", "fast_model": True}
+        ) == 1.05
+
+    def test_estimate_cost_of_the_free_standard_queue_needs_a_quote(self, monkeypatch):
+        """A 0 price would tell the selector this provider is free."""
+        from tools.provider_pricing import PriceQuoteRequired
+
+        monkeypatch.delenv("MOLICA_COST_USD_PER_VIDEO", raising=False)
+        monkeypatch.setenv("MOLICA_USD_PER_CREDIT", "0.01")
+        with pytest.raises(PriceQuoteRequired):
+            MolicaVideo().estimate_cost({"prompt": "x", "model": "wan30video"})
 
     def test_estimate_cost_uses_override(self, monkeypatch):
         monkeypatch.setenv("MOLICA_COST_USD_PER_VIDEO", "0.5")

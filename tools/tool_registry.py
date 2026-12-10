@@ -14,6 +14,12 @@ from typing import Any, Optional
 
 from tools.base_tool import BaseTool, ToolStatus, ToolTier, ToolStability
 from tools.billing_models import BILLING_MODELS, VALID_BILLING_MODELS
+from tools.cost_reporting import (
+    COST_REPORTING,
+    COST_REPORTING_MODES,
+    COST_REPORTING_REASONS,
+    MEMBERSHIP_FIXED_COSTS,
+)
 
 
 # Unicode punctuation that breaks on Windows cp1252 stdout. Map each to an
@@ -67,6 +73,12 @@ class ToolRegistry:
         declared on the class or listed in the central map, and the two must
         agree. An unclassified tool fails registration instead of silently
         producing ``unreported`` cost events forever.
+
+        Cost reporting is mandatory for every paid tool (CARD-T05): the tool
+        must say how its cost is observed (``provider`` / ``fixed`` /
+        ``unavailable``). ``unavailable`` needs a reason, ``fixed`` needs a
+        positive fixed cost in the membership table, and only a membership
+        tool may use ``fixed``.
         """
         if not tool.name:
             raise ValueError("Tool must have a non-empty name")
@@ -103,7 +115,77 @@ class ToolRegistry:
                     f"Tool {tool.name!r} has invalid ledger_managed {mode!r}; "
                     f"expected 'wrapper' or 'explicit'."
                 )
+        # Cost reporting is checked after the billing checks so the most
+        # specific failure (an invalid billing/ledger declaration) is the one
+        # the author sees first.
+        self._register_cost_reporting(tool)
         self._tools[tool.name] = tool
+
+    def _register_cost_reporting(self, tool: BaseTool) -> None:
+        """Resolve and validate a tool's cost-reporting declaration.
+
+        Paid tools must declare how their cost is observed. The declaration
+        lives in ``tools/cost_reporting.COST_REPORTING`` (single source of
+        truth); a class-level ``cost_reporting`` may repeat it, but the two
+        must agree.
+        """
+        name = tool.name
+        mapped = COST_REPORTING.get(name)
+        declared = getattr(tool, "cost_reporting", None)
+        if declared is not None and declared not in COST_REPORTING_MODES:
+            raise ValueError(
+                f"Tool {name!r} declares invalid cost_reporting {declared!r}; "
+                f"expected one of {sorted(COST_REPORTING_MODES)}."
+            )
+        if mapped is not None and declared is not None and declared != mapped:
+            raise ValueError(
+                f"Tool {name!r} declares cost_reporting {declared!r} but the "
+                f"central map says {mapped!r}; keep one source of truth."
+            )
+        mode = declared or mapped
+        reason = (getattr(tool, "cost_reporting_reason", "") or "").strip()
+        if not reason:
+            reason = COST_REPORTING_REASONS.get(name, "")
+
+        if tool.billing_model in ("metered", "membership"):
+            if mode is None:
+                raise ValueError(
+                    f"Paid tool {name!r} has no cost_reporting declaration: set "
+                    f"it on the class or add an entry in "
+                    f"tools/cost_reporting.py."
+                )
+            if mode == "unavailable" and not reason:
+                raise ValueError(
+                    f"Tool {name!r} declares cost_reporting='unavailable' "
+                    f"without a cost_reporting_reason."
+                )
+            if mode == "fixed":
+                if tool.billing_model != "membership":
+                    raise ValueError(
+                        f"Tool {name!r} declares cost_reporting='fixed' but is "
+                        f"not a membership/subscription tool."
+                    )
+                entry = MEMBERSHIP_FIXED_COSTS.get(name)
+                if entry is None or entry.amount <= 0:
+                    raise ValueError(
+                        f"Membership tool {name!r} declares "
+                        f"cost_reporting='fixed' but has no positive fixed "
+                        f"cost in tools.cost_reporting.MEMBERSHIP_FIXED_COSTS."
+                    )
+            if mode == "provider" and tool.billing_model == "membership":
+                raise ValueError(
+                    f"Membership tool {name!r} must declare "
+                    f"cost_reporting='fixed', not 'provider'."
+                )
+            if mode == "unavailable" and tool.billing_model == "membership":
+                raise ValueError(
+                    f"Membership tool {name!r} must declare "
+                    f"cost_reporting='fixed': a subscription call always has a "
+                    f"fixed charge, which belongs in "
+                    f"MEMBERSHIP_FIXED_COSTS."
+                )
+        tool.cost_reporting = mode
+        tool.cost_reporting_reason = reason
 
     def clear(self) -> None:
         """Clear registered tools and discovery state."""

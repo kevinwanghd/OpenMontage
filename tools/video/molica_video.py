@@ -215,6 +215,17 @@ def _credit_cost(model: str, duration=None, resolution=None, fast_model: bool = 
     return _MEASURED_MIN_CREDITS.get(model)
 
 
+def _is_collection(inputs: dict) -> bool:
+    """True when the call only collects a task the account already paid for.
+
+    The credits were spent when the task was submitted, so a collection must
+    not be priced (and must not be charged again by the quota gate).
+    """
+    if inputs.get("video_id") or inputs.get("task_id"):
+        return True
+    return not str(inputs.get("prompt") or "").strip()
+
+
 def _credit_cost_source(model: str, duration=None, resolution=None) -> str:
     """Where the price came from: env, the ledger, the static table, or nowhere."""
     if os.environ.get(f"MOLICA_CREDIT_COST_{model.upper()}"):
@@ -471,6 +482,24 @@ class MolicaVideo(BaseTool):
             info["credit_prices"] = prices
         return info
 
+    def estimate_points(self, inputs: dict) -> float:
+        """Credits (灵力) one run spends on this membership account.
+
+        The quota gate tracks point consumption per provider, so a membership
+        run has to say what it costs in points. A standard-queue run is not
+        billed at all on this account, so it costs zero points — and so does
+        collecting a task the account has already paid for.
+        """
+        if _is_collection(inputs):
+            return 0.0
+        required = _credit_cost(
+            str(inputs.get("model") or _DEFAULT_MODEL),
+            inputs.get("duration"),
+            inputs.get("resolution"),
+            bool(inputs.get("fast_model")),
+        )
+        return float(required or 0)
+
     def estimate_cost(self, inputs: dict) -> float:
         """Cash cost of one video, when the account's credit price is known.
 
@@ -479,7 +508,12 @@ class MolicaVideo(BaseTool):
         provider is free and outrank every paid one, so an unknown credit price
         is reported as "needs a quote" instead: the selector treats an unpriced
         provider as unknown, not as free.
+
+        Collecting a task the account has already paid for costs nothing: the
+        credits were spent when the task was submitted.
         """
+        if _is_collection(inputs):
+            return 0.0
         override = os.environ.get("MOLICA_COST_USD_PER_VIDEO")
         if override:
             return float(override)
@@ -489,9 +523,22 @@ class MolicaVideo(BaseTool):
                 str(inputs.get("model") or _DEFAULT_MODEL),
                 inputs.get("duration"),
                 inputs.get("resolution"),
+                # Only the fast queue is billed: the standard queue of this
+                # membership spends no credits at all.
+                bool(inputs.get("fast_model")),
             )
-            if required is not None:
+            if required:
                 return round(required * float(rate), 6)
+            if required == 0:
+                # The standard queue spends no credits. The cash price of the
+                # membership is not a per-call price, so this stays "needs a
+                # quote" instead of a misleading 0 that would outrank every
+                # paid provider.
+                raise PriceQuoteRequired(
+                    "The standard queue spends no credits; the cash cost of "
+                    "the membership is not a per-call price. Use the fast "
+                    "queue, or set MOLICA_COST_USD_PER_VIDEO for a flat price."
+                )
         raise PriceQuoteRequired(
             "Molica spends prepaid 灵力 credits. Set MOLICA_COST_USD_PER_VIDEO for "
             "a flat price, or MOLICA_USD_PER_CREDIT to convert credits into USD."
@@ -752,8 +799,29 @@ class MolicaVideo(BaseTool):
                 return self._still_running(client, video_id, str(exc), model=model_key)
             video_url = str(info.get("video_url") or "")
             if not video_url:
-                raise MolicaError(f"task {video_id} finished without a video_url")
-            client.download(video_url, output_path)
+                # The task was created and paid for; it just produced no
+                # video. Keep its id so the run is collectable and its charge
+                # is not lost.
+                return self._still_running(
+                    client,
+                    video_id,
+                    "task finished without a video_url",
+                    model=model_key,
+                    running=False,
+                )
+            try:
+                client.download(video_url, output_path)
+            # risk:suppressed-warning reason:"broad catch is deliberate: the provider task is already paid for, so a download failure must fall through to returning the task id instead of losing it" owner:@kevinwanghd reviewed:2026-12-10
+            except Exception as exc:  # noqa: BLE001 - the paid task survives
+                # The video exists but could not be written to disk. The task
+                # was paid for: report its id instead of losing it.
+                return self._still_running(
+                    client,
+                    video_id,
+                    f"download failed: {exc}",
+                    model=model_key,
+                    running=False,
+                )
             model = str(payload["model_group_key"])
             return self._success(
                 client,
@@ -821,7 +889,8 @@ class MolicaVideo(BaseTool):
                 client, video_id, poll_interval=poll_interval, timeout=timeout
             )
         except TimeoutError as exc:
-            return self._still_running(client, video_id, str(exc))
+            # Collecting a task the account already paid for spends nothing.
+            return self._still_running(client, video_id, str(exc), charged=False)
         video_url = str(info.get("video_url") or "")
         if not video_url:
             raise MolicaError(f"task {video_id} finished without a video_url")
@@ -876,23 +945,34 @@ class MolicaVideo(BaseTool):
         )
 
     def _still_running(
-        self, client, video_id: str, message: str, model: Optional[str] = None
+        self,
+        client,
+        video_id: str,
+        message: str,
+        model: Optional[str] = None,
+        running: bool = True,
+        charged: bool = True,
     ) -> ToolResult:
         """Report a task that is still running, keeping it collectable.
 
         The account has already paid for the task, so failing the run without
-        its id would throw a paid run away.
+        its id would throw a paid run away. ``charged=False`` marks a call
+        that spent nothing itself (collecting a task paid for earlier).
         """
+        state = (
+            "The task is still running" if running else "The task was paid for"
+        )
         return ToolResult(
             success=False,
             error=(
-                f"{message}. The task is still running; collect it later with "
+                f"{message}. {state}; collect it later with "
                 f"video_id={video_id!r} — no further credits are spent."
             ),
             data={
                 "provider": "molica",
                 "video_id": video_id,
                 "resumable": True,
+                "charged": charged,
                 "model": model,
                 "credits_balance": self._balance(client),
             },

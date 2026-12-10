@@ -84,6 +84,26 @@ _INVALID_RE = re.compile(
     r"bad request|unprocessable|参数.*(错误|非法)",
     re.IGNORECASE,
 )
+# A missing required input is rejected *before* the provider is reached, so
+# it is an invalid input, not an unknown submission: the call could not have
+# cost anything. The pattern is anchored at the start of the message: tools
+# report "prompt is required", while a provider sentence that merely mentions
+# one ("download is required") must not be mistaken for a local rejection.
+#: What follows "is required" separates a local validation failure from a
+#: provider sentence: tools end the clause ("prompt is required",
+#: "duration_seconds is required for cost estimation"), while provider prose
+#: continues with a verb ("model is required to respond within 300s") and must
+#: stay unknown — its billing state is not provable from the text.
+_MISSING_CLAUSE_END_RE = r"(?=\s*(?:[.,;:)]|$|for\b|when\b|in\b|by\b))"
+_MISSING_REQUIRED_RE = re.compile(
+    r"^\s*[A-Za-z_][\w.]*(?:\s+or\s+[A-Za-z_][\w.]*)?\s+is\s+required\b"
+    + _MISSING_CLAUSE_END_RE
+    + r"|(?:^|\s)(?!error\b|status\b|code\b|warning\b)[A-Za-z_][\w.]*:\s*"
+    r"[A-Za-z_][\w.]*(?:\s+or\s+[A-Za-z_][\w.]*)?\s+is\s+required\b"
+    + _MISSING_CLAUSE_END_RE
+    + r"|^\s*missing (?:required\s+)?(?:argument|parameter|field|input|value|prompt|model)\b",
+    re.IGNORECASE,
+)
 _TIMEOUT_RE = re.compile(r"timeout|timed out|deadline exceeded|超时", re.IGNORECASE)
 _CONNECTION_RE = re.compile(
     r"connection (reset|aborted|refused|closed)|econn(reset|refused)|"
@@ -115,7 +135,15 @@ _NO_PROVIDER_RE = re.compile(
     re.IGNORECASE,
 )
 _PROVIDER_RE = re.compile(
-    r"\b5\d\d\b|server error|internal error|upstream error|上游服务",
+    r"server error|internal error|upstream error|上游服务",
+    re.IGNORECASE,
+)
+#: A bare 5xx in the text is an HTTP status only when it is not a balance or
+#: a count: "the account holds 500 credits" is not a 500 response.
+_STATUS_TEXT_RE = re.compile(r"\b5\d\d\b")
+_BALANCE_TEXT_RE = re.compile(
+    r"\b\d{2,4}\s*(?:credits?|points?|balances?|tokens?)\b"
+    r"|\b(?:credits?|points?|balances?|tokens?)\s*(?:is|are|:|=|of)?\s*\b\d{2,4}\b",
     re.IGNORECASE,
 )
 
@@ -205,6 +233,7 @@ def classify_failure(
             ("auth", _AUTH_RE),
             ("rate_limited", _RATE_RE),
             ("local_error", _LOCAL_RE),
+            ("invalid_input", _MISSING_REQUIRED_RE),
             ("invalid_input", _INVALID_RE),
             ("unknown_submission", _GATEWAY_RE),
             ("timeout", _TIMEOUT_RE),
@@ -219,6 +248,8 @@ def classify_failure(
                 continue
             if pattern.search(text):
                 return kind
+        if _STATUS_TEXT_RE.search(text) and not _BALANCE_TEXT_RE.search(text):
+            return "provider_error"
         return "unknown"
     # risk:swallowed-exception reason:"classifier is observability-only; an unclassifiable error must degrade to unknown rather than break a paid call" owner:@kevinwanghd reviewed:2026-12-08
     except Exception:

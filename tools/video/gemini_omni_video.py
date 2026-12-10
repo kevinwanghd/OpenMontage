@@ -227,6 +227,12 @@ class GeminiOmniVideo(BaseTool):
         return ToolStatus.UNAVAILABLE
 
     def estimate_cost(self, inputs: dict[str, Any]) -> float:
+        if inputs.get("resume_video_uri"):
+            # Downloading a finished interaction costs nothing: the generation
+            # was already paid for when it was submitted. The quota gate
+            # reserves from this estimate, so a free download must not be
+            # charged against the daily cap.
+            return 0.0
         input_token_upper_bound = len(str(inputs.get("prompt") or "").encode("utf-8"))
         image_paths = list(inputs.get("reference_image_paths") or [])
         if inputs.get("reference_image_path"):
