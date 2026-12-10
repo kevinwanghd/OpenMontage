@@ -43,6 +43,7 @@ from molica_cinematic_run import (  # noqa: E402 - shared pipeline helpers
     _artifact,
     _balances,
     _checkpoint,
+    _preflight_video_batch,
     _probe_render,
     manifest_asset_path,
 )
@@ -349,6 +350,33 @@ def _probe_clips(pdir: Path, scenes: list, provider: str, model: str,
     return 3 if failures else 0
 
 
+def _planned_episode_calls(scenes: list, pdir: Path, provider: str, model: str,
+                           clip_seconds: int, resolution: str) -> list[dict]:
+    """The exact selector inputs the shots that still need a clip will use.
+
+    Shots whose clip is already on disk are left out — they are reused, so
+    they are not part of the paid batch.
+    """
+    planned = []
+    for scene in scenes:
+        out_abs = pdir / "assets" / "video" / f"{scene['id']}.mp4"
+        if out_abs.is_file():
+            continue
+        planned.append({
+            "prompt": scene["prompt"],
+            "operation": "text_to_video",
+            "preferred_tool": provider,
+            "model": model,
+            "duration": clip_seconds,
+            "aspect_ratio": "16:9",
+            "resolution": resolution,
+            "timeout_seconds": 14400,
+            "expand_prompt": False,
+            "output_path": str(out_abs),
+        })
+    return planned
+
+
 def mode_episode(episode: str, provider: str, model: str, resolution: str,
                  only: str = "", probe: bool = False, first_frame: str = "") -> int:
     ep = EPISODES.get(episode)
@@ -470,6 +498,11 @@ def mode_episode(episode: str, provider: str, model: str, resolution: str,
         print("[run] 素材已审批 — 复用清单")
     else:
         selector = VideoSelector()
+        code = _preflight_video_batch(
+            _planned_episode_calls(scenes, pdir, provider, model, clip_seconds, resolution)
+        )
+        if code:
+            return code
         # 重跑时保留人类已给出的审批：in_progress 心跳不得把 human_approved 抹回 False，
         # 否则下面的 _gate 会再次判为未批准，assets 闸门永远过不去。
         _prior_assets = read_checkpoint(pid, "assets")

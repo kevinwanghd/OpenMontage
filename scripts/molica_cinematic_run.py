@@ -675,6 +675,63 @@ def _narration(pdir: Path, scenes: list[dict], duration: float) -> tuple:
     return tracks, subtitle_rel
 
 
+def _scene_has_clip(manifest: dict, pdir: Path, scene_id: str) -> bool:
+    """Whether the scene already has a clip on disk (reused, not paid for)."""
+    return any(
+        a.get("scene_id") == scene_id and (pdir / str(a.get("path", ""))).is_file()
+        for a in manifest.get("assets", [])
+    )
+
+
+def _planned_scene_calls(scenes: list[dict], manifest: dict, pdir: Path, args) -> list[dict]:
+    """The exact selector inputs the scenes that still need a clip will use.
+
+    Scenes whose clip is already on disk are left out — they are reused, so
+    they are not part of the paid batch.
+    """
+    planned = []
+    for scene in scenes:
+        if _scene_has_clip(manifest, pdir, scene["id"]):
+            continue
+        planned.append({
+            "prompt": scene["prompt"],
+            "operation": "text_to_video",
+            "preferred_tool": args.tool,
+            "model": args.model,
+            "duration": args.duration,
+            "aspect_ratio": args.scale,
+            "resolution": args.resolution,
+            "fast_model": args.fast_queue,
+            "timeout_seconds": args.timeout_seconds,
+            **({"task_id": args.adopt_task} if args.adopt_task else {}),
+            "expand_prompt": False,
+            "output_path": str(pdir / f"assets/video/{scene['id']}.mp4"),
+        })
+    return planned
+
+
+def _preflight_video_batch(planned: list[dict]) -> int:
+    """CARD-T14: validate the whole batch before the first paid call.
+
+    Returns a non-zero exit code when the batch must not start; every
+    blocking reason is printed so the plan can be fixed in one pass.
+    """
+    from lib.selector_preflight import PreflightError, assert_runnable, preflight_calls
+
+    if not planned:
+        return 0
+    try:
+        assert_runnable(preflight_calls("video_selector", planned))
+    except PreflightError as exc:
+        print(
+            "[run] preflight blocked the batch - no paid call was made:\n"
+            f"{exc}",
+            file=sys.stderr,
+        )
+        return 2
+    return 0
+
+
 def _probe_render(path: Path) -> dict:
     """ffprobe the finished render for the final_review technical check."""
     import subprocess as sp
@@ -1012,11 +1069,11 @@ def main() -> int:
                 if path.is_file():
                     manifest["assets"].append(asset)
                     print(f"[run] resumed asset {asset['id']} from a previous run")
+    code = _preflight_video_batch(_planned_scene_calls(scenes, manifest, pdir, args))
+    if code:
+        return code
     for index, scene in enumerate(scenes):
-        if any(
-            a.get("scene_id") == scene["id"] and (pdir / str(a.get("path", ""))).is_file()
-            for a in manifest["assets"]
-        ):
+        if _scene_has_clip(manifest, pdir, scene["id"]):
             done_ids.append(scene["id"])
             print(f"[run] {scene['id']} already has a clip — skipping generation")
             continue
