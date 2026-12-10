@@ -10,7 +10,9 @@ structural, not re-implemented).
 Contract highlights:
 
 - grammar: ``om review list|show|decide|policy|batch|undo|watch|stats``,
-  ``om doctor``, ``om profile list|use``, ``om demo --mock``;
+  ``om doctor``, ``om profile list|use``, ``om demo --mock``,
+  ``om accept <project>`` / ``om accept --backfill`` (CARD-T04: the only
+  writer of the append-only acceptance ledger);
 - ``--json`` writes a stable machine-readable document to stdout;
 - failures write the shared §10.3 error envelope to **stderr** and exit with
   the code mapped by :class:`shortdrama.errors.ApiError`
@@ -24,6 +26,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 import sys
 import tempfile
@@ -924,6 +927,125 @@ def _cmd_lesson_list(args: argparse.Namespace) -> int:
     return 0
 
 
+def _accept_ledger_error(exc: Exception) -> ApiError:
+    return ApiError(
+        ErrorCode.VALIDATION_ERROR,
+        f"acceptance ledger is corrupt: {exc}",
+        "restore the ledger from backup or repair the bad line; do not delete history",
+        recovery="ask-human",
+        exit_code=3,
+        context={"ledger": "projects/_acceptance/ledger.jsonl"},
+    )
+
+
+def _cmd_accept(args: argparse.Namespace) -> int:
+    """Freeze an accepted project into the append-only acceptance ledger.
+
+    CARD-T04: the ledger is the only frozen record of "this project was
+    accepted". It is written here and nowhere else — ``write_checkpoint`` and
+    the Backlot board never touch it — so that a retention policy deleting the
+    render cannot rewrite history.
+    """
+    from lib import acceptance_ledger
+
+    service = _service(args)
+    projects_dir = Path(service.projects_dir)
+    if not projects_dir.is_dir():
+        raise ApiError(
+            ErrorCode.VALIDATION_ERROR,
+            f"no such projects root: {projects_dir}",
+            "point --projects-dir at the OpenMontage projects root",
+            recovery="do-X-first",
+            exit_code=2,
+        )
+    ledger = acceptance_ledger.AcceptanceLedger(projects_dir)
+
+    if getattr(args, "backfill", False):
+        if args.project:
+            raise ApiError(
+                ErrorCode.VALIDATION_ERROR,
+                "`om accept` takes either a project id or --backfill, not both",
+                "run `om accept <project>` or `om accept --backfill`",
+                recovery="fix-then-retry",
+                exit_code=2,
+            )
+        try:
+            result = acceptance_ledger.backfill(projects_dir)
+        except acceptance_ledger.LedgerCorruptError as exc:
+            raise _accept_ledger_error(exc) from exc
+        _write(result, args.json)
+        return 0
+
+    if not args.project:
+        raise ApiError(
+            ErrorCode.VALIDATION_ERROR,
+            "`om accept` needs a project id (or --backfill)",
+            "run `om accept <project>` or `om accept --backfill`",
+            recovery="fix-then-retry",
+            exit_code=2,
+        )
+
+    # The project id is a name inside the projects root — never a path that
+    # can escape it (P1-1): absolute paths, "..", and symlink escapes are
+    # refused before anything is read or written.
+    try:
+        project_dir = acceptance_ledger.resolve_project_dir(projects_dir, args.project)
+        project_id = acceptance_ledger.resolve_project_id(project_dir)
+    except acceptance_ledger.ProjectPathError as exc:
+        raise ApiError(
+            ErrorCode.VALIDATION_ERROR,
+            f"invalid project id: {exc}",
+            "pass a project directory name relative to the projects root",
+            recovery="fix-then-retry",
+            exit_code=2,
+        ) from exc
+    except acceptance_ledger.ProjectIdentityError as exc:
+        raise ApiError(
+            ErrorCode.VALIDATION_ERROR,
+            f"project identity mismatch: {exc}",
+            "fix project.json so its project_id matches the directory name",
+            recovery="fix-then-retry",
+            exit_code=2,
+        ) from exc
+
+    try:
+        entry, created, evaluation = acceptance_ledger.accept_project(
+            project_dir, projects_dir, derived_from=getattr(args, "derived_from", None)
+        )
+    except acceptance_ledger.RenderPathError as exc:
+        raise ApiError(
+            ErrorCode.VALIDATION_ERROR,
+            f"render is outside the projects root: {exc}",
+            "move the render under the project workspace before accepting",
+            recovery="do-X-first",
+            exit_code=2,
+        ) from exc
+    except acceptance_ledger.ProjectNotAcceptedError as exc:
+        raise ApiError(
+            ErrorCode.VALIDATION_ERROR,
+            f"project '{args.project}' does not satisfy accepted-v1: {exc.evaluation.reason}",
+            "finish compose (and, when present, publish with human approval) before accepting",
+            recovery="do-X-first",
+            exit_code=2,
+            context={"predicate_version": acceptance_ledger.PREDICATE_VERSION},
+        ) from exc
+    except acceptance_ledger.LedgerCorruptError as exc:
+        raise _accept_ledger_error(exc) from exc
+
+    _write(
+        {
+            "status": "accepted" if created else "already-accepted",
+            "created": created,
+            "project_id": project_id,
+            "ledger": str(ledger.path),
+            "entry": entry.to_record(),
+        },
+        args.json,
+    )
+    return 0
+
+
+
 def _cmd_qa(args: argparse.Namespace) -> int:
     """Deterministic review gate; exit 0 only when nothing blocking remains."""
     from shortdrama import qa
@@ -1218,6 +1340,25 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--force", action="store_true")
     _add_json(p)
     p.set_defaults(func=_cmd_ledger_reconcile)
+
+    p = commands.add_parser(
+        "accept",
+        help="freeze an accepted project into the append-only acceptance ledger",
+    )
+    p.add_argument("project", nargs="?", help="project id to accept")
+    p.add_argument(
+        "--backfill",
+        action="store_true",
+        help="accept every project on disk that already satisfies accepted-v1 (idempotent)",
+    )
+    p.add_argument(
+        "--derived-from",
+        dest="derived_from",
+        default=None,
+        help="source plan id recorded as derived_from (variant lineage)",
+    )
+    _add_json(p)
+    p.set_defaults(func=_cmd_accept)
 
     p = commands.add_parser(
         "plan", help="resolve stages/slots and list applicable lessons (read-only)"

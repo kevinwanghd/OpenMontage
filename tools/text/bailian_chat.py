@@ -123,6 +123,22 @@ class BailianChat(BaseTool):
             "max_tokens": {"type": "integer", "description": "Floored at 256."},
             "temperature": {"type": "number", "default": 0},
             "timeout_seconds": {"type": "number", "default": 120},
+            "stage": {
+                "type": "string",
+                "description": (
+                    "Optional pipeline stage label, recorded with the token "
+                    "usage so the run's token spend can be grouped by stage."
+                ),
+            },
+            "project_dir": {
+                "type": "string",
+                "description": (
+                    "Optional project workspace path (projects/<project>/). "
+                    "This tool writes no file, so the path cannot be inferred "
+                    "from an output_path — pass it to attribute the token "
+                    "usage to a project."
+                ),
+            },
         },
     }
 
@@ -228,6 +244,9 @@ class BailianChat(BaseTool):
         text = ((choice.get("message") or {}).get("content") or "").strip()
         finish_reason = choice.get("finish_reason")
         usage = data.get("usage", {})
+        # The tokens were spent whether or not the model returned usable text:
+        # record them before the empty-content check.
+        self._record_token_usage(usage, model, inputs)
 
         if not text:
             hint = (
@@ -258,6 +277,32 @@ class BailianChat(BaseTool):
             duration_seconds=round(time.time() - start, 2),
             model=model,
         )
+
+    def _record_token_usage(
+        self, usage: dict[str, Any], model: str, inputs: dict[str, Any]
+    ) -> None:
+        """Record the provider-reported token usage in the token ledger.
+
+        A call that cannot be attributed to a project is still recorded (in
+        the unscoped ledger): the tokens were spent, and dropping them would
+        make the ledger say "no tokens were used" when they were. Never
+        raises -- a ledger failure must not fail the call that spent them.
+        """
+        try:
+            from lib.events import infer_project_dir
+            from lib.token_ledger import record_token_usage
+
+            project_dir = infer_project_dir(inputs)
+            record_token_usage(
+                provider=self.provider,
+                model=model,
+                usage=usage,
+                project=project_dir,
+                stage=str(inputs.get("stage") or ""),
+                tool=self.name,
+            )
+        except Exception:
+            return
 
     @staticmethod
     def _post_with_retry(requests, payload: dict[str, Any], api_key: str, timeout: float):

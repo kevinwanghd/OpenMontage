@@ -58,12 +58,24 @@ om demo             --real --approve-live --budget-usd BUDGET [--profile PROFILE
                     [--max-item-cost-cny CNY] [--dry-run-cost] [--json]
 om checkpoint approve --project P --stage STAGE [--note TEXT] [--json]
 om ledger reconcile --project P --episode E --entry-id ID --state free|billed [--note TEXT] [--json]
+om accept          [project] [--backfill] [--derived-from PLAN_ID] [--json]
 om qa               --project P [--stage S] [--episode E] [--json]
 om plan             [--project PROJECT] [--episode EPISODE] [--profile PROFILE] [--json]
 om lesson capture   --reason-code CODE --stage STAGE --evidence TEXT
                     [--enforcement {soft,hard}] [--fix TEXT] [--regression TEXT]
                     [--predicate-kind KIND] [--fixture PATH] [--root ROOT] [--json]
 om lesson list      [--path PATH] [--json]
+om quota status     [--provider PROVIDER] [--json]
+om quota check      [--provider PROVIDER] [--cost-usd USD] [--json]
+om quota limit      --daily-usd USD [--currency CUR] [--clear] [--require-pricing]
+                    [--allow-unpriced] [--json]
+om quota balance    --provider PROVIDER [--set-balance N] [--threshold N] [--unit UNIT]
+                    [--json]
+om quota resume     [--provider PROVIDER] [--json]
+om quota pause      [--reason REASON] [--provider PROVIDER] [--json]
+om quota record     --provider PROVIDER [--tool TOOL] [--cost-usd USD] [--points N]
+                    [--entry-state {completed,unknown,failed}] [--failure-kind KIND]
+                    [--json]
 om serve            [--host HOST] [--port PORT] [--allow-remote] [--auth-token TOKEN]
                     [--projects-dir PROJECTS_DIR] [--json]
 ```
@@ -94,7 +106,7 @@ checkpoint；否则驱动在任何付费调用之前暂停（`BATCH_PRECONDITION
 | `2` | 用法 / 校验 / 未找到 | 其余错误码（`VALIDATION_ERROR`、`REVIEW_NOT_FOUND`、`BATCH_PRECONDITION_FAILED` 等） |
 | `3` | 没有待办 | `NOTHING_PENDING`；`review list` 空队列；`review watch` 无成片 |
 | `4` | 过期或被阻塞 | `STALE_REVIEW`；`om doctor` 返回 `BLOCKED` |
-| `5` | 预算阻断 | `BUDGET_EXCEEDED`（M0 目录已预留，预算门在 M1 生效） |
+| `5` | 预算阻断 | `BUDGET_EXCEEDED`；`om quota check` 返回 `paused_quota` |
 | `130` | 操作员中断 | `KeyboardInterrupt` |
 
 `argparse` 自身的参数错误（未知参数、缺少必填参数、非法 `choices`）直接以 `2` 退出。
@@ -492,7 +504,129 @@ om qa --project the-voicemail-m1 --stage shot_gen --json
 
 ---
 
-## 20. Windows 说明
+## 20. `om accept`
+
+```
+usage: om accept [-h] [project] [--backfill] [--derived-from DERIVED_FROM] [--json]
+```
+
+把通过 `accepted-v1` 谓词的项目写入 append-only 验收账本
+`projects/_acceptance/ledger.jsonl`（CARD-T04 / PRD §1.2）。
+
+- 谓词 `accepted-v1`（冻结）：有 render（`renders/` 递归，`.mp4/.mov/.webm/.mkv`，
+  `final.*` 优先）、`compose` 检查点为 `completed`；若存在 `publish` 检查点，
+  则必须 `completed` 且 `human_approved: true`。谓词只有一份实现
+  （`lib/acceptance_ledger.evaluate`），基线脚本直接引用它。
+- 幂等键：`sha256(project_id + render_sha256 + predicate_version)`。重复验收同一
+  渲染不产生第二条记录，返回 `status: already-accepted`。
+- `--backfill`：把磁盘上已满足谓词的存量项目补进账本（幂等，第二次运行
+  `appended=0`）。
+- `--derived-from`：记录变体的来源 plan id；缺省读 `project.json` 的
+  `derived_from`，都没有则记 `null`。基线按血缘根去重计 `accepted`，并单独报
+  `accepted_deliverables`。
+- `accepted_at` 取谓词成立的证据时间（publish 批准 > compose 完成 > render mtime），
+  不用“现在”，否则回填会把历史接受全部压到今天、账本窗口随即塌缩。
+- `project` 只能是 projects 根下的目录名：绝对路径、`..`、符号链接越界一律拒绝；
+  `project.json` 声明的 `project_id` 必须等于目录名。
+- 账本只追加、不改写；并发写入由文件锁串行化（`filelock`，无该依赖时退回
+  `O_EXCL` 锁），读路径用同一把锁。文件末尾的半行（写入进程被 kill）会被容忍并在
+  下次写入时修复：尾行必须是一条**完整合法的条目**（必填字段齐全、幂等键与内容
+  自洽），JSON 合法但字段缺失/幂等键不符的尾行同样会被截断，不会被补成永久损坏行。
+  重复的幂等键按首次记录命中，都不算损坏。
+- 账本损坏时报错退出，**不回退磁盘扫描**。
+- 账本目录以 `_` 开头，Backlot 看板会跳过它。
+
+```powershell
+om accept the-voicemail-m1 --json
+om accept --backfill --json
+```
+
+`scripts/throughput_baseline.py` 读账本：吞吐窗口取账本 `accepted_at` 的
+min/max（canonical），同时并排给出磁盘 events 窗口的同一组数字；磁盘上已满足
+谓词却不在账本里的项目会让账本判为“不完整”，此时 `accepted_per_day` 报 `null`、
+`ledger_complete=false`、stderr 告警、退出码 3。
+
+完备性口径（P1-A）：
+
+- `missing_in_ledger` 只统计**终态 accepted 且非 probe** 的项目——终态指该
+  pipeline manifest 没有 publish 阶段，或 publish checkpoint 已存在
+  （completed / awaiting_human）；
+- 还在制品（manifest 有 publish 阶段但还没有 publish checkpoint）的项目计入
+  `pending_accept`，单列、不阻塞；
+- probe（probes-v1）未入账只计入 `probes not in ledger`，不阻塞；
+- `project.json` 的 `project_id` 与目录名不一致的项目计入 `project id mismatch`，
+  同样不阻塞；
+- 没有 `pipeline_type`、或 manifest 读不出来的项目无法证明“终态”，计入
+  `unknown finality`，**阻塞**（退出码 3），不得当作在制品放过。
+
+派生指标（active/tool/cost per accepted）的分母是**实测总体**
+（`metric_population`：仍在磁盘上的 accepted 项目，每个血缘根一个代表），与分子
+同总体；冻结的 accepted 计数仍是北极星。
+
+`production` 按条目里记录的 `probe_version` 取对应的冻结 probe 名单判定，不用
+当前名单追溯改写历史。
+---
+
+## 21. `om quota`（配额硬闸，CARD-T06a）
+
+```
+usage: om quota status     [--provider PROVIDER] [--json]
+usage: om quota check      [--provider PROVIDER] [--cost-usd USD] [--json]
+usage: om quota limit      [--daily-usd USD] [--currency CUR] [--clear] [--require-pricing] [--allow-unpriced] [--json]
+usage: om quota balance    --provider PROVIDER [--set-balance N] [--threshold N] [--unit UNIT] [--json]
+usage: om quota resume     [--provider PROVIDER] [--json]
+usage: om quota pause      [--reason REASON] [--provider PROVIDER] [--json]
+usage: om quota record     --provider PROVIDER [--tool TOOL] [--cost-usd USD] [--points N] [--entry-state {completed,unknown,failed}] [--failure-kind KIND] [--json]
+```
+
+配额闸门把三件事变成一个可判定的结论：**每日花费上限**、**unknown 预留计入**、
+**provider 点数余额低于阈值**。状态文件默认在 `.state/quota/quota_state.json`，
+可用环境变量 `OPENMONTAGE_QUOTA_STATE` 改到别处——**CLI 与付费工具读的是同一个文件**，
+所以不要用只对单条命令生效的临时路径（那样闸门只存在于报表里，工具不会真的被拦）。
+
+**没有状态文件时谁说了算**：`config.yaml` → `budget.mode`。
+
+- `cap`：闸门**从配置自动激活**——`budget.total_usd` 就是当天的上限，首次使用付费
+  工具时自动写出状态文件。一条写在 YAML 里的上限若不生效，就不是上限。
+- `warn` / `observe`：闸门不生效，付费工具路径会 `logging.warning` 一次（进程内去重）
+  说明“当日上限没有被执行”。`om quota status` 与 `om doctor` 都会明确报
+  `active: false` 与原因。
+
+**两条容易误读的规则**：
+
+- 花费窗口按 **UTC 自然日**重置——新的一天，当日上限重新开始；
+- **pause 信号不会自行解除**——跨天也不会自动放行，必须显式 `om quota resume`。
+
+- `om quota check` 不花钱、不提交，只回答"能不能再发起一次付费提交"。
+  允许时退出码 `0`，被闸门挡住时输出 `{"status": "paused_quota", ...}` 并以退出码 `5` 结束。
+- 超限会**自动暂停**（`paused_quota`），此后所有检查都返回暂停，直到有人**显式**
+  `om quota resume`；暂停不会因为跨天或时间流逝自行解除。
+- 余额低于阈值的暂停只影响该 provider；每日上限与手动暂停是全局的。
+  `om quota resume --provider P` 只解该 provider 的暂停（全局暂停不动），
+  `om quota resume`（不带 provider）解全局暂停与所有 provider 级暂停。
+- `unknown` 提交按**全额预留**计入当日花费（provider 可能已经计费），
+  `failed` 提交释放预留。`om quota status --provider P` 给出该 provider 的
+  余额、阈值、当日点数消耗与花费。
+- 付费工具在 `tools/base_tool.py` 的执行包装里**先过闸门再连 provider**：
+  闸门暂停时既不提交也不写提交账本。会员制 provider（如 molica）会把
+  自己的点数余额回写给闸门，余额因此不会过期。
+- 报价（`dry_run`）与缓存命中不是提交：不预留、不计花费，也不会因为闸门
+  暂停而被拦。
+- provider 无法给这次调用定价时，该次提交按 0 计入并标记为 `unpriced`；
+  `om quota status` 会报出 `unpriced_submissions_today`（上限盖不住它）。
+  想让这种情况直接被拦，用 `om quota limit --require-pricing`（默认允许）。
+
+```powershell
+om quota limit --daily-usd 16 --json
+om quota balance --provider pixverse --set-balance 2775 --threshold 500 --unit points --json
+om quota check --provider pixverse --cost-usd 1.15 --json
+om quota status --json          # 含 active / policy.reason
+om doctor --json                # 含 quota 段（active / 当日上限 / pause）
+```
+
+---
+
+## 22. Windows 说明
 
 - PowerShell 中直接调用 `om` 需要先激活 venv 或把 `Scripts` 加进 PATH；否则用
   `.\.venv\Scripts\python.exe -m shortdrama ...`。
