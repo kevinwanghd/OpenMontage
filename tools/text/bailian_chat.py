@@ -23,6 +23,7 @@ import os
 import time
 from typing import Any
 
+from lib.retry_safety import may_resubmit
 from tools.base_tool import (
     BaseTool,
     Determinism,
@@ -306,7 +307,13 @@ class BailianChat(BaseTool):
 
     @staticmethod
     def _post_with_retry(requests, payload: dict[str, Any], api_key: str, timeout: float):
-        """POST once, retrying twice on rate limits and 5xx responses."""
+        """POST once; repeat only where CARD-T11 allows a new paid submission.
+
+        A 429 is the provider refusing the request before it became billable, so
+        the same payload may go again. A 5xx says the answer was lost, not that
+        nothing was charged, so the response is returned as-is and the caller
+        surfaces the failure instead of paying a second time.
+        """
         last = None
         for attempt in range(3):
             response = requests.post(
@@ -318,9 +325,14 @@ class BailianChat(BaseTool):
                 json=payload,
                 timeout=timeout,
             )
-            if response.status_code < 500 and response.status_code != 429:
+            if response.status_code < 400:
                 return response
             last = response
-            if attempt < 2:
-                time.sleep(2 ** attempt)
+            if not may_resubmit(
+                status_code=response.status_code,
+                attempts_used=attempt + 1,
+                max_attempts=3,
+            ):
+                return response
+            time.sleep(2 ** attempt)
         return last

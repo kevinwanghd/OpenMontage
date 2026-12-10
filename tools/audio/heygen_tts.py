@@ -8,6 +8,7 @@ import wave
 from datetime import date
 from pathlib import Path
 import requests
+from lib.retry_safety import may_resubmit
 from tools.audio._speech_api import SpeechAPI
 from tools.base_tool import ToolResult
 from tools.provider_pricing import PriceQuoteRequired
@@ -63,7 +64,9 @@ class HeyGenTTS(SpeechAPI):
         # Retry only explicit rate rejection, never an ambiguous paid timeout.
         for attempt in range(3):
             r = requests.post(url, timeout=180, **kwargs)
-            if r.status_code != 429 or attempt == 2:
+            if not may_resubmit(
+                status_code=r.status_code, attempts_used=attempt + 1, max_attempts=3
+            ):
                 r.raise_for_status()
                 return r
             try:

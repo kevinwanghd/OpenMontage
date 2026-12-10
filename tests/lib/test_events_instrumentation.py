@@ -335,7 +335,11 @@ def test_failed_finish_carries_kind_and_fingerprint(project: Path) -> None:
     assert start["request_fingerprint"] == finish["request_fingerprint"]
     assert len(finish["request_fingerprint"]) == 64
     assert finish["failure_kind"] == "rate_limited"
-    assert finish["retry_safe"] is True
+    # CARD-T11: retry_safe comes from (failure_kind, submission_state). A tool
+    # result that does not scope its submission state defaults to unknown, and
+    # unknown is never retry-safe.
+    assert finish["submission_state"] == "unknown"
+    assert finish["retry_safe"] is False
     # CARD-T05 segment 2: a refusal the provider never accepted is a *known*
     # zero (nothing was billed), not the honest unknown.
     assert finish["cost_source"] == "not_billed"

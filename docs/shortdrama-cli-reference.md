@@ -81,6 +81,7 @@ om quota pause      [--reason REASON] [--provider PROVIDER] [--json]
 om quota record     --provider PROVIDER [--tool TOOL] [--cost-usd USD] [--points N]
                     [--entry-state {completed,unknown,failed}] [--failure-kind KIND]
                     [--json]
+om provider health  [--json]
 om serve            [--host HOST] [--port PORT] [--allow-remote] [--auth-token TOKEN]
                     [--projects-dir PROJECTS_DIR] [--json]
 ```
@@ -733,7 +734,25 @@ om retention restore ep01 --json
 
 ---
 
-## 25. Windows 说明
+## 26. `om provider health`（provider 健康度，CARD-T12）
+
+```
+usage: om provider health [--json]
+```
+
+按 provider 统计最近 **7 天**、最多 **50 次**已完成调用的成功率与连续失败数；
+成功率达阈值以下（默认 80%，至少 5 次调用）或连续失败 3 次时标记为 `open`。
+视频选择器会把 `open` 的 provider 降权到健康候选之后；当健康数据改变了原本的
+第一选择时，会向项目的 `decision_log` 写一条 `provider_selection` 记录。
+所有候选都 `open` 时保留评分最高者并记录 `all_open`，流水线不会因账本难看而停摆。
+
+```powershell
+om provider health --json
+```
+
+---
+
+## 27. Windows 说明
 
 - PowerShell 中直接调用 `om` 需要先激活 venv 或把 `Scripts` 加进 PATH；否则用
   `.\.venv\Scripts\python.exe -m shortdrama ...`。

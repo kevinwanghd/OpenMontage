@@ -43,6 +43,7 @@ from lib.generation_jobs import (
     begin_submission,
     ledger_for_artifact,
 )
+from lib.retry_safety import SubmissionState, scope_submission_state
 from tools.base_tool import (
     BaseTool,
     DependencyError,
@@ -319,16 +320,27 @@ class PixVerseVideo(BaseTool):
         return result
 
     def execute(self, inputs: dict[str, Any]) -> ToolResult:
+        # The ledger is resolved first so every failure can state whether the
+        # call was scoped. Resolving it has no side effect; only
+        # `begin_submission` writes.
+        output_hint = inputs.get("output_path")
+        ledger = ledger_for_artifact(Path(str(output_hint))) if output_hint else None
+        scoped = ledger is not None
+
         try:
             self.check_dependencies()
         except DependencyError as exc:
-            return ToolResult(success=False, error=str(exc))
+            return ToolResult(success=False, error=str(exc),
+                              submission_state=scope_submission_state(
+                                  SubmissionState.NOT_SUBMITTED, scoped=scoped).value)
 
         start = time.time()
         client = PixVerseClient()
         prompt = str(inputs.get("prompt") or "").strip()
         if not prompt:
-            return ToolResult(success=False, error="prompt is required")
+            return ToolResult(success=False, error="prompt is required",
+                              submission_state=scope_submission_state(
+                                  SubmissionState.NOT_SUBMITTED, scoped=scoped).value)
 
         operation = str(inputs.get("operation") or "image_to_video")
         model = str(inputs.get("model") or "v6")
@@ -350,14 +362,14 @@ class PixVerseVideo(BaseTool):
         # must not leave a phantom "submitted" entry that blocks a real retry.
         image_path = inputs.get("image_path")
         if operation == "image_to_video" and not image_path:
-            return ToolResult(success=False, error="image_path is required for image_to_video")
+            return ToolResult(success=False, error="image_path is required for image_to_video",
+                              submission_state=scope_submission_state(
+                                  SubmissionState.NOT_SUBMITTED, scoped=scoped).value)
 
         # The ledger entry is written *before* the paid call. If this process
         # dies mid-request, the next run sees "submitted" and must reconcile
         # instead of paying twice. No output_path means no project to scope to;
         # the tool still runs, but the run reports that it was unscoped.
-        output_hint = inputs.get("output_path")
-        ledger = ledger_for_artifact(Path(str(output_hint))) if output_hint else None
         job = None
         if ledger is not None:
             try:
@@ -369,6 +381,8 @@ class PixVerseVideo(BaseTool):
                     data={"provider": self.provider, "model": model,
                           "ledger": str(ledger.path), "refused": "duplicate_submission"},
                     error=f"refusing a duplicate paid submission: {exc}",
+                    submission_state=scope_submission_state(
+                        SubmissionState.NOT_SUBMITTED, scoped=scoped).value,
                 )
 
         ledger_errors: list[str] = []
@@ -382,6 +396,7 @@ class PixVerseVideo(BaseTool):
             except (JobLedgerError, OSError) as exc:
                 ledger_errors.append(str(exc))
 
+        video_id: int | None = None
         try:
             if operation == "image_to_video":
                 payload["img_id"] = client.upload_image(Path(str(image_path)))
@@ -417,6 +432,17 @@ class PixVerseVideo(BaseTool):
             else:
                 _ledger_note(lambda: ledger.transition(
                     job.job_id, "failed", metadata={"error": str(exc)}))
+            # The provider only has this request once it handed back a task id.
+            # Without one the call never became a paid submission.
+            if ambiguous:
+                submission_state = SubmissionState.UNKNOWN
+            elif video_id is not None:
+                submission_state = SubmissionState.SUBMITTED
+            else:
+                submission_state = SubmissionState.NOT_SUBMITTED
+            # Without a ledger there is no record of what was submitted.
+            submission_state = scope_submission_state(
+                submission_state, scoped=scoped)
             return ToolResult(
                 success=False,
                 data={"provider": self.provider, "model": model,
@@ -424,6 +450,7 @@ class PixVerseVideo(BaseTool):
                       "ledger_state": "unknown" if ambiguous else "failed",
                       "ledger_errors": ledger_errors},
                 error=f"PixVerse video generation failed: {exc}",
+                submission_state=submission_state.value,
             )
 
         _ledger_note(lambda: ledger.transition(

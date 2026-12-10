@@ -16,6 +16,7 @@ from lib.generation_jobs import (
     begin_submission,
     ledger_for_artifact,
 )
+from lib.retry_safety import SubmissionState
 from tools.base_tool import (
     BaseTool,
     Determinism,
@@ -270,7 +271,11 @@ class MiniMaxImage(BaseTool):
         output_hint = inputs.get("output_path")
         ledger = ledger_for_artifact(Path(str(output_hint))) if output_hint else None
         if ledger is None:
-            return self._execute_provider(inputs)
+            result = self._execute_provider(inputs)
+            # Unscoped: without a ledger there is no record of what reached
+            # the provider, so the state is unknown (never retry-safe).
+            result.submission_state = SubmissionState.UNKNOWN.value
+            return result
 
         identity = {key: value for key, value in inputs.items() if key != "output_path"}
         try:
@@ -284,6 +289,7 @@ class MiniMaxImage(BaseTool):
                 error=f"refusing a duplicate paid submission: {exc}",
                 data={"provider": "minimax", "ledger": str(ledger.path),
                       "refused": "duplicate_submission"},
+                submission_state=SubmissionState.NOT_SUBMITTED.value,
             )
 
         result = self._execute_provider(inputs)
@@ -306,6 +312,7 @@ class MiniMaxImage(BaseTool):
             return ToolResult(
                 success=False,
                 error="MINIMAX_API_KEY not set. " + self.install_instructions,
+                submission_state=SubmissionState.NOT_SUBMITTED.value,
             )
 
         import requests
@@ -327,7 +334,8 @@ class MiniMaxImage(BaseTool):
 
             base_error = self._base_resp_error(data)
             if base_error:
-                return ToolResult(success=False, error=base_error)
+                return ToolResult(success=False, error=base_error,
+                                  submission_state=SubmissionState.NOT_SUBMITTED.value)
 
             response_format = payload["response_format"]
             data_object = data.get("data") or {}
@@ -338,6 +346,9 @@ class MiniMaxImage(BaseTool):
                 return ToolResult(
                     success=False,
                     error=f"MiniMax returned no {response_format} image outputs.",
+                    # The provider accepted the request and produced nothing:
+                    # the submission happened.
+                    submission_state=SubmissionState.SUBMITTED.value,
                 )
 
             output_paths = self._output_paths(
@@ -355,6 +366,15 @@ class MiniMaxImage(BaseTool):
             # A dropped connection cannot tell us whether the provider billed
             # the request; an HTTP 4xx/5xx is a definite failure.
             ambiguous = isinstance(exc, (requests.Timeout, requests.ConnectionError))
+            status = getattr(getattr(exc, "response", None), "status_code", None)
+            if ambiguous:
+                submission_state = SubmissionState.UNKNOWN
+            elif isinstance(status, int) and 400 <= status < 500:
+                # The provider refused the request outright: nothing billed.
+                submission_state = SubmissionState.NOT_SUBMITTED
+            else:
+                # The provider took the request; it may be working on it.
+                submission_state = SubmissionState.SUBMITTED
             return ToolResult(
                 success=False,
                 data={"ambiguous": ambiguous, "provider": "minimax"},
@@ -362,6 +382,7 @@ class MiniMaxImage(BaseTool):
                     "MiniMax image generation failed: "
                     f"{self._safe_error(exc, api_key)}"
                 ),
+                submission_state=submission_state.value,
             )
 
         outputs = [str(path) for path in output_paths]
