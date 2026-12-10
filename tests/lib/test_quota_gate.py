@@ -432,3 +432,20 @@ class TestConcurrentReservations:
         pending = [e for e in document["entries"] if e["state"] == ENTRY_PENDING]
         assert len(pending) == 8
         assert quota.status()["spent_usd"] == pytest.approx(8.0)
+
+
+def test_unreadable_budget_config_is_reported_not_silently_ignored(tmp_path, monkeypatch):
+    """A broken config.yaml must not look like "no cap configured"."""
+    from lib.quota_gate import gate_policy
+
+    config = tmp_path / "config.yaml"
+    config.write_text("budget: [unclosed\n", encoding="utf-8")
+    monkeypatch.setenv("OPENMONTAGE_CONFIG", str(config))
+    monkeypatch.setenv("OPENMONTAGE_QUOTA_STATE", str(tmp_path / "quota_state.json"))
+
+    policy = gate_policy()
+
+    assert policy.active is False
+    assert policy.mode == "config_error"
+    assert "NOT enforced" in policy.reason
+    assert "could not be read" in policy.reason
