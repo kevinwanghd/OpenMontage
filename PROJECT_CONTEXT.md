@@ -63,6 +63,9 @@ Each tool's `agent_skills[]` field bridges Layer 1 → Layer 3. See `skills/INDE
 | `config.yaml` | Global configuration |
 | `lib/config_model.py` | Runtime config loader (Pydantic) |
 | `lib/checkpoint.py` | Checkpoint writer/reader |
+| `lib/factory_events.py` | Factory clock wake source — append-only `events.jsonl` (CARD-T08) |
+| `lib/factory_consumer.py` | Wake consumer — idempotency key + consumer offset (CARD-T09) |
+| `lib/state_file_lock.py` | Cross-process lock for the local state files |
 | `lib/pipeline_loader.py` | Pipeline manifest loader + helpers |
 | `lib/media_profiles.py` | Platform-specific render profiles |
 | `styles/playbook_loader.py` | Style playbook loader + validator + design intelligence (color/type/a11y) |

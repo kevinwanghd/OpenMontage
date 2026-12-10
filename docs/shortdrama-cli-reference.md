@@ -65,6 +65,11 @@ om lesson capture   --reason-code CODE --stage STAGE --evidence TEXT
                     [--enforcement {soft,hard}] [--fix TEXT] [--regression TEXT]
                     [--predicate-kind KIND] [--fixture PATH] [--root ROOT] [--json]
 om lesson list      [--path PATH] [--json]
+om factory          [--interval SECONDS] [--watch-checkpoints] [--once] [--count N]
+                    [--duration SECONDS] [--project ID] [--stage STAGE] [--reason TEXT]
+                    [--state-dir PATH] [--json]
+om agent-run        --watch [--interval SECONDS] [--once] [--max-events N]
+                    [--duration SECONDS] [--state-dir PATH] [--json]
 om quota status     [--provider PROVIDER] [--json]
 om quota check      [--provider PROVIDER] [--cost-usd USD] [--json]
 om quota limit      --daily-usd USD [--currency CUR] [--clear] [--require-pricing]
@@ -624,9 +629,71 @@ om quota status --json          # 含 active / policy.reason
 om doctor --json                # 含 quota 段（active / 当日上限 / pause）
 ```
 
+## 22. `om factory`（CARD-T08 唤醒事件源）
+
+```
+usage: om factory [-h] [--interval SECONDS] [--watch-checkpoints] [--once]
+                   [--count N] [--duration SECONDS] [--project ID] [--stage STAGE]
+                   [--reason TEXT] [--state-dir PATH] [--json]
+```
+
+常驻时钟的**发射端**：只发唤醒事件，不写检查点、不调生成工具、不判断该不该推进
+（推进策略留在 agent/技能层）。事件落点 `.state/factory/events.jsonl`（不在
+`projects/` 下，Backlot 不会把它当项目），每行一个 JSON 对象，字段固定为
+`{id, ts, project_id, stage, checkpoint_ts, reason}`。
+
+| 参数 | 作用 |
+|---|---|
+| `--interval SECONDS` | 固定间隔发一次 tick（必须 > 0） |
+| `--watch-checkpoints` | 检查点时间戳变化时发事件；不带 `--interval` 时只扫一轮就退出 |
+| `--once` | 发一次就退出（等价于 `--interval` 模式的一拍） |
+| `--count N` | 发满 N 条后退出 |
+| `--duration SECONDS` | 跑够 N 秒后退出 |
+| `--project` / `--stage` | tick 事件指向的 project / stage（缺省为 `*`） |
+| `--reason TEXT` | 覆盖事件里的 `reason` |
+| `--state-dir PATH` | 唤醒日志目录（默认 `.state/factory`） |
+
+事件 id 按追加顺序单调递增（`evt_000000001`），并发写事件走跨进程锁 +
+`O_APPEND`，不会丢事件也不会串行。
+
+```powershell
+om factory --interval 60 --json
+om --projects-dir ./projects factory --watch-checkpoints --json
+```
+
+## 23. `om agent-run --watch`（CARD-T09 唤醒消费端）
+
+```
+usage: om agent-run [-h] [--watch] [--interval SECONDS] [--once] [--max-events N]
+                     [--duration SECONDS] [--state-dir PATH] [--json]
+```
+
+常驻时钟的**消费端**：轮询 `.state/factory/events.jsonl`，按幂等键
+`sha256(project_id + ":" + stage + ":" + checkpoint_ts)` 消费。同一键只推进一次——
+位点 `.state/factory/consumer_offset.json` 保存 `last_event_id` 与最近 1000 个已处理
+键，并在交给 agent 之前落盘，所以重复投递不会产生第二次阶段推进。启动时从
+`last_event_id` 回放；漏发的事件从 `events.jsonl` 补齐。
+
+| 参数 | 作用 |
+|---|---|
+| `--watch` | 必填。轮询模式（默认间隔 60 秒，验收要求 ≤5 分钟） |
+| `--interval SECONDS` | 轮询间隔 |
+| `--once` | 扫一轮就退出 |
+| `--max-events N` | 消费满 N 条后退出 |
+| `--duration SECONDS` | 跑够 N 秒后退出 |
+| `--state-dir PATH` | 唤醒日志目录（默认 `.state/factory`） |
+
+消费端只负责“把唤醒交出去”，不选阶段、不推进流水线、不调用生成工具。`--json` 下
+每个交付一行 JSON（newline-delimited），最后一行是本轮汇总
+`{delivered, duplicates, skipped, last_event_id, offset_path}`。
+
+```powershell
+om agent-run --watch --interval 30 --json
+om agent-run --watch --once --json
+
 ---
 
-## 22. `om retention`（保留策略与归档，CARD-T17）
+## 24. `om retention`（保留策略与归档，CARD-T17）
 
 ```
 usage: om retention plan    [--retention-days DAYS] [--delete-ratio R] [--archive-dir DIR] [--json]
@@ -664,7 +731,9 @@ om retention restore ep01 --json
 
 ---
 
-## 23. Windows 说明
+---
+
+## 25. Windows 说明
 
 - PowerShell 中直接调用 `om` 需要先激活 venv 或把 `Scripts` 加进 PATH；否则用
   `.\.venv\Scripts\python.exe -m shortdrama ...`。
