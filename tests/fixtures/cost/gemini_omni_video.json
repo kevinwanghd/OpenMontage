@@ -1,0 +1,28 @@
+{
+  "tool": "gemini_omni_video",
+  "provider": "google-gemini",
+  "note": "Published data of one Gemini Omni interaction (the 'usage' block the Interactions API returned).",
+  "inputs": {
+    "prompt": "a paper boat on a rain puddle",
+    "model": "gemini-omni-1.1-flash",
+    "aspect_ratio": "16:9",
+    "resolution": "720p"
+  },
+  "response": {
+    "provider": "google-gemini",
+    "model": "gemini-omni-1.1-flash",
+    "operation": "text_to_video",
+    "output": "projects/demo/assets/video/gemini_omni_output.mp4",
+    "aspect_ratio": "16:9",
+    "has_audio": true,
+    "usage": {
+      "total_input_tokens": 1200,
+      "total_output_tokens": 900,
+      "total_thought_tokens": 40,
+      "output_tokens_by_modality": [
+        {"modality": "text", "tokens": 120},
+        {"modality": "video", "tokens": 780}
+      ]
+    }
+  }
+}

@@ -23,6 +23,8 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Callable, Optional
 
+from tools.provider_cost_extraction import apply_provider_cost
+
 
 def _load_dotenv() -> None:
     """Load .env into os.environ once at import time.
@@ -245,7 +247,36 @@ def _success_flag(value: Any) -> Optional[bool]:
     return None
 
 
-def _cost_source(tool: "BaseTool", result: Any, cost: Optional[float]) -> str:
+#: Failure kinds that prove the provider never accepted the request, so the
+#: call was never billed. Everything else (timeout, connection, provider
+#: error, unknown submission) may have been charged and stays unknown.
+NEVER_BILLED_FAILURE_KINDS = frozenset({
+    "auth",
+    "invalid_input",
+    "not_found",
+    "no_provider",
+    "quota_exhausted",
+    "rate_limited",
+})
+
+
+def _declared_cost_source(result: Any) -> str:
+    """The cost source the tool itself declared on its result (if any)."""
+    data = getattr(result, "data", None)
+    if not isinstance(data, dict):
+        return ""
+    value = str(data.get("cost_source") or "").strip()
+    if value in ("zero_cost", "not_billed"):
+        return value
+    return ""
+
+
+def _cost_source(
+    tool: "BaseTool",
+    result: Any,
+    cost: Optional[float],
+    failure_kind: Optional[str] = None,
+) -> str:
     """Where the reported cost came from, without guessing a number.
 
     Values:
@@ -257,6 +288,10 @@ def _cost_source(tool: "BaseTool", result: Any, cost: Optional[float]) -> str:
                            the tool declared (with a reason) that its cost
                            cannot be observed — an enumerated exception, not
                            missing instrumentation
+      ``zero_cost``        the provider charges nothing for this call (a
+                           promotion): a known zero, not a missing number
+      ``not_billed``       the provider never accepted the call, so nothing
+                           was charged
       ``local``            local CPU/GPU work; no API cost
       ``unreported``       zero or missing cost that cannot be distinguished
                            from missing instrumentation — the honest default
@@ -272,6 +307,9 @@ def _cost_source(tool: "BaseTool", result: Any, cost: Optional[float]) -> str:
         # A membership call is never "provider_reported": its charge comes
         # from the fixed table, not from a per-call invoice.
         return "membership"
+    declared = _declared_cost_source(result)
+    if declared:
+        return declared
     if cost is not None:
         try:
             value = float(cost)
@@ -287,6 +325,11 @@ def _cost_source(tool: "BaseTool", result: Any, cost: Optional[float]) -> str:
         return "membership"
     if getattr(tool, "runtime", None) in (ToolRuntime.LOCAL, ToolRuntime.LOCAL_GPU):
         return "local"
+    if failure_kind in NEVER_BILLED_FAILURE_KINDS:
+        # The provider refused the request: it never accepted it, so nothing
+        # was charged. Saying "unreported" here would turn a call that
+        # provably cost nothing into an unknown.
+        return "not_billed"
     return "unreported"
 
 
@@ -852,6 +895,14 @@ def _instrument_execute(fn: Callable) -> Callable:
         started = time.monotonic()
         try:
             result = fn(self, inputs, *args, **kwargs)
+            # A provider-reported cost replaces the tool's estimate: the
+            # provider's own usage is closer to the invoice than a price
+            # table (CARD-T05 segment 2).
+            # risk:swallowed-exception reason:"cost extraction is observability; a provider response the extractor cannot read leaves the tool's own estimate in place rather than failing the call" owner:@kevinwanghd reviewed:2026-12-10
+            try:
+                apply_provider_cost(self, result, inputs=inputs)
+            except Exception:
+                pass
         except Exception as exc:
             kind = classify_failure(exc=exc)
             if project_dir is not None:
@@ -872,7 +923,7 @@ def _instrument_execute(fn: Callable) -> Callable:
                         "success_state": "failed",
                         "failure_kind": kind,
                         "retry_safe": kind in RETRY_SAFE_FAILURE_KINDS,
-                        "cost_source": _cost_source(self, None, None),
+                        "cost_source": _cost_source(self, None, None, kind),
                         "cost_usd": error_cost,
                         **error_fixed,
                         "duration_s": round(time.monotonic() - started, 2),
@@ -941,7 +992,7 @@ def _instrument_execute(fn: Callable) -> Callable:
                     "error": str(error_text)[:300] if error_text else None,
                     # NOTE: 0.0 is meaningful (ran for free) — only None is dropped.
                     "cost_usd": cost if isinstance(cost, (int, float)) else None,
-                    "cost_source": _cost_source(self, result, cost),
+                    "cost_source": _cost_source(self, result, cost, failure_kind),
                     "cost_reporting": self.resolved_cost_reporting(),
                     "cost_reporting_reason": (
                         self.resolved_cost_reporting_reason() or None

@@ -32,6 +32,19 @@ from typing import Optional
 #: The only accepted cost-reporting modes.
 COST_REPORTING_MODES = frozenset({"provider", "fixed", "unavailable"})
 
+#: The cost sources an event may carry. ``unreported`` is the honest unknown;
+#: every other value says where the number (or the absence of one) comes from.
+COST_SOURCE_VALUES = frozenset({
+    "cache_hit",
+    "membership",
+    "provider_reported",
+    "declared_unavailable",
+    "zero_cost",
+    "not_billed",
+    "local",
+    "unreported",
+})
+
 #: tool name -> cost-reporting mode. Every metered/membership tool has an
 #: explicit entry; there is no implicit default.
 COST_REPORTING: dict[str, str] = {
@@ -42,7 +55,6 @@ COST_REPORTING: dict[str, str] = {
     'atlas_video': 'provider',
     'azure_stt': 'provider',
     'azure_tts': 'provider',
-    'dashscope_asr': 'provider',
     'dashscope_image': 'provider',
     'dashscope_tts': 'provider',
     'dashscope_video': 'provider',
@@ -60,7 +72,6 @@ COST_REPORTING: dict[str, str] = {
     'google_tts': 'provider',
     'grok_image': 'provider',
     'grok_video': 'provider',
-    'heygen_tts': 'provider',
     'heygen_video': 'provider',
     'higgsfield_video': 'provider',
     'hunyuan_cloud_video': 'provider',
@@ -81,7 +92,6 @@ COST_REPORTING: dict[str, str] = {
     'music_gen': 'provider',
     'openai_image': 'provider',
     'openai_tts': 'provider',
-    'pixverse_video': 'provider',
     'recraft_image': 'provider',
     'runway_video': 'provider',
     'seedance_ark': 'provider',
@@ -102,6 +112,7 @@ COST_REPORTING: dict[str, str] = {
     'bria_fal_image': 'unavailable',
     'bria_image': 'unavailable',
     'cartesia_tts': 'unavailable',
+    'dashscope_asr': 'unavailable',
     'elevenlabs_soundtrack': 'unavailable',
     'flux3_fal_image': 'unavailable',
     'flux3_replicate_image': 'unavailable',
@@ -113,6 +124,7 @@ COST_REPORTING: dict[str, str] = {
     'h3_max_video': 'unavailable',
     'heygen_avatar': 'unavailable',
     'heygen_catalog_tts': 'unavailable',
+    'heygen_tts': 'unavailable',
     'heygen_voice_convert': 'unavailable',
     'holopix_video': 'unavailable',
     'ideogram_fal_image': 'unavailable',
@@ -123,6 +135,7 @@ COST_REPORTING: dict[str, str] = {
     'mistral_stt': 'unavailable',
     'mistral_tts': 'unavailable',
     'openai_fal_image': 'unavailable',
+    'pixverse_video': 'unavailable',
     'realtime_audio': 'unavailable',
     'vidu_video': 'unavailable',
     'wan_atlas_video': 'unavailable',
@@ -151,6 +164,11 @@ COST_REPORTING_REASONS: dict[str, str] = {
         'Cartesia prices by account plan; the tool reports no cost without a '
         'quote.'
     ),
+    'dashscope_asr': (
+        'DashScope ASR is priced per minute in the account console; the task '
+        'response carries no cost field and the tool has no published rate, '
+        'so the call is charged an unknown amount.'
+    ),
     'elevenlabs_soundtrack': (
         'ElevenLabs soundtrack calls report no per-call price.'
     ),
@@ -175,6 +193,10 @@ COST_REPORTING_REASONS: dict[str, str] = {
     ),
     'heygen_catalog_tts': (
         'HeyGen catalog TTS calls report no per-call price.'
+    ),
+    'heygen_tts': (
+        'HeyGen voice pricing needs a current quote; the Turbo Free promotion '
+        'ended 2026-11-30 and the response carries no cost field.'
     ),
     'heygen_voice_convert': (
         'HeyGen voice-convert calls report no per-call price.'
@@ -201,6 +223,11 @@ COST_REPORTING_REASONS: dict[str, str] = {
     'mistral_tts': 'Mistral TTS calls report no per-call price.',
     'openai_fal_image': (
         'OpenAI image-via-fal calls report no per-call price.'
+    ),
+    'pixverse_video': (
+        "PixVerse prices per account plan; the per-second price table is empty "
+        "until the plan's real unit price is recorded, and the response "
+        "carries no cost field."
     ),
     'realtime_audio': 'Realtime audio calls report no per-call price.',
     'vidu_video': 'Vidu video calls report no per-call price.',

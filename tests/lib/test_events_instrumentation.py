@@ -336,7 +336,9 @@ def test_failed_finish_carries_kind_and_fingerprint(project: Path) -> None:
     assert len(finish["request_fingerprint"]) == 64
     assert finish["failure_kind"] == "rate_limited"
     assert finish["retry_safe"] is True
-    assert finish["cost_source"] == "unreported"
+    # CARD-T05 segment 2: a refusal the provider never accepted is a *known*
+    # zero (nothing was billed), not the honest unknown.
+    assert finish["cost_source"] == "not_billed"
 
 
 def test_exception_event_carries_kind(project: Path) -> None:
@@ -345,7 +347,7 @@ def test_exception_event_carries_kind(project: Path) -> None:
     error = next(e for e in _read_events(project) if e["event"] == "error")
     assert error["failure_kind"] == "auth"
     assert error["retry_safe"] is False
-    assert error["cost_source"] == "unreported"
+    assert error["cost_source"] == "not_billed"  # see segment-2 note above
 
 
 class _UnknownStateTool(BaseTool):

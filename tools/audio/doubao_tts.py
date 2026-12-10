@@ -21,6 +21,11 @@ from tools.base_tool import (
     ToolStatus,
     ToolTier,
 )
+from tools.provider_cost_extraction import (
+    DOUBAO_EXTRACTION,
+    DOUBAO_USD_PER_CHARACTER,
+    extract_doubao_characters,
+)
 
 
 class DoubaoTTS(BaseTool):
@@ -183,7 +188,7 @@ class DoubaoTTS(BaseTool):
     def estimate_cost(self, inputs: dict[str, Any]) -> float:
         # Volcengine bills Doubao Speech 2.0 by characters. Keep this conservative
         # and prefer provider-returned usage when available.
-        return round(len(inputs.get("text", "")) * 0.000015, 4)
+        return round(len(inputs.get("text", "")) * DOUBAO_USD_PER_CHARACTER, 4)
 
     def execute(self, inputs: dict[str, Any]) -> ToolResult:
         api_key = os.environ.get("DOUBAO_SPEECH_API_KEY")
@@ -412,9 +417,8 @@ class DoubaoTTS(BaseTool):
 
     @staticmethod
     def _cost_from_usage(usage: Any) -> float | None:
+        """The cost of one Doubao call, from the provider's own character count."""
         if not isinstance(usage, dict):
             return None
-        text_words = usage.get("text_words")
-        if not isinstance(text_words, (int, float)):
-            return None
-        return round(float(text_words) * 0.000015, 4)
+        extracted = extract_doubao_characters({"usage": usage}, DOUBAO_EXTRACTION)
+        return extracted.amount if extracted is not None else None
