@@ -180,9 +180,21 @@ def _acquire_credit_lock(name: str = "membership-credits") -> Optional[Path]:
 
 
 def _artifact(pdir: Path, name: str, data: dict) -> None:
-    (pdir / "artifacts" / f"{name}.json").write_text(
-        json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8"
-    )
+    """Write one artifact, with the write-time checks in front of it.
+
+    The checks (schema, references, hash, voice identity) run before the file
+    exists, so a broken artifact never lands on disk and never gets worked
+    against (CARD-T13).
+    """
+    from lib.artifact_write import ArtifactWriteError, write_artifact
+
+    try:
+        write_artifact(pdir, name, data)
+    except ArtifactWriteError as exc:
+        # The checks run before the file is written, so nothing partial lands.
+        # Stop the run with a readable message instead of a traceback.
+        print(f"[run] artifact '{name}' rejected: {exc}", file=sys.stderr)
+        raise SystemExit(2) from exc
 
 
 def _gate(pid: str, stage: str, artifacts: dict, review: dict | None = None, **extra) -> bool:

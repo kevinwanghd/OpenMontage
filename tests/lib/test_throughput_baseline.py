@@ -189,3 +189,137 @@ def test_non_boolean_human_approved_does_not_pass(tmp_path: Path) -> None:
     report = baseline.build_report(tmp_path, 30, ())
     assert report["projects"][0]["accepted"] is False
     assert report["projects"][0]["accepted_reason"] == "publish not human-approved"
+
+
+# --- CARD-T13a: the S4 calibers ------------------------------------------
+
+def test_report_carries_the_s4_calibers(tmp_path: Path) -> None:
+    project = _project(tmp_path)
+    _event(
+        project / "events.jsonl",
+        [
+            {"ts": "2026-12-01T00:00:00+00:00", "event": "start", "tool": "t"},
+            {"ts": "2026-12-01T00:30:00+00:00", "event": "finish", "tool": "t",
+             "success": True, "duration_s": 1800},
+        ],
+    )
+    report = baseline.build_report(tmp_path, 30, ())
+
+    a_cal = report["a_caliber"]
+    assert a_cal["population_size"] == 1
+    assert a_cal["sum_hours_per_accepted"] == 0.5
+    assert a_cal["union_hours_per_accepted"] == 0.5
+    assert a_cal["delta_hours_per_accepted"] == 0.0
+    assert a_cal["definition"]
+
+    calls_title = report["calls_per_title"]
+    assert calls_title["calls_per_accepted"] == 1.0
+    assert calls_title["target_calls_per_accepted"] == 12
+
+    transitions = report["checkpoint_transitions"]
+    assert transitions["counts"]["total"] == 0
+    assert transitions["rewrite_rate"] is None
+    assert transitions["protocol_transitions"] == [
+        "awaiting_human->completed",
+        "in_progress->completed",
+    ]
+
+
+def test_calls_per_title_counts_only_accepted_titles(tmp_path: Path) -> None:
+    accepted = _project(tmp_path, "accepted-title")
+    rejected = _project(tmp_path, "rejected-title")
+    _write(
+        rejected / "checkpoint_publish.json",
+        {"stage": "publish", "status": "completed", "human_approved": False},
+    )
+    _event(
+        accepted / "events.jsonl",
+        [
+            {"ts": "2026-12-01T00:00:00+00:00", "event": "start", "tool": "t"},
+            {"ts": "2026-12-01T00:10:00+00:00", "event": "finish", "tool": "t",
+             "success": True, "duration_s": 600},
+        ],
+    )
+    _event(
+        rejected / "events.jsonl",
+        [
+            {"ts": "2026-12-01T00:00:00+00:00", "event": "start", "tool": "t"},
+            {"ts": "2026-12-01T00:20:00+00:00", "event": "finish", "tool": "t",
+             "success": True, "duration_s": 1200},
+            {"ts": "2026-12-01T00:30:00+00:00", "event": "start", "tool": "u"},
+            {"ts": "2026-12-01T00:40:00+00:00", "event": "finish", "tool": "u",
+             "success": True, "duration_s": 600},
+        ],
+    )
+    report = baseline.build_report(tmp_path, 30, ())
+
+    calls_title = report["calls_per_title"]
+    assert calls_title["calls"] == 1
+    assert calls_title["calls_per_accepted"] == 1.0
+    # the rejected title burned two calls: that is the waste caliber
+    # (all calls / accepted titles), PRD 51.8 = 725 / 14
+    assert calls_title["waste"]["calls"] == 3
+    assert calls_title["waste"]["calls_per_output_all"] == 3.0
+
+
+def test_a_caliber_uses_the_ledger_window(tmp_path: Path) -> None:
+    """The A window must be the accepted ledger window when a ledger exists.
+
+    CARD-T13a froze "口径与 accepted 账本窗口一致": a title whose events run
+    outside the ledger's accepted_at span is clipped, and the report says
+    which window it used.
+    """
+    from lib.acceptance_ledger import (
+        AcceptanceEntry,
+        AcceptanceLedger,
+        idempotency_key,
+    )
+
+    project = _project(tmp_path)
+    _event(
+        project / "events.jsonl",
+        [
+            # one 30-minute session on 2026-12-01, far from the ledger window
+            {"ts": "2026-12-01T00:00:00+00:00", "event": "start", "tool": "t"},
+            {"ts": "2026-12-01T00:30:00+00:00", "event": "finish", "tool": "t",
+             "success": True, "duration_s": 1800},
+        ],
+    )
+    ledger = AcceptanceLedger(tmp_path)
+    entry = AcceptanceEntry(
+        project_id="demo",
+        render_sha256="a" * 64,
+        accepted_at="2026-12-10T00:00:00+00:00",
+        idempotency_key=idempotency_key("demo", "a" * 64, "accepted-v1"),
+    )
+    ledger.append(entry)
+
+    report = baseline.build_report(tmp_path, 30, ())
+    a_cal = report["a_caliber"]
+    assert a_cal["window_basis"] == "ledger"
+    assert a_cal["window_start"] == "2026-12-10T00:00:00+00:00"
+    assert a_cal["window_end"] == "2026-12-10T00:00:00+00:00"
+    # the session lies outside the ledger window: the unclipped sum still
+    # reports it, the within-window view shows it clipped away
+    assert a_cal["sum_hours_per_accepted"] == 0.5
+    assert (a_cal["within_window"] or {}).get("sum_hours_per_accepted") == 0.0
+    assert report["acceptance_ledger"]["present"] is True
+
+
+def test_rewrite_rate_excludes_protocol_transitions(tmp_path: Path) -> None:
+    project = _project(tmp_path)
+    _write(
+        project / "history" / "checkpoint_scene_plan_20261201T000000.json",
+        {"stage": "scene_plan", "status": "awaiting_human", "timestamp": "2026-12-01T00:00:00+00:00"},
+    )
+    _write(
+        project / "checkpoint_scene_plan.json",
+        {"stage": "scene_plan", "status": "completed", "timestamp": "2026-12-01T00:10:00+00:00"},
+    )
+    _event(project / "events.jsonl", [{"ts": "2026-12-01T00:00:00+00:00", "event": "start", "tool": "t"}])
+    report = baseline.build_report(tmp_path, 30, ())
+    transitions = report["checkpoint_transitions"]
+    assert transitions["counts"]["protocol"] == 1
+    assert transitions["counts"]["rewrite"] == 0
+    assert transitions["rewrite_rate"] == 0.0
+    assert transitions["meets_target"] is True

@@ -7,6 +7,11 @@
   "required": ["version", "assets"],
   "properties": {
     "version": { "type": "string", "const": "1.0" },
+    "provenance_version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Version of the provenance contract this manifest was written under (GATE-02)."
+    },
     "assets": {
       "type": "array",
       "items": {
@@ -34,6 +39,21 @@
           "provider": { "type": "string", "description": "Provider name (e.g. pixabay, google_imagen)" },
           "license": { "type": "string", "description": "License type (e.g. Pixabay License, CC0)" },
           "original_url": { "type": "string", "description": "Source URL if downloaded from a stock service" },
+          "provenance": {
+            "type": "object",
+            "description": "Where the file came from: provider, model and the hash of the produced file (GATE-02).",
+            "properties": {
+              "provider": { "type": "string" },
+              "model": { "type": "string" },
+              "sha256": { "type": "string" },
+              "voice_id": { "type": "string" },
+              "character_id": { "type": "string" },
+              "seed": { "type": "integer" },
+              "cost_usd": { "type": "number", "minimum": 0 },
+              "cost_source": { "type": "string" }
+            },
+            "additionalProperties": true
+          },
           "voice_performance": {
             "type": "object",
             "description": "Applied voice-performance contract for narration assets.",

@@ -179,6 +179,20 @@ def validate(project_dir: Path | str, *, require_manifest: bool = False) -> dict
                 "fix": "write artifacts/asset_manifest.json before completing the stage",
             }], "warnings": []}
         return {"blocking": [], "warnings": []}
+    return validate_manifest_payload(project_dir, manifest)
+
+
+def validate_manifest_payload(
+    project_dir: Path | str,
+    manifest: Any,
+) -> dict[str, Any]:
+    """Validate an asset manifest that is already in memory.
+
+    Same checks as :func:`validate`, but for the caller that holds the
+    payload: the write-time path (CARD-T13) validates before the manifest
+    reaches the disk, so a broken manifest never becomes a file.
+    """
+    project_dir = Path(project_dir)
     if not isinstance(manifest, dict):
         return {"blocking": [{
             "issue": "asset manifest is not an object", "severity": "P0",
