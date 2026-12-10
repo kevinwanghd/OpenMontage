@@ -31,3 +31,14 @@ paths:
   styles_dir: styles
   skills_dir: skills
   output_dir: output
+
+# 保留策略与归档 (CARD-T17)。全部可配置，默认值来自 PRD §7.3。
+retention:
+  retention_days: 90               # 保留 90 天
+  delete_ratio: 0.744              # 删除 74.4%（保留 25.6%）
+  archive_mode: move               # move | copy；move 可通过 om retention restore 恢复
+  protect_ledger_referenced: false # true = 被账本引用的资产一律不归档
+  archive_dir: null                # 归档层路径；null = projects/_archive（可指向另一块盘）
+  warn_disk_percent: 80.0          # 磁盘 80% 告警
+  pause_disk_percent: 90.0         # 磁盘 90% 暂停新提交
+  disk_gate_mode: enforce          # enforce | warn | observe

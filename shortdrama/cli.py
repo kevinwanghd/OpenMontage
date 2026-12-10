@@ -1194,6 +1194,192 @@ def _cmd_quota_record(args: argparse.Namespace) -> int:
     return 0
 
 
+# ---------------------------------------------------------------------------
+# retention
+# ---------------------------------------------------------------------------
+
+
+def _retention_projects_dir(args: argparse.Namespace) -> Path:
+    return Path(_service(args).projects_dir)
+
+
+def _retention_policy(args: argparse.Namespace):
+    """The retention policy in force: configured defaults plus CLI overrides."""
+    from lib.retention import retention_policy
+
+    overrides: dict[str, Any] = {}
+    days = getattr(args, "retention_days", None)
+    ratio = getattr(args, "delete_ratio", None)
+    archive_dir = getattr(args, "archive_dir", None)
+    if days is not None:
+        overrides["retention_days"] = days
+    if ratio is not None:
+        overrides["delete_ratio"] = ratio
+    if archive_dir:
+        overrides["archive_dir"] = archive_dir
+    return retention_policy(overrides=overrides or None)
+
+
+def _retention_gate(args: argparse.Namespace):
+    """The disk gate for this projects root."""
+    from lib.disk_gate import DiskGate
+
+    return DiskGate(watch_path=_retention_projects_dir(args))
+
+
+def _retention_decision_log(args: argparse.Namespace, record: dict[str, Any]) -> None:
+    """Record a disk-gate decision in the append-only retention log."""
+    from lib.retention import append_decision
+
+    try:
+        append_decision(_retention_projects_dir(args), record)
+    except OSError:
+        pass
+
+
+def _cmd_retention_plan(args: argparse.Namespace) -> int:
+    """Scan the projects root and report what the policy would do.
+
+    Read-only: the plan never moves a file. It is also the dry run of
+    ``om retention apply``.
+    """
+    from lib.retention import plan_retention
+
+    projects_dir = _retention_projects_dir(args)
+    policy = _retention_policy(args)
+    plan = plan_retention(projects_dir, policy)
+    _write(plan.to_dict(), args.json)
+    return 0
+
+
+def _cmd_retention_apply(args: argparse.Namespace) -> int:
+    """Apply the retention plan — a dry run unless ``--execute`` is given.
+
+    The default is the dry run on purpose: archiving is a consequence for
+    the operator's disk, and the archive layer is the only place anything
+    goes. Nothing is ever deleted irreversibly.
+    """
+    from lib.retention import apply_plan, plan_retention
+
+    projects_dir = _retention_projects_dir(args)
+    policy = _retention_policy(args)
+    plan = plan_retention(projects_dir, policy)
+    execute = bool(getattr(args, "execute", False))
+    if execute:
+        _require_retention_confirm(args, plan)
+    result = apply_plan(plan, execute=execute)
+    result["decisions"] = [
+        {
+            "project_id": item.project_id,
+            "action": item.action,
+            "reason": item.reason,
+            "bytes": item.bytes,
+            "age_days": item.age_days,
+            "reference_count": {
+                "ledger": item.ledger_refs,
+                "asset": item.asset_refs,
+                "total": item.reference_count,
+            },
+        }
+        for item in plan.decisions
+    ]
+    _write(result, args.json)
+    return 0
+
+
+def _require_retention_confirm(args: argparse.Namespace, plan: Any) -> None:
+    """Archiving is consequential: it needs an explicit yes."""
+    if getattr(args, "yes", False):
+        return
+    units = [item.project_id for item in plan.archive_decisions]
+    what = f"archive {len(units)} unit(s) into the archive layer: {', '.join(units) or '-'}"
+    if sys.stdin.isatty():
+        answer = input(f"{what} — confirm? [y/N] ").strip().lower()
+        if answer in ("y", "yes"):
+            return
+        raise ApiError(
+            ErrorCode.VALIDATION_ERROR,
+            f"{what} aborted by the operator",
+            "re-run and confirm, or pass --yes",
+            recovery="retry",
+            exit_code=2,
+        )
+    raise ApiError(
+        ErrorCode.VALIDATION_ERROR,
+        f"{what} needs explicit confirmation",
+        "re-run with --yes (non-interactive mode never assumes consent)",
+        recovery="fix-then-retry",
+        context={"units": units},
+        exit_code=2,
+    )
+
+
+def _cmd_retention_status(args: argparse.Namespace) -> int:
+    """Disk pressure, the policy in force and what is already archived."""
+    from lib.retention import archive_inventory, retention_policy
+
+    projects_dir = _retention_projects_dir(args)
+    gate = _retention_gate(args)
+    disk = gate.status(refresh=bool(getattr(args, "refresh", False)))
+    inventory = archive_inventory(projects_dir)
+    payload = {
+        "disk": disk,
+        "policy": retention_policy().to_dict(),
+        "archive": inventory,
+        "archive_bytes": sum(int(item.get("bytes") or 0) for item in inventory),
+    }
+    _write(payload, args.json)
+    return 0
+
+
+def _cmd_retention_check(args: argparse.Namespace) -> int:
+    """May a new paid submission start? Exit code 5 means "no"."""
+    gate = _retention_gate(args)
+    decision = gate.check_submission(refresh=True)
+    _write(decision.to_dict(), args.json)
+    return 0 if decision.allowed else 5
+
+
+def _cmd_retention_pause(args: argparse.Namespace) -> int:
+    """Pause new submissions by hand."""
+    gate = _retention_gate(args)
+    result = gate.pause(getattr(args, "reason", None) or "manual_pause")
+    _retention_decision_log(
+        args,
+        {"kind": "disk_gate", "action": "pause", "reason": getattr(args, "reason", None)},
+    )
+    _write(result, args.json)
+    return 0
+
+
+def _cmd_retention_resume(args: argparse.Namespace) -> int:
+    """Lift the pause — the only way out of a paused disk gate."""
+    gate = _retention_gate(args)
+    result = gate.resume()
+    _retention_decision_log(args, {"kind": "disk_gate", "action": "resume"})
+    _write(result, args.json)
+    return 0
+
+
+def _cmd_retention_restore(args: argparse.Namespace) -> int:
+    """Bring an archived unit back into the active projects tree."""
+    from lib.retention import RetentionError, restore_project
+
+    projects_dir = _retention_projects_dir(args)
+    try:
+        result = restore_project(args.project, projects_dir)
+    except RetentionError as exc:
+        raise ApiError(
+            ErrorCode.VALIDATION_ERROR,
+            f"cannot restore {args.project!r}: {exc}",
+            "run `om retention status` to see what is in the archive layer",
+            recovery="fix-then-retry",
+            exit_code=2,
+        ) from exc
+    _write(result, args.json)
+    return 0
+
+
 def _cmd_qa(args: argparse.Namespace) -> int:
     """Deterministic review gate; exit 0 only when nothing blocking remains."""
     from shortdrama import qa
@@ -1347,6 +1533,33 @@ def _cmd_demo(args: argparse.Namespace) -> int:
 
 def _add_json(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--json", action="store_true", help="machine-readable output")
+
+
+def _add_retention_overrides(parser: argparse.ArgumentParser) -> None:
+    """Policy overrides for the retention commands.
+
+    The configured defaults are the policy; these flags exist so an
+    operator can try a different window or ratio without editing the
+    repository configuration.
+    """
+    parser.add_argument(
+        "--retention-days",
+        type=int,
+        default=None,
+        help="retention window in days (default: the configured value, 90)",
+    )
+    parser.add_argument(
+        "--delete-ratio",
+        type=float,
+        default=None,
+        help="share of the footprint that may leave the active tree (default: 0.744)",
+    )
+    parser.add_argument(
+        "--archive-dir",
+        type=Path,
+        default=None,
+        help="archive layer path (default: projects/_archive)",
+    )
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -1615,6 +1828,65 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--failure-kind", default=None)
     _add_json(p)
     p.set_defaults(func=_cmd_quota_record)
+
+    retention = commands.add_parser(
+        "retention",
+        help="retention policy, archive layer and the disk gate (CARD-T17)",
+    )
+    retention_sub = retention.add_subparsers(dest="retention_command", required=True)
+
+    p = retention_sub.add_parser(
+        "plan", help="scan the projects root and report what would be archived"
+    )
+    _add_retention_overrides(p)
+    _add_json(p)
+    p.set_defaults(func=_cmd_retention_plan)
+
+    p = retention_sub.add_parser(
+        "apply", help="apply the retention plan (dry run unless --execute)"
+    )
+    p.add_argument(
+        "--execute",
+        action="store_true",
+        help="actually move the units into the archive layer (default: dry run)",
+    )
+    p.add_argument("--yes", action="store_true", help="skip the confirmation prompt")
+    _add_retention_overrides(p)
+    _add_json(p)
+    p.set_defaults(func=_cmd_retention_apply)
+
+    p = retention_sub.add_parser(
+        "status", help="disk pressure, the policy in force and the archive layer"
+    )
+    p.add_argument(
+        "--refresh",
+        action="store_true",
+        help="re-measure the disk instead of reporting the last reading",
+    )
+    _add_json(p)
+    p.set_defaults(func=_cmd_retention_status)
+
+    p = retention_sub.add_parser(
+        "check", help="ask whether a new paid submission may start"
+    )
+    _add_json(p)
+    p.set_defaults(func=_cmd_retention_check)
+
+    p = retention_sub.add_parser("pause", help="pause new submissions by hand")
+    p.add_argument("--reason", default="manual_pause")
+    _add_json(p)
+    p.set_defaults(func=_cmd_retention_pause)
+
+    p = retention_sub.add_parser("resume", help="lift the disk gate pause")
+    _add_json(p)
+    p.set_defaults(func=_cmd_retention_resume)
+
+    p = retention_sub.add_parser(
+        "restore", help="bring an archived unit back into the projects tree"
+    )
+    p.add_argument("project", help="project id to restore")
+    _add_json(p)
+    p.set_defaults(func=_cmd_retention_restore)
 
     p = commands.add_parser("demo", help="seed a mock episode or drive the 9-stage pipeline")
     p.add_argument("--mock", action="store_true",

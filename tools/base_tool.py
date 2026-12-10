@@ -707,6 +707,81 @@ def _quota_blocked_result(exc: Exception) -> Optional["ToolResult"]:
     )
 
 
+_disk_gate_warned = False
+
+
+def _disk_gate():
+    """The disk gate for this call, or ``None`` when nothing is enforced.
+
+    The disk gate is the retention policy's early-warning system: at the
+    pause threshold no *new* paid submission may start, because the next
+    render is the one that fills the disk. Only paid submissions are gated —
+    a quote or a cache hit writes nothing.
+    """
+    try:
+        from lib.disk_gate import MODE_ENFORCE, DiskGate
+    except Exception:  # pragma: no cover - the module is always present
+        return None
+    try:
+        gate = DiskGate()
+    except Exception:
+        # A gate that cannot even be built must not stop production, but a
+        # silent skip would look like "disk is healthy": say so once, and the
+        # operator also sees it in `om retention status`.
+        global _disk_gate_warned
+        if not _disk_gate_warned:
+            _disk_gate_warned = True
+            import logging
+
+            logging.getLogger(__name__).warning(
+                "disk gate could not be initialised; paid submissions are not "
+                "being checked against disk pressure",
+                exc_info=True,
+            )
+        return None
+    if gate.mode != MODE_ENFORCE:
+        return None
+    return gate
+
+
+def _disk_gate_check(tool: "BaseTool", inputs: Any) -> None:
+    """Refuse a new paid submission while the disk gate is paused.
+
+    Raises ``lib.disk_gate.DiskPaused`` — the paid call must not happen, so
+    no provider request and no ledger entry is produced.
+    """
+    if getattr(tool, "billing_model", None) not in ("metered", "membership"):
+        return None
+    gate = _disk_gate()
+    if gate is None:
+        return None
+    decision = gate.check_submission()
+    if decision.allowed:
+        return None
+    from lib.disk_gate import DiskPaused
+
+    raise DiskPaused(decision)
+
+
+def _disk_blocked_result(exc: Exception) -> Optional["ToolResult"]:
+    """Turn a disk-gate refusal into a normal tool failure."""
+    from lib.disk_gate import DiskGateError, DiskPaused
+
+    if not isinstance(exc, DiskGateError):
+        return None
+    paused = isinstance(exc, DiskPaused)
+    data: dict[str, Any] = {
+        "failure_kind": "disk_paused" if paused else "disk_unavailable"
+    }
+    if paused:
+        data["disk"] = exc.decision.to_dict()
+    return ToolResult(
+        success=False,
+        error=f"disk gate refused the call: {exc}",
+        data=data,
+    )
+
+
 def _paid_call_execute(fn: Callable) -> Callable:
     """Wrap a tool's execute() with the quota gate and the paid-call ledger.
 
@@ -728,6 +803,13 @@ def _paid_call_execute(fn: Callable) -> Callable:
     def wrapper(self, inputs: Any, *args: Any, **kwargs):
         if isinstance(inputs, dict) and inputs.get("dry_run"):
             return fn(self, inputs, *args, **kwargs)
+        try:
+            _disk_gate_check(self, inputs)
+        except Exception as exc:
+            blocked = _disk_blocked_result(exc)
+            if blocked is None:
+                raise
+            return blocked
         try:
             entry = _quota_reserve(self, inputs)
         except Exception as exc:
