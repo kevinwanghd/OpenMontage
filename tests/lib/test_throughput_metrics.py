@@ -37,6 +37,7 @@ def _title(
     spans: list[tuple[str, str]],
     calls_finished: int = 0,
     *,
+    asset_calls: int = 0,
     series_root: str | None = None,
     series_size: int = 1,
     is_probe: bool = False,
@@ -45,10 +46,19 @@ def _title(
         project_id=project_id,
         spans=tuple((_ts(start), _ts(end)) for start, end in spans),
         calls_finished=calls_finished,
+        asset_calls=asset_calls,
         series_root=series_root,
         series_size=series_size,
         is_probe=is_probe,
     )
+
+
+def _finish(output_path: str | None = None, *, success: bool = True, depth: int | None = 0) -> dict:
+    """One depth-0 finish event, as the scanner sees it."""
+    event = {"event": "finish", "depth": depth, "success": success}
+    if output_path is not None:
+        event["output_path"] = output_path
+    return event
 
 
 # --- A caliber ------------------------------------------------------------
@@ -96,16 +106,133 @@ def test_a_caliber_target_is_reported() -> None:
 
 def test_calls_per_title_uses_accepted_titles_only() -> None:
     titles = [
-        _title("a", [], calls_finished=23),
-        _title("b", [], calls_finished=24),
+        _title("a", [], calls_finished=23, asset_calls=12),
+        _title("b", [], calls_finished=24, asset_calls=13),
     ]
     report = metrics.calls_per_title(titles, accepted_count=2, all_projects_calls=104)
 
     assert report["calls_per_accepted"] == 23.5
     assert report["target_calls_per_accepted"] == 12
-    assert report["meets_target"] is False
+    # CARD-T14: the verdict is the waste caliber, not the total call count
+    assert report["waste_calls"]["waste"] == 22
+    assert report["waste_calls"]["waste_per_accepted"] == 11.0
+    assert report["meets_target"] is True
+    # the total call count keeps a reference status, never the verdict
+    assert report["calls_target_reference"]["calls_per_accepted"] == 23.5
+    assert report["calls_target_reference"]["meets_target"] is False
     # failure waste is a separate number
     assert report["waste"]["calls_per_output_all"] == 52.0
+
+
+# --- CARD-T14: orchestration waste calls ---------------------------------
+
+def test_failed_call_is_waste_not_an_asset() -> None:
+    """A failed call produced nothing: it is waste."""
+    events = [
+        _finish("a.mp4", success=False),
+        _finish("b.mp4"),
+    ]
+    assert metrics.count_asset_calls(events) == 1
+
+    title = _title("a", [], calls_finished=2, asset_calls=1)
+    report = metrics.calls_per_title([title], accepted_count=1)
+    assert report["waste_calls"]["asset_calls"] == 1
+    assert report["waste_calls"]["waste"] == 1
+
+
+def test_duplicate_output_path_is_waste() -> None:
+    """The same path written twice: only the first write is an asset."""
+    events = [
+        _finish("a.mp4"),
+        _finish("a.mp4"),
+    ]
+    assert metrics.count_asset_calls(events) == 1
+
+    title = _title("a", [], calls_finished=2, asset_calls=1)
+    report = metrics.calls_per_title([title], accepted_count=1)
+    assert report["waste_calls"]["waste"] == 1
+
+
+def test_success_without_output_path_is_waste() -> None:
+    """A successful call that wrote nothing is waste."""
+    events = [
+        _finish(None),
+        _finish(""),
+    ]
+    assert metrics.count_asset_calls(events) == 0
+
+    title = _title("a", [], calls_finished=2, asset_calls=0)
+    report = metrics.calls_per_title([title], accepted_count=1)
+    assert report["waste_calls"]["waste"] == 2
+    assert report["waste_calls"]["waste_per_accepted"] == 2.0
+
+
+def test_distinct_output_paths_are_assets() -> None:
+    """Two different paths are two assets."""
+    events = [
+        _finish("a.mp4"),
+        _finish("b.mp4"),
+    ]
+    assert metrics.count_asset_calls(events) == 2
+
+    title = _title("a", [], calls_finished=2, asset_calls=2)
+    report = metrics.calls_per_title([title], accepted_count=1)
+    assert report["waste_calls"]["waste"] == 0
+    assert report["waste_calls"]["meets_target"] is True
+
+
+def test_nested_calls_are_not_assets() -> None:
+    """A selector's nested provider call is not a depth-0 asset."""
+    events = [
+        _finish("a.mp4", depth=1),
+        _finish("b.mp4", depth=0),
+    ]
+    assert metrics.count_asset_calls(events) == 1
+
+
+def test_waste_per_accepted_aggregates_and_splits_production() -> None:
+    titles = [
+        _title("real", [], calls_finished=10, asset_calls=2),
+        _title("probe", [], calls_finished=20, asset_calls=15, is_probe=True),
+    ]
+    report = metrics.calls_per_title(titles, accepted_count=2)
+
+    waste_calls = report["waste_calls"]
+    assert waste_calls["asset_calls"] == 17
+    assert waste_calls["waste"] == 13
+    assert waste_calls["waste_per_accepted"] == 6.5
+    assert waste_calls["target_waste_per_accepted"] == 12.0
+    # production excludes probes: 8 waste over 1 production title
+    assert waste_calls["production"]["titles"] == 1
+    assert waste_calls["production"]["waste"] == 8
+    assert waste_calls["production"]["waste_per_accepted"] == 8.0
+    assert waste_calls["standalone"]["waste_per_accepted"] == 6.5
+    assert waste_calls["series"]["titles"] == 0
+
+
+def test_top_level_meets_target_follows_waste_not_total_calls() -> None:
+    """The total call count is over target; the waste is not."""
+    titles = [
+        _title("a", [], calls_finished=23, asset_calls=22),
+        _title("b", [], calls_finished=24, asset_calls=23),
+    ]
+    report = metrics.calls_per_title(titles, accepted_count=2)
+
+    assert report["calls_per_accepted"] == 23.5
+    assert report["waste_calls"]["waste_per_accepted"] == 1.0
+    assert report["meets_target"] is True
+    assert report["calls_target_reference"]["meets_target"] is False
+
+
+def test_top_level_meets_target_fails_when_waste_exceeds_target() -> None:
+    titles = [
+        _title("a", [], calls_finished=23, asset_calls=0),
+        _title("b", [], calls_finished=24, asset_calls=0),
+    ]
+    report = metrics.calls_per_title(titles, accepted_count=2)
+
+    assert report["waste_calls"]["waste_per_accepted"] == 23.5
+    assert report["meets_target"] is False
 
 
 def test_calls_per_title_splits_series_from_standalone() -> None:
