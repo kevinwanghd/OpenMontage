@@ -498,7 +498,7 @@ def mode_episode(episode: str, provider: str, model: str, resolution: str,
         print("[run] 素材已审批 — 复用清单")
     else:
         selector = VideoSelector()
-        code, _reuse_only = _preflight_video_batch(
+        code = _preflight_video_batch(
             _planned_episode_calls(scenes, pdir, provider, model, clip_seconds, resolution)
         )
         if code:

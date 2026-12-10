@@ -24,6 +24,7 @@ number T14's call-count caliber is supposed to move.
 from __future__ import annotations
 
 import json
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Optional
@@ -193,12 +194,21 @@ def select_once(
 
     The chooser (a provider probe, a voice audition, a style pick) runs only
     when nothing is frozen for ``category`` on the project's lineage chain.
+
+    A lock that cannot be written (a busy cross-process lock) only warns:
+    the chooser already ran and the selection is valid, so the chooser
+    contract must not fail because the freeze did not land.
     """
     frozen = resolve_selection(projects_dir, project_id, category)
     if frozen is not None:
         return dict(frozen["selection"]), False
     selection = chooser()
-    freeze_selection(projects_dir, project_id, category, dict(selection))
+    try:
+        freeze_selection(projects_dir, project_id, category, dict(selection))
+    except SelectionLockError as exc:
+        print(f"[selection_lock] selection not frozen ({exc}); "
+              "the run continues without a frozen selection",
+              file=sys.stderr)
     return dict(selection), True
 
 

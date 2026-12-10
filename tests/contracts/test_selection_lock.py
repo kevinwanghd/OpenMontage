@@ -8,6 +8,7 @@ from pathlib import Path
 from lib.selection_lock import (
     STYLE_SELECTION,
     VOICE_SELECTION,
+    SelectionLockError,
     freeze_selection,
     lock_summary,
     resolve_selection,
@@ -40,6 +41,26 @@ def test_the_chooser_runs_once_then_the_frozen_value_is_used(tmp_path):
     assert ran_first is True
     assert ran_second is False
     assert len(calls) == 1
+
+
+def test_a_busy_lock_warns_but_the_chooser_still_answers(tmp_path, monkeypatch, capsys):
+    """A lock that cannot be written must not fail the chooser."""
+    import lib.selection_lock as lock_module
+
+    _project(tmp_path, "ep01")
+
+    def busy(*args, **kwargs):
+        raise SelectionLockError("could not lock selection lock")
+
+    monkeypatch.setattr(lock_module, "freeze_selection", busy)
+
+    selection, ran_chooser = select_once(
+        tmp_path, "ep01", VOICE_SELECTION, lambda: {"voice_id": "female_lead"}
+    )
+
+    assert selection == {"voice_id": "female_lead"}
+    assert ran_chooser is True
+    assert "not frozen" in capsys.readouterr().err
 
 
 def test_a_series_episode_inherits_the_root_selection(tmp_path):

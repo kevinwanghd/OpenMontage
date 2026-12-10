@@ -630,42 +630,24 @@ def test_a_child_project_inherits_the_parents_frozen_selection(project, monkeypa
 
 
 # ---------------------------------------------------------------------------
-# P1-6 — a blocked preflight is a hard gate; reuse is the only way through
+# P1-6 — a blocked preflight is a hard gate for the whole batch
 # ---------------------------------------------------------------------------
 
 
-def test_a_blocked_preflight_with_reusable_assets_switches_to_reuse_only(capsys):
-    """The paid path stays closed; the run falls back to reuse only.
-
-    Reusing an existing clip is not a generation and costs nothing, so it
-    may survive a blocked preflight. The generation path may not.
-    """
+def test_a_blocked_preflight_refuses_the_run(capsys):
+    """The gate is hard: a blocked batch never reaches a paid call."""
     from scripts.molica_cinematic_run import _preflight_video_batch
 
     blocked = [{"no_prompt": 1}]  # violates the video_selector schema
 
-    code, reuse_only = _preflight_video_batch(blocked, reuse_available=True)
-    assert code == 0
-    assert reuse_only is True
-
+    code = _preflight_video_batch(blocked)
+    assert code == 2
     err = capsys.readouterr().err
     assert "preflight blocked" in err
-    assert "reuse-assets" in err
-    assert "no generation call" in err
+    assert "no paid call was made" in err
 
 
-def test_a_blocked_preflight_without_reusable_assets_refuses_the_run(capsys):
-    from scripts.molica_cinematic_run import _preflight_video_batch
-
-    blocked = [{"no_prompt": 1}]  # violates the video_selector schema
-
-    code, reuse_only = _preflight_video_batch(blocked, reuse_available=False)
-    assert code == 2
-    assert reuse_only is False
-    assert "preflight blocked" in capsys.readouterr().err
-
-
-def test_a_runnable_preflight_stays_on_the_generation_path(capsys, monkeypatch):
+def test_a_runnable_preflight_passes_the_gate(capsys, monkeypatch):
     import lib.selector_preflight as preflight
 
     monkeypatch.setattr(
@@ -686,9 +668,8 @@ def test_a_runnable_preflight_stays_on_the_generation_path(capsys, monkeypatch):
         "output_path": "assets/video/sc1.mp4",
     }]
 
-    code, reuse_only = _preflight_video_batch(planned, reuse_available=True)
+    code = _preflight_video_batch(planned)
     assert code == 0
-    assert reuse_only is False
     assert capsys.readouterr().err == ""
 
 
@@ -703,141 +684,6 @@ def test_the_same_source_and_value_share_one_lock_bucket():
     # different providers — they must not share a bucket.
     assert voice_lock_category({"resource_id": "A"}) \
         != voice_lock_category({"voice_id": "A"})
-
-
-class _CountingSelector:
-    """A selector that records every call — it must never be called."""
-
-    def __init__(self) -> None:
-        self.calls: list[dict] = []
-
-    def execute(self, inputs: dict):
-        self.calls.append(inputs)
-        raise AssertionError("reuse-only mode must not call the selector")
-
-
-def _molica_args(reuse_index: Path | None = None) -> SimpleNamespace:
-    return SimpleNamespace(
-        reuse_assets=str(reuse_index) if reuse_index else None,
-        tool="molica_video",
-        model="wan30video",
-        duration=5,
-        scale="16:9",
-        resolution="1080p",
-        fast_queue=False,
-        timeout_seconds=60,
-        adopt_task=None,
-        budget_usd=100.0,
-    )
-
-
-def _reuse_index(tmp_path: Path, count: int = 1) -> Path:
-    """A Molica clip index with ``count`` reusable clips next to it."""
-    tmp_path.mkdir(parents=True, exist_ok=True)
-    entries = []
-    for index in range(count):
-        name = f"clip{index}.mp4"
-        (tmp_path / name).write_bytes(b"fake-clip")
-        entries.append({
-            "file": name,
-            "video_id": f"task-{index}",
-            "model": "wan30video",
-            "duration_seconds": 5.0,
-            "video_url": f"https://example.test/{name}",
-        })
-    index_path = tmp_path / "index.json"
-    index_path.write_text(json.dumps(entries), encoding="utf-8")
-    return index_path
-
-
-def _molica_project(tmp_path: Path, monkeypatch) -> Path:
-    """A project directory with the driver helpers stubbed out."""
-    import scripts.molica_cinematic_run as driver
-
-    pdir = tmp_path / "project"
-    pdir.mkdir()
-    monkeypatch.setattr(driver, "_artifact", lambda *a, **k: None)
-    monkeypatch.setattr(driver, "write_checkpoint", lambda *a, **k: None)
-    return pdir
-
-
-def test_a_reuse_only_run_issues_no_generation_call(tmp_path, monkeypatch):
-    """The whole point: a blocked preflight costs no generation call."""
-    from scripts.molica_cinematic_run import _acquire_scene_clips
-
-    pdir = _molica_project(tmp_path, monkeypatch)
-    index_path = _reuse_index(tmp_path / "assets_index")
-    scenes = [{"id": "sc1", "prompt": "a ginger cat yawning"}]
-    selector = _CountingSelector()
-    manifest = {"version": "1.0", "assets": [], "total_cost_usd": 0.0}
-    done_ids: list[str] = []
-
-    code = _acquire_scene_clips(
-        selector, scenes,
-        pdir=pdir, args=_molica_args(index_path), manifest=manifest,
-        done_ids=done_ids, reuse_only=True,
-    )
-
-    assert code == 0
-    assert selector.calls == [], "reuse-only mode must not generate anything"
-    assert done_ids == ["sc1"]
-    assert manifest["assets"][0]["source_tool"] == "molica_video"
-    assert (pdir / "assets" / "video" / "sc1.mp4").is_file()
-
-
-def test_a_reuse_only_run_without_a_reusable_clip_exits_three(tmp_path, monkeypatch):
-    from scripts.molica_cinematic_run import _acquire_scene_clips
-
-    pdir = _molica_project(tmp_path, monkeypatch)
-    scenes = [{"id": "sc1", "prompt": "a ginger cat yawning"}]
-    selector = _CountingSelector()
-    manifest = {"version": "1.0", "assets": [], "total_cost_usd": 0.0}
-    done_ids: list[str] = []
-
-    code = _acquire_scene_clips(
-        selector, scenes,
-        pdir=pdir, args=_molica_args(tmp_path / "missing.json"), manifest=manifest,
-        done_ids=done_ids, reuse_only=True,
-    )
-
-    assert code == 3
-    assert selector.calls == []
-
-
-def test_a_scene_with_a_clip_is_skipped_in_both_modes(tmp_path, monkeypatch):
-    from scripts.molica_cinematic_run import _acquire_scene_clips
-
-    pdir = _molica_project(tmp_path, monkeypatch)
-    clip = pdir / "assets" / "video" / "sc1.mp4"
-    clip.parent.mkdir(parents=True, exist_ok=True)
-    clip.write_bytes(b"already-there")
-    scenes = [{"id": "sc1", "prompt": "a ginger cat yawning"}]
-    selector = _CountingSelector()
-    manifest = {
-        "version": "1.0",
-        "assets": [{"id": "clip_sc1", "type": "video", "path": "assets/video/sc1.mp4",
-                    "scene_id": "sc1", "source_tool": "molica_video"}],
-        "total_cost_usd": 0.0,
-    }
-    done_ids: list[str] = []
-
-    code = _acquire_scene_clips(
-        selector, scenes,
-        pdir=pdir, args=_molica_args(), manifest=manifest,
-        done_ids=done_ids, reuse_only=True,
-    )
-
-    assert code == 0
-    assert selector.calls == []
-    assert done_ids == ["sc1"]
-
-
-def test_the_scene_action_never_generates_in_reuse_only_mode():
-    from scripts.molica_cinematic_run import _scene_action
-
-    assert _scene_action(True, scene_has_clip=False) == "reuse"
-    assert _scene_action(True, scene_has_clip=True) == "skip"
-    assert _scene_action(False, scene_has_clip=False) == "generate"
 
 
 # ---------------------------------------------------------------------------
