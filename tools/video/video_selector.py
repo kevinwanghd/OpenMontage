@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import os
 
+from lib.selection_lock import PROVIDER_SELECTION
+from lib.selection_wiring import SelectionLockWire
 from tools.base_tool import (
     BaseTool,
     ToolResult,
@@ -126,7 +128,7 @@ class VideoSelector(BaseTool):
                 "description": "Video aspect ratio. Passed through to the selected provider.",
             },
             "duration": {
-                "type": "string",
+                "type": ["string", "integer"],
                 "description": "Duration hint (e.g., '5', '10'). Passed through to the selected provider.",
             },
             "reference_image_path": {
@@ -385,6 +387,15 @@ class VideoSelector(BaseTool):
                 },
             )
 
+        # CARD-T14: one selection per project, then reuse it. An explicit
+        # route from the caller is never frozen over.
+        lock = SelectionLockWire(inputs, PROVIDER_SELECTION)
+        frozen = lock.frozen_selection()
+        if frozen:
+            frozen_tool = (frozen.get("selection") or {}).get("tool")
+            if frozen_tool and not inputs.get("preferred_tool"):
+                inputs = {**inputs, "preferred_tool": frozen_tool}
+
         # Normal generation — use scored selection
         task_context = self._prepare_task_context(inputs)
         tool, score = self._select_best_tool(inputs, candidates, task_context)
@@ -435,6 +446,7 @@ class VideoSelector(BaseTool):
             ]
             # Input-aware fallback list (drops image_selector for motion-required briefs).
             result.data.setdefault("fallback_tools", self.fallback_tools_for(inputs))
+            lock.remember({"tool": tool.name, "provider": tool.provider})
         return result
 
     def _select_best_tool(

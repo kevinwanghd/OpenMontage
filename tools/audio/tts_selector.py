@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from lib.selection_lock import VOICE_SELECTION
+from lib.selection_wiring import SelectionLockWire
 from tools.base_tool import (
     BaseTool,
     ToolResult,
@@ -228,6 +230,22 @@ class TTSSelector(BaseTool):
                 },
             )
 
+        # CARD-T14: one voice selection per project, then reuse it. An
+        # explicit route from the caller is never frozen over.
+        lock = SelectionLockWire(inputs, VOICE_SELECTION)
+        frozen = lock.frozen_selection()
+        if frozen:
+            selection = frozen.get("selection") or {}
+            patched = dict(inputs)
+            provider = selection.get("provider")
+            current = str(patched.get("preferred_provider") or "").strip().lower()
+            if provider and current in ("", "auto"):
+                patched["preferred_provider"] = provider
+            voice_id = selection.get("voice_id")
+            if voice_id and not patched.get("voice_id"):
+                patched["voice_id"] = voice_id
+            inputs = patched
+
         # Normal generation — use scored selection
         tool, score = self._select_best_tool(inputs, candidates, task_context)
         if tool is None:
@@ -252,6 +270,11 @@ class TTSSelector(BaseTool):
                 for t in candidates
                 if t.name != tool.name and t.get_status().value == "available"
             ]
+            lock.remember({
+                "provider": tool.provider,
+                "tool": tool.name,
+                "voice_id": inputs.get("voice_id") or inputs.get("voice"),
+            })
         return result
 
     @staticmethod
