@@ -462,27 +462,33 @@ class AgnesVideo(BaseTool):
                 f'agnes-video-2.5-flash only accepts size "{_FLASH_SIZE}", got {size!r}.'
             )
 
-        aspect = str(inputs.get("aspect_ratio") or "16:9")
-        if aspect not in _FLASH_ASPECT_RATIO_TO_SIZE:
-            raise ValueError(
-                f"Unsupported aspect_ratio {aspect!r}; choose one of "
-                f"{', '.join(_FLASH_ASPECT_RATIO_TO_SIZE)}."
-            )
-
         payload: dict[str, Any] = {
             "model": _MODEL_FLASH,
             "prompt": prompt,
             "seconds": self._resolve_seconds(inputs),
             "size": _FLASH_SIZE,
-            "aspect_ratio": aspect,
             "n": 1,
         }
         # A single reference image rides in keyframe mode as the first frame.
         if image:
+            # The live endpoint rejects aspect_ratio in keyframe mode: the output
+            # ratio follows the first frame. Sending both fails the whole request.
+            if inputs.get("aspect_ratio"):
+                raise ValueError(
+                    "agnes-video-2.5-flash keyframe mode derives the aspect ratio "
+                    "from the first frame; omit aspect_ratio when sending an image."
+                )
             payload["mode"] = "keyframe"
             payload["first_frame"] = image
         else:
+            aspect = str(inputs.get("aspect_ratio") or "16:9")
+            if aspect not in _FLASH_ASPECT_RATIO_TO_SIZE:
+                raise ValueError(
+                    f"Unsupported aspect_ratio {aspect!r}; choose one of "
+                    f"{', '.join(_FLASH_ASPECT_RATIO_TO_SIZE)}."
+                )
             payload["mode"] = "text"
+            payload["aspect_ratio"] = aspect
 
         if inputs.get("seed") is not None:
             payload["seed"] = int(inputs["seed"])
