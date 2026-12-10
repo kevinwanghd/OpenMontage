@@ -19,6 +19,17 @@ Calibers
     The finished depth-0 calls of the accepted titles themselves, divided by
     the accepted count. Consumption by titles that never got accepted answers a
     different question (failure rate / rework) and is reported separately.
+    Since CARD-T14 this number is *reported only*: the acceptance caliber is
+    the orchestration waste below.
+
+编排浪费调用 (orchestration waste calls, CARD-T14 acceptance caliber)
+    A depth-0 finished call is an *asset* when it succeeded, wrote a non-empty
+    ``output_path`` and that path was not produced by an earlier call of the
+    same project. Everything else is orchestration waste: failed calls,
+    successful calls without an output, and successful calls that rewrote a
+    path another call already produced. Waste per accepted title is what
+    CARD-T14 is judged against; the total call count stays in the report as a
+    reference number.
 
 协议性转换 (protocol transitions)
     Checkpoint status transitions split into *protocol* (the forward path:
@@ -44,7 +55,10 @@ from lib.acceptance_ledger import normalize_ts
 # --- PRD §6.1 targets (S4) -----------------------------------------------
 
 #: 每部调用数 target: accepted 项目自身 depth-0 finished 调用数 / accepted.
+#: Reference only since CARD-T14 — the acceptance caliber is the waste target.
 TARGET_CALLS_PER_ACCEPTED = 12.0
+#: 编排浪费调用 target: waste calls / accepted title. CARD-T14 acceptance.
+TARGET_WASTE_CALLS_PER_ACCEPTED = 12.0
 #: A target (每部串行墙钟工时), PRD §6.1.
 TARGET_A_HOURS_PER_ACCEPTED = 1.40
 #: 每 accepted 成功工具工时 target, PRD §6.1.
@@ -120,6 +134,45 @@ def read_json(path: Path) -> Optional[dict[str, Any]]:
     except (OSError, json.JSONDecodeError):
         return None
     return data if isinstance(data, dict) else None
+
+
+#: The one definition of an asset call, quoted in every report.
+ASSET_CALL_DEFINITION = (
+    "asset_call = depth-0 finish 事件：success is True、output_path 为非空字符串，"
+    "且该 output_path 在本项目内首次出现（按路径字符串去重）；"
+    "其余 depth-0 finished 调用计入编排浪费（waste）"
+)
+
+
+def count_asset_calls(events: Iterable[dict[str, Any]]) -> int:
+    """Count the depth-0 calls that produced a first-time asset.
+
+    A call counts as an asset only when it finished successfully, wrote a
+    non-empty ``output_path`` and that path was not already produced by an
+    earlier call of the same project. Everything else — failures, successes
+    without an output, and successes that rewrote an existing path — is
+    orchestration waste.
+
+    The de-duplication is per project: the caller passes the events of one
+    project, so the same path in two different projects is two assets.
+    """
+    seen: set[str] = set()
+    assets = 0
+    for event in events:
+        if event.get("event", "finish") != "finish":
+            continue
+        if event.get("depth") not in (None, 0):
+            continue
+        if event.get("success") is not True:
+            continue
+        path = event.get("output_path")
+        if not isinstance(path, str) or not path:
+            continue
+        if path in seen:
+            continue
+        seen.add(path)
+        assets += 1
+    return assets
 
 
 def session_spans(times: list[datetime], gap_seconds: float) -> list[tuple[datetime, datetime]]:
@@ -204,6 +257,7 @@ class TitleWindow:
     project_id: str
     spans: tuple[tuple[datetime, datetime], ...] = ()
     calls_finished: int = 0
+    asset_calls: int = 0
     series_root: Optional[str] = None
     series_size: int = 1
     is_probe: bool = False
@@ -322,27 +376,48 @@ def calls_per_title(
     accepted_count: int,
     all_projects_calls: int = 0,
 ) -> dict[str, Any]:
-    """每部调用数 (depth-0 finished) for the accepted titles themselves.
+    """每部调用数 (depth-0 finished) and 编排浪费调用 for the accepted titles.
 
-    ``calls_per_accepted`` is the CARD-T14 caliber. ``calls_per_output_all``
-    is the waste caliber: it also counts the calls burned by titles that never
-    got accepted, which belongs to the failure / rework metrics instead.
+    ``calls_per_accepted`` is the *reference* number: the finished depth-0
+    calls of the accepted titles themselves. Since CARD-T14 it is reported but
+    no longer decides acceptance — the historical review showed it is
+    structurally unreachable under the current shot shape (optimistic
+    estimate 13.0).
+
+    ``waste_calls`` is the CARD-T14 acceptance caliber: the finished depth-0
+    calls of the accepted titles minus the calls that produced a first-time
+    asset. ``waste.calls_per_output_all`` stays what it always was: the calls
+    burned by titles that never got accepted, which belongs to the failure /
+    rework metrics instead.
     """
     count = len(titles)
     calls = sum(t.calls_finished for t in titles)
+    asset_calls = sum(t.asset_calls for t in titles)
+    waste = calls - asset_calls
     per_title = [float(t.calls_finished) for t in titles]
 
     def _bucket(rows: list[TitleWindow]) -> dict[str, Any]:
         bucket_calls = sum(r.calls_finished for r in rows)
+        bucket_assets = sum(r.asset_calls for r in rows)
+        bucket_waste = bucket_calls - bucket_assets
         return {
             "titles": len(rows),
             "calls": bucket_calls,
             "calls_per_title": (
                 round(bucket_calls / len(rows), 2) if rows else None
             ),
+            "asset_calls": bucket_assets,
+            "waste": bucket_waste,
+            "waste_per_accepted": (
+                round(bucket_waste / len(rows), 2) if rows else None
+            ),
         }
 
     per_accepted = round(calls / count, 2) if count else None
+    waste_per_accepted = round(waste / count, 2) if count else None
+    production_bucket = _bucket([t for t in titles if not t.is_probe])
+    series_bucket = _bucket([t for t in titles if t.is_series])
+    standalone_bucket = _bucket([t for t in titles if not t.is_series])
     return {
         "definition": "accepted 项目自身 depth-0 finished 调用数 / accepted（不含失败项目消耗）",
         "accepted": accepted_count,
@@ -350,13 +425,38 @@ def calls_per_title(
         "calls": calls,
         "calls_per_accepted": per_accepted,
         "target_calls_per_accepted": TARGET_CALLS_PER_ACCEPTED,
+        # CARD-T14: the acceptance caliber is the orchestration waste. The
+        # total call count keeps a reference field, never the verdict.
         "meets_target": (
-            per_accepted is not None and per_accepted <= TARGET_CALLS_PER_ACCEPTED
+            waste_per_accepted is not None
+            and waste_per_accepted <= TARGET_WASTE_CALLS_PER_ACCEPTED
         ),
+        "calls_target_reference": {
+            "target_calls_per_accepted": TARGET_CALLS_PER_ACCEPTED,
+            "calls_per_accepted": per_accepted,
+            "meets_target": (
+                per_accepted is not None and per_accepted <= TARGET_CALLS_PER_ACCEPTED
+            ),
+            "note": "总调用数仅作参考，不作为 CARD-T14 验收口径；验收看 waste_calls.meets_target",
+        },
         "distribution": _distribution(per_title),
-        "production": _bucket([t for t in titles if not t.is_probe]),
-        "series": _bucket([t for t in titles if t.is_series]),
-        "standalone": _bucket([t for t in titles if not t.is_series]),
+        "production": production_bucket,
+        "series": series_bucket,
+        "standalone": standalone_bucket,
+        "waste_calls": {
+            "definition": ASSET_CALL_DEFINITION,
+            "asset_calls": asset_calls,
+            "waste": waste,
+            "waste_per_accepted": waste_per_accepted,
+            "target_waste_per_accepted": TARGET_WASTE_CALLS_PER_ACCEPTED,
+            "meets_target": (
+                waste_per_accepted is not None
+                and waste_per_accepted <= TARGET_WASTE_CALLS_PER_ACCEPTED
+            ),
+            "production": dict(production_bucket),
+            "series": dict(series_bucket),
+            "standalone": dict(standalone_bucket),
+        },
         "waste": {
             "definition": "所有作品（含失败项目）的 depth-0 finished 调用数 / accepted",
             "calls": all_projects_calls,
@@ -368,6 +468,8 @@ def calls_per_title(
             {
                 "project_id": title.project_id,
                 "calls_finished": title.calls_finished,
+                "asset_calls": title.asset_calls,
+                "waste_calls": title.calls_finished - title.asset_calls,
                 "series_root": title.series_root,
                 "series_size": title.series_size,
                 "is_probe": title.is_probe,
@@ -480,12 +582,14 @@ def checkpoint_transitions(
 
 
 __all__ = [
+    "ASSET_CALL_DEFINITION",
     "PROTOCOL_TRANSITIONS",
     "PROTOCOL_TRANSITION_LABELS",
     "TARGET_A_HOURS_PER_ACCEPTED",
     "TARGET_CALLS_PER_ACCEPTED",
     "TARGET_REWRITE_RATE",
     "TARGET_TOOL_OK_HOURS_PER_ACCEPTED",
+    "TARGET_WASTE_CALLS_PER_ACCEPTED",
     "TRANSITION_KIND_FAILURE",
     "TRANSITION_KIND_PROTOCOL",
     "TRANSITION_KIND_REWRITE",
@@ -494,6 +598,7 @@ __all__ = [
     "calls_per_title",
     "checkpoint_transitions",
     "classify_transition",
+    "count_asset_calls",
     "merge_spans",
     "parse_ts",
     "project_session_spans",

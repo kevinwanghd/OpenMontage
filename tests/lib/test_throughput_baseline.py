@@ -262,6 +262,42 @@ def test_calls_per_title_counts_only_accepted_titles(tmp_path: Path) -> None:
     assert calls_title["waste"]["calls_per_output_all"] == 3.0
 
 
+def test_asset_calls_and_orchestration_waste_are_reported(tmp_path: Path) -> None:
+    """CARD-T14: the verdict is the waste caliber, not the total call count."""
+    project = _project(tmp_path)
+    _event(
+        project / "events.jsonl",
+        [
+            {"ts": "2026-12-01T00:00:00+00:00", "event": "start", "tool": "t"},
+            # first write of the path: an asset
+            {"ts": "2026-12-01T00:10:00+00:00", "event": "finish", "tool": "t",
+             "success": True, "duration_s": 600, "output_path": "a.mp4"},
+            # same path again: waste
+            {"ts": "2026-12-01T00:20:00+00:00", "event": "finish", "tool": "u",
+             "success": True, "duration_s": 60, "output_path": "a.mp4"},
+            # failed call: waste
+            {"ts": "2026-12-01T00:30:00+00:00", "event": "finish", "tool": "v",
+             "success": False, "duration_s": 60},
+        ],
+    )
+    report = baseline.build_report(tmp_path, 30, ())
+
+    row = report["projects"][0]
+    assert row["calls_finished"] == 3
+    assert row["asset_calls"] == 1
+
+    calls_title = report["calls_per_title"]
+    waste = calls_title["waste_calls"]
+    assert waste["asset_calls"] == 1
+    assert waste["waste"] == 2
+    assert waste["waste_per_accepted"] == 2.0
+    assert waste["meets_target"] is True
+    assert calls_title["meets_target"] is True
+
+    markdown = baseline.render_markdown(report, False)
+    assert "orchestration waste calls per accepted" in markdown
+
+
 def test_a_caliber_uses_the_ledger_window(tmp_path: Path) -> None:
     """The A window must be the accepted ledger window when a ledger exists.
 

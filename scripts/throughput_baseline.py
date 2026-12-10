@@ -61,7 +61,10 @@ S4 calibers (CARD-T13a, see ``docs/throughput-metrics.md``):
                           the legacy union caliber is reported next to it so
                           the delta on the same data is explainable
   calls_per_title         每部调用数 = accepted 项目自身 depth-0 finished
-                          调用数 / accepted（目标 ≤12）；失败项目消耗单列为 waste
+                          调用数 / accepted；CARD-T14 起仅作参考，不再作为验收口径
+  waste_calls             编排浪费调用 = depth-0 finished 调用总数 - asset_calls
+                          （asset_call = 成功、output_path 非空且本项目内首次出现的
+                          depth-0 finish）；waste / accepted 即 CARD-T14 验收口径（≤12）
   checkpoint_transitions  protocol (in_progress->completed,
                           awaiting_human->completed) / failure / rewrite; the
                           rewrite rate is the CARD-T13 rework metric
@@ -221,6 +224,7 @@ class ProjectReport:
     session_count: int
     calls_started: int
     calls_finished: int
+    asset_calls: int
     calls_errored: int
     calls_nested: int
     calls_unfinished: int
@@ -495,6 +499,7 @@ def scan_project(project_dir: Path, gap_seconds: float, probes: tuple[str, ...])
         session_count=len(spans),
         calls_started=len(starts),
         calls_finished=len(finishes),
+        asset_calls=metrics.count_asset_calls(finishes),
         calls_errored=len(errors),
         calls_nested=len(starts_all) - len(starts),
         calls_unfinished=len(starts) - len(finishes) - len(errors),
@@ -747,6 +752,7 @@ def build_report(
                 )
             ),
             calls_finished=row.calls_finished,
+            asset_calls=row.asset_calls,
             series_root=lineage.get(row.project_id, (row.project_id, 1))[0],
             series_size=lineage.get(row.project_id, (row.project_id, 1))[1],
             is_probe=row.probe_frozen_pattern is not None,
@@ -845,7 +851,11 @@ def build_report(
             "a_caliber": "A = 每部作品的流水线墙钟工时（该作品所有会话时长之和，串行口径，不做并集）；"
                          "legacy 并集口径同时给出，差值即被并集合并掉的重叠部分",
             "calls_per_title": "accepted 项目自身 depth-0 finished 调用数 / accepted；"
-                               "失败项目消耗单列为 waste 口径",
+                               "仅作参考，不作为 CARD-T14 验收口径",
+            "orchestration_waste_calls": metrics.ASSET_CALL_DEFINITION
+                                        + "；waste = depth-0 finished 调用总数 - asset_calls；"
+                                        "waste_calls_per_accepted = sum(waste_calls) / accepted 项目数（"
+                                        "CARD-T14 验收口径，目标 <= 12.0）",
             "checkpoint_transitions": "protocol = in_progress->completed、awaiting_human->completed；"
                                       "failure = 目标状态为 failed；其余为 rewrite（非协议性重写）",
         },
@@ -1025,6 +1035,7 @@ def render_markdown(report: dict[str, Any], include_probes: bool) -> str:
     ledger = report.get("acceptance_ledger") or {}
     a_cal = report.get("a_caliber") or {}
     calls_title = report.get("calls_per_title") or {}
+    waste_calls = calls_title.get("waste_calls") or {}
     transitions = report.get("checkpoint_transitions") or {}
 
     def fmt(value: Any, suffix: str = "") -> str:
@@ -1065,8 +1076,20 @@ def render_markdown(report: dict[str, Any], include_probes: bool) -> str:
         f"({a_cal.get('window_start')} -> {a_cal.get('window_end')}) |",
         f"| A within window, hours per accepted | "
         f"{fmt((a_cal.get('within_window') or {}).get('sum_hours_per_accepted'), ' h')} |",
-        f"| calls per accepted title (depth-0 finished) | {fmt(calls_title.get('calls_per_accepted'))} "
-        f"(target <= {calls_title.get('target_calls_per_accepted')}) |",
+        f"| calls per accepted title (depth-0 finished, reference only) | "
+        f"{fmt(calls_title.get('calls_per_accepted'))} "
+        f"(reference target <= {calls_title.get('target_calls_per_accepted')}) |",
+        f"| orchestration waste calls per accepted (target <= "
+        f"{waste_calls.get('target_waste_per_accepted')}) | "
+        f"{fmt(waste_calls.get('waste_per_accepted'))} "
+        f"(meets target: {'yes' if waste_calls.get('meets_target') else 'no'}) |",
+        f"| orchestration waste calls per accepted, production | "
+        f"{fmt((waste_calls.get('production') or {}).get('waste_per_accepted'))} |",
+        f"| orchestration waste calls per accepted, series / standalone | "
+        f"{fmt((waste_calls.get('series') or {}).get('waste_per_accepted'))} / "
+        f"{fmt((waste_calls.get('standalone') or {}).get('waste_per_accepted'))} |",
+        f"| asset calls (first-time output paths) | {fmt(waste_calls.get('asset_calls'))} |",
+        f"| orchestration waste calls (total) | {fmt(waste_calls.get('waste'))} |",
         f"| calls per title, median / p90 / max | "
         f"{fmt((calls_title.get('distribution') or {}).get('median'))} / "
         f"{fmt((calls_title.get('distribution') or {}).get('p90'))} / "
