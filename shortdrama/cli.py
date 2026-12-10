@@ -30,6 +30,7 @@ import math
 import os
 import sys
 import tempfile
+import time
 import uuid
 from dataclasses import asdict, fields
 from datetime import datetime, timezone
@@ -1380,6 +1381,198 @@ def _cmd_retention_restore(args: argparse.Namespace) -> int:
     return 0
 
 
+# ---------------------------------------------------------------------------
+# factory clock (CARD-T08 wake source / CARD-T09 wake consumer)
+# ---------------------------------------------------------------------------
+
+
+def _factory_state_dir(args: argparse.Namespace) -> Path:
+    """Where the wake log and the consumer offset live."""
+    from lib.paths import FACTORY_STATE_DIR
+
+    override = getattr(args, "state_dir", None)
+    return Path(override) if override else FACTORY_STATE_DIR
+
+
+def _print_wake(event: Any, key: str, as_json: bool) -> None:
+    """One wake line — the agent layer's cue to look at a project."""
+    if as_json:
+        line = json.dumps({**event.to_dict(), "idempotency_key": key}, ensure_ascii=False)
+    else:
+        line = (
+            f"wake {event.id}\t{event.project_id}\t{event.stage}\t"
+            f"{event.checkpoint_ts}\t{event.reason}"
+        )
+    sys.stdout.write(_encoding_safe(line + "\n", sys.stdout))
+    sys.stdout.flush()
+
+
+def _cmd_factory(args: argparse.Namespace) -> int:
+    """Emit wake events. The clock wakes the agent; it never advances a stage."""
+    from lib.factory_events import (
+        REASON_CHECKPOINT_CHANGED,
+        REASON_INTERVAL,
+        WILDCARD,
+        emit_checkpoint_wakes,
+        emit_wake,
+        events_path,
+    )
+
+    if not args.watch_checkpoints and args.interval is None and not args.once:
+        raise ApiError(
+            ErrorCode.VALIDATION_ERROR,
+            "factory has no wake mode",
+            "pass --interval SECONDS for a fixed tick, or --watch-checkpoints for checkpoint changes",
+            recovery="fix-then-retry",
+            exit_code=2,
+        )
+    if args.count is not None and args.count < 1:
+        raise ApiError(
+            ErrorCode.VALIDATION_ERROR,
+            f"--count must be >= 1, got {args.count}",
+            "pass --count 1 or more",
+            recovery="fix-then-retry",
+            exit_code=2,
+        )
+    if args.interval is not None and args.interval <= 0:
+        raise ApiError(
+            ErrorCode.VALIDATION_ERROR,
+            f"--interval must be > 0, got {args.interval}",
+            "pass a positive interval in seconds",
+            recovery="fix-then-retry",
+            exit_code=2,
+        )
+
+    state_dir = _factory_state_dir(args)
+    projects_dir = Path(args.projects_dir) if args.projects_dir else None
+    mode = "checkpoint" if args.watch_checkpoints else "interval"
+    reason = args.reason or (
+        REASON_CHECKPOINT_CHANGED if mode == "checkpoint" else REASON_INTERVAL
+    )
+
+    emitted: list[Any] = []
+    deadline = time.monotonic() + args.duration if args.duration else None
+    while True:
+        if mode == "checkpoint":
+            batch = emit_checkpoint_wakes(
+                projects_dir=projects_dir, state_dir=state_dir
+            )
+        else:
+            batch = [
+                emit_wake(
+                    project_id=args.project or WILDCARD,
+                    stage=args.stage or WILDCARD,
+                    reason=reason,
+                    state_dir=state_dir,
+                )
+            ]
+        emitted.extend(batch)
+        if args.once:
+            break
+        if mode == "checkpoint" and args.interval is None:
+            break
+        if args.count is not None and len(emitted) >= args.count:
+            break
+        if deadline is not None and time.monotonic() >= deadline:
+            break
+        time.sleep(args.interval)
+
+    payload = {
+        "mode": mode,
+        "emitted_count": len(emitted),
+        "events_path": str(events_path(state_dir)),
+        "events": [event.to_dict() for event in emitted],
+    }
+    if args.json:
+        _write(payload, True)
+    else:
+        _write(
+            {
+                "mode": mode,
+                "emitted": len(emitted),
+                "events_path": payload["events_path"],
+            },
+            False,
+        )
+        for event in emitted:
+            sys.stdout.write(
+                _encoding_safe(
+                    f"  wake {event.id}\t{event.project_id}\t{event.stage}\t"
+                    f"{event.checkpoint_ts}\t{event.reason}\n",
+                    sys.stdout,
+                )
+            )
+    return 0
+
+
+def _cmd_agent_run(args: argparse.Namespace) -> int:
+    """Consume wake events; one idempotency key authorises at most one advance."""
+    from lib.factory_consumer import consume_events, load_offset, offset_path
+
+    if not args.watch:
+        raise ApiError(
+            ErrorCode.VALIDATION_ERROR,
+            "agent-run has no one-shot mode",
+            "run 'om agent-run --watch' to consume wake events",
+            recovery="fix-then-retry",
+            exit_code=2,
+        )
+    if args.max_events is not None and args.max_events < 1:
+        raise ApiError(
+            ErrorCode.VALIDATION_ERROR,
+            f"--max-events must be >= 1, got {args.max_events}",
+            "pass --max-events 1 or more",
+            recovery="fix-then-retry",
+            exit_code=2,
+        )
+    if args.interval <= 0:
+        raise ApiError(
+            ErrorCode.VALIDATION_ERROR,
+            f"--interval must be > 0, got {args.interval}",
+            "pass a positive interval in seconds",
+            recovery="fix-then-retry",
+            exit_code=2,
+        )
+    state_dir = _factory_state_dir(args)
+    totals = {"delivered": 0, "duplicates": 0, "skipped": 0}
+    deadline = time.monotonic() + args.duration if args.duration else None
+    while True:
+        remaining = (
+            None if args.max_events is None else args.max_events - totals["delivered"]
+        )
+        if remaining is not None and remaining <= 0:
+            break
+        result = consume_events(
+            state_dir=state_dir,
+            handler=lambda event, key: _print_wake(event, key, args.json),
+            max_events=remaining,
+        )
+        totals["delivered"] += result["delivered_count"]
+        totals["duplicates"] += result["duplicates"]
+        totals["skipped"] += result["skipped"]
+        if args.once:
+            break
+        if args.max_events is not None and totals["delivered"] >= args.max_events:
+            break
+        if deadline is not None and time.monotonic() >= deadline:
+            break
+        time.sleep(args.interval)
+
+    summary = {
+        "delivered": totals["delivered"],
+        "duplicates": totals["duplicates"],
+        "skipped": totals["skipped"],
+        "last_event_id": load_offset(state_dir).last_event_id,
+        "offset_path": str(offset_path(state_dir)),
+    }
+    if args.json:
+        sys.stdout.write(_encoding_safe(json.dumps(summary, ensure_ascii=False) + "\n", sys.stdout))
+    else:
+        _write(summary, False)
+    sys.stdout.flush()
+    return 0
+
+
 def _cmd_qa(args: argparse.Namespace) -> int:
     """Deterministic review gate; exit 0 only when nothing blocking remains."""
     from shortdrama import qa
@@ -1887,6 +2080,68 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("project", help="project id to restore")
     _add_json(p)
     p.set_defaults(func=_cmd_retention_restore)
+
+    factory = commands.add_parser(
+        "factory",
+        help="emit wake events (resident clock; never writes a checkpoint)",
+    )
+    factory.add_argument(
+        "--interval",
+        type=float,
+        default=None,
+        help="fixed tick interval in seconds (e.g. 60)",
+    )
+    factory.add_argument(
+        "--watch-checkpoints",
+        action="store_true",
+        help="emit a wake whenever a checkpoint timestamp changes",
+    )
+    factory.add_argument("--once", action="store_true", help="emit one wake and exit")
+    factory.add_argument("--count", type=int, default=None, help="stop after N wakes")
+    factory.add_argument(
+        "--duration", type=float, default=None, help="stop after N seconds"
+    )
+    factory.add_argument("--project", default=None, help="project id of a tick wake")
+    factory.add_argument("--stage", default=None, help="stage of a tick wake")
+    factory.add_argument("--reason", default=None, help="reason recorded on the wake")
+    factory.add_argument(
+        "--state-dir",
+        type=Path,
+        default=None,
+        help="wake log directory (default: .state/factory)",
+    )
+    _add_json(factory)
+    factory.set_defaults(func=_cmd_factory)
+
+    agent_run = commands.add_parser(
+        "agent-run", help="consume wake events emitted by the factory clock"
+    )
+    agent_run.add_argument(
+        "--watch", action="store_true", help="poll the wake log for new wakes"
+    )
+    agent_run.add_argument(
+        "--interval",
+        type=float,
+        default=60.0,
+        help="poll interval in seconds (default 60)",
+    )
+    agent_run.add_argument(
+        "--once", action="store_true", help="one pass over the wake log, then exit"
+    )
+    agent_run.add_argument(
+        "--max-events", type=int, default=None, help="stop after N wakes"
+    )
+    agent_run.add_argument(
+        "--duration", type=float, default=None, help="stop after N seconds"
+    )
+    agent_run.add_argument(
+        "--state-dir",
+        type=Path,
+        default=None,
+        help="wake log directory (default: .state/factory)",
+    )
+    _add_json(agent_run)
+    agent_run.set_defaults(func=_cmd_agent_run)
 
     p = commands.add_parser("demo", help="seed a mock episode or drive the 9-stage pipeline")
     p.add_argument("--mock", action="store_true",
