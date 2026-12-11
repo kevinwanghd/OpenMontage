@@ -39,6 +39,24 @@
         "budget_remaining_usd": { "type": "number" }
       }
     },
+    "approval_ref": {
+      "type": "object",
+      "description": "Batch approval provenance (T15a). Optional: checkpoints written before batch approval stay valid.",
+      "required": ["batch_id", "items", "approver", "approved_at"],
+      "properties": {
+        "batch_id": { "type": "string", "minLength": 1 },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 5,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[^:]+:[^:]+$" }
+        },
+        "approver": { "type": "string", "minLength": 1 },
+        "approved_at": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": false
+    },
     "error": { "type": "string" },
     "metadata": { "type": "object" }
   },

@@ -7,6 +7,7 @@ checkpoints to resume pipelines and to present state at human checkpoints.
 from __future__ import annotations
 
 import json
+import re
 from functools import lru_cache
 from datetime import datetime, timezone
 from pathlib import Path
@@ -105,6 +106,60 @@ class CheckpointValidationError(ValueError):
     """Raised when a checkpoint or its canonical artifacts are invalid."""
 
 
+#: Batch approval item format: ``<project_id>:<stage>`` (T15a).
+APPROVAL_ITEM_PATTERN = re.compile(r"^[^:]+:[^:]+$")
+
+#: A batch approval covers at most this many checkpoints (T15a/T15b).
+MAX_APPROVAL_ITEMS = 5
+
+
+def _validate_approval_ref(ref: Any) -> None:
+    """Validate the optional ``approval_ref`` block of a checkpoint (T15a).
+
+    The JSON schema already enforces the shape; this adds the rules a schema
+    cannot express (a parseable date-time, a non-blank identifier) and gives
+    every rejection the same ``CheckpointValidationError`` surface the rest of
+    the checkpoint contract uses. Checkpoints written before batch approval
+    carry no ``approval_ref`` and are unaffected.
+    """
+    if not isinstance(ref, dict):
+        raise CheckpointValidationError("approval_ref must be a JSON object")
+
+    for key in ("batch_id", "approver"):
+        value = ref.get(key)
+        if not isinstance(value, str) or not value.strip():
+            raise CheckpointValidationError(
+                f"approval_ref.{key} must be a non-empty string"
+            )
+
+    items = ref.get("items")
+    if not isinstance(items, list):
+        raise CheckpointValidationError("approval_ref.items must be an array")
+    if not 1 <= len(items) <= MAX_APPROVAL_ITEMS:
+        raise CheckpointValidationError(
+            f"approval_ref.items must hold 1..{MAX_APPROVAL_ITEMS} items, got {len(items)}"
+        )
+    for item in items:
+        if not isinstance(item, str) or not APPROVAL_ITEM_PATTERN.match(item):
+            raise CheckpointValidationError(
+                f"approval_ref.items entry {item!r} must match '<project_id>:<stage>'"
+            )
+    if len(set(items)) != len(items):
+        raise CheckpointValidationError("approval_ref.items must not contain duplicates")
+
+    approved_at = ref.get("approved_at")
+    if not isinstance(approved_at, str) or not approved_at.strip():
+        raise CheckpointValidationError(
+            "approval_ref.approved_at must be a non-empty date-time string"
+        )
+    try:
+        datetime.fromisoformat(approved_at.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise CheckpointValidationError(
+            f"approval_ref.approved_at is not a date-time: {approved_at!r}"
+        ) from exc
+
+
 def _validate_style_playbook(style_playbook: str | None) -> None:
     """Fail closed when a checkpoint names a visual identity that cannot load."""
 
@@ -194,6 +249,10 @@ def validate_checkpoint(checkpoint: dict[str, Any]) -> None:
         raise CheckpointValidationError("Checkpoint artifacts must be a dictionary")
 
     _validate_artifacts_for_stage(stage, status, artifacts)
+
+    approval_ref = checkpoint.get("approval_ref")
+    if approval_ref is not None:
+        _validate_approval_ref(approval_ref)
 
     try:
         jsonschema.validate(instance=checkpoint, schema=_load_checkpoint_schema())
@@ -564,8 +623,14 @@ def write_checkpoint(
     cost_snapshot: Optional[dict] = None,
     error: Optional[str] = None,
     metadata: Optional[dict] = None,
+    approval_ref: Optional[dict] = None,
 ) -> Path:
-    """Write a checkpoint file for a pipeline stage."""
+    """Write a checkpoint file for a pipeline stage.
+
+    ``approval_ref`` (T15a) records the batch approval that released this
+    gate. It is optional: a checkpoint written without one stays valid, and an
+    invalid one is rejected before anything reaches disk.
+    """
     # Backfill identity fields from the project marker so omitted kwargs
     # cannot bypass either gate enforcement or style validation.
     marker = None
@@ -740,6 +805,8 @@ def write_checkpoint(
         checkpoint["error"] = error
     if metadata is not None:
         checkpoint["metadata"] = metadata
+    if approval_ref is not None:
+        checkpoint["approval_ref"] = approval_ref
 
     # Merge decision_log: if this checkpoint carries new decisions,
     # append them to the project-level decision log file, then write the

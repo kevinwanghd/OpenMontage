@@ -8,7 +8,7 @@
   "$defs": {
     "shortdrama_decision_record": {
       "title": "Short-drama decision log record",
-      "description": "One append-only line in projects/<project>/decision_log.jsonl (ORC-04). Closed category enum: provider_selection / downgrade_approval / budget_tradeoff / render_runtime_selection. Per-shot accept/reject decisions live in reviews.jsonl, never here.",
+      "description": "One append-only line in projects/<project>/decision_log.jsonl (ORC-04). Closed category enum: provider_selection / downgrade_approval / budget_tradeoff / render_runtime_selection / batch_approval. Per-shot accept/reject decisions live in reviews.jsonl, never here.",
       "type": "object",
       "required": ["version", "decision_id", "project", "category", "subject", "decision", "alternatives", "reason", "operator", "created_at"],
       "properties": {
@@ -19,7 +19,7 @@
         "shot_id": { "type": ["string", "null"], "description": "Related shot; null when not shot-scoped" },
         "category": {
           "type": "string",
-          "enum": ["provider_selection", "downgrade_approval", "budget_tradeoff", "render_runtime_selection"]
+          "enum": ["provider_selection", "downgrade_approval", "budget_tradeoff", "render_runtime_selection", "batch_approval"]
         },
         "subject": { "type": "string", "minLength": 1, "description": "What is being decided" },
         "decision": { "type": "string", "minLength": 1, "description": "Selected option/content" },
@@ -81,7 +81,8 @@
               "capability_extension",
               "playbook_override",
               "visual_accuracy_check",
-              "approval_policy"
+              "approval_policy",
+              "batch_approval"
             ],
             "description": "What class of decision this is"
           },
@@ -134,6 +135,26 @@
             "minimum": 0,
             "maximum": 1,
             "description": "Agent's confidence in this decision (0 = uncertain, 1 = certain)"
+          },
+          "batch_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Batch approval id (T15b) — the batch this decision belongs to"
+          },
+          "items": {
+            "type": "array",
+            "description": "Batch approval items, '<project_id>:<stage>' (T15b)",
+            "items": { "type": "string", "pattern": "^[^:]+:[^:]+$" }
+          },
+          "approver": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Human who approved the batch (T15b)"
+          },
+          "approved_at": {
+            "type": "string",
+            "minLength": 1,
+            "description": "When the batch was approved (T15b)"
           }
         },
         "additionalProperties": false

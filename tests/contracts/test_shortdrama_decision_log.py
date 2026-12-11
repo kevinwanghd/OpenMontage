@@ -49,11 +49,14 @@ def test_closed_category_set_is_exactly_the_requirement_mapping():
     assert DECISION_CATEGORIES == {
         "provider_selection", "downgrade_approval",
         "budget_tradeoff", "render_runtime_selection",
+        # T15b: one human decision releasing several stage gates at once.
+        "batch_approval",
     }
 
 
 @pytest.mark.parametrize("category", sorted(DECISION_CATEGORIES))
 def test_all_four_categories_append(log, category):
+    """Every mapped category appends, including T15b's batch_approval."""
     rec = log.append(_entry(category))
     assert rec["category"] == category
     assert log.entries() == [rec]

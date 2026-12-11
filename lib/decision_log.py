@@ -7,9 +7,10 @@ and render-runtime selection -- belongs HERE. Keeping the two apart means a
 shot decision can never be silently recorded as a pipeline decision and the
 category vocabulary stays closed.
 
-The category enum is CLOSED to the four names mapped by ORC-04. Unknown
-categories are rejected, never invented at call sites (F32). Records are
-validated against ``schemas/artifacts/decision_log.schema.json``
+The category enum is CLOSED to the names mapped by ORC-04 plus the batch
+approval category (T15b, PRD v1.16 §9.3). Unknown categories are rejected,
+never invented at call sites (F32). Records are validated against
+``schemas/artifacts/decision_log.schema.json``
 (``$defs/shortdrama_decision_record``) on every write, so schema and code
 cannot drift.
 
@@ -39,11 +40,14 @@ _VALIDATOR = Draft202012Validator(_RECORD_SCHEMA)
 
 # ORC-04 closed mapping. Do not add names here without updating the schema
 # enum and the requirement mapping together (F32: no invented categories).
+# `batch_approval` is the T15b category: one human decision releasing several
+# stage gates at once. It is additive -- logs written before it stay valid.
 DECISION_CATEGORIES = frozenset({
     "provider_selection",
     "downgrade_approval",
     "budget_tradeoff",
     "render_runtime_selection",
+    "batch_approval",
 })
 
 

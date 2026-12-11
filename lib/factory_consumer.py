@@ -190,6 +190,13 @@ def consume_events(
     Returns a summary with the delivered wakes, the duplicate wakes and the
     number of wakes skipped because they sit before the resume point.
     """
+    # A consumer is a daemon, never a human: mark the process so the
+    # human-approval guard (T15b, OM_FACTORY_CONTEXT) is live for this run
+    # and for every subprocess it starts. The CLI does the same at its own
+    # entry; doing it here covers daemons that call the library directly.
+    from lib.batch_approval import FACTORY_CONTEXT_ENV
+
+    os.environ[FACTORY_CONTEXT_ENV] = "1"
     state_dir = factory_state_dir(state_dir)
     delivered: list[dict[str, str]] = []
     duplicates = 0
