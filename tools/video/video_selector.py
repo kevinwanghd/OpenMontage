@@ -7,6 +7,7 @@ the tool file in tools/video/; no changes to this selector are needed.
 
 from __future__ import annotations
 
+import logging
 import os
 
 from lib.selection_lock import PROVIDER_SELECTION
@@ -470,6 +471,10 @@ class VideoSelector(BaseTool):
         from lib.scoring import rank_providers
 
         preferred = inputs.get("preferred_provider", "auto")
+        # Keep the unfiltered list: a frozen tool that was filtered out for
+        # this operation still names the provider the lock asked for, and the
+        # audit trail has to say which provider was dropped.
+        all_candidates = list(candidates)
         allowed = set(inputs.get("allowed_providers") or [])
         if allowed:
             candidates = [tool for tool in candidates if tool.provider in allowed]
@@ -540,18 +545,40 @@ class VideoSelector(BaseTool):
         # provider must not be pinned back into the run. In both cases the
         # lock is ignored and normal scoring decides.
         locked_tool = inputs.get(LOCKED_TOOL_KEY)
-        if locked_tool:
-            locked = selectable_by_name.get(str(locked_tool))
+        locked_name = str(locked_tool) if locked_tool else ""
+        locked_provider = ""
+        lock_ignored_reason = ""
+        if locked_name:
+            locked = selectable_by_name.get(locked_name)
+            locked_candidate = next(
+                (tool for tool in all_candidates if tool.name == locked_name), None
+            )
+            if locked_candidate is not None:
+                locked_provider = str(getattr(locked_candidate, "provider", "") or "")
+            elif locked is not None:
+                locked_provider = str(getattr(locked, "provider", "") or "")
             if locked is not None and locked.provider not in demoted_providers:
                 locked_score = next(
                     (
                         s
                         for s in rankings
-                        if getattr(s, "tool_name", None) == locked_tool
+                        if getattr(s, "tool_name", None) == locked_name
                     ),
                     None,
                 )
                 return locked, locked_score
+            # The lock is ignored here: the frozen tool cannot serve this
+            # operation, or its provider is circuit-broken. Normal scoring
+            # picks the provider — and that swap is written to the
+            # decision_log (P1-10): an unexplained provider change is not
+            # auditable.
+            if locked_provider and locked_provider in demoted_providers:
+                lock_ignored_reason = "provider demoted"
+            else:
+                lock_ignored_reason = "unsupported operation"
+
+        selected_tool: BaseTool | None = None
+        selected_score: object = None
 
         # If a preferred provider is explicitly requested, honor it ONLY when its
         # best ranked tool is within a configurable score gap of the overall top.
@@ -579,15 +606,99 @@ class VideoSelector(BaseTool):
                 and preferred_score.weighted_score >= top_score - gap
                 and preferred_score.provider not in demoted_providers
             ):
-                return _tool_for(preferred_score), preferred_score
+                selected_tool = _tool_for(preferred_score)
+                selected_score = preferred_score
 
         # Return the highest-scored selectable provider
-        for score in rankings:
-            tool = _tool_for(score)
-            if tool is not None:
-                return tool, score
+        if selected_tool is None:
+            for score in rankings:
+                tool = _tool_for(score)
+                if tool is not None:
+                    selected_tool = tool
+                    selected_score = score
+                    break
 
-        return None, None
+        if lock_ignored_reason and selected_tool is not None:
+            self._record_ignored_lock(
+                inputs,
+                locked_name=locked_name,
+                locked_provider=locked_provider,
+                reason=lock_ignored_reason,
+                selected=selected_tool,
+                candidates=all_candidates,
+            )
+
+        return selected_tool, selected_score
+
+    def _record_ignored_lock(
+        self,
+        inputs: dict[str, object],
+        *,
+        locked_name: str,
+        locked_provider: str,
+        reason: str,
+        selected: BaseTool,
+        candidates: list[BaseTool],
+    ) -> None:
+        """Log that a frozen selection was ignored and another provider won.
+
+        P1-10: CARD-T12 requires a decision_log entry whenever the provider
+        changes. A lock that could not be honoured changed the provider with
+        nothing in the audit trail — the run looked like it never switched.
+        Best effort: an unwritable decision log must never break selection.
+        """
+        if not locked_name or selected.name == locked_name:
+            return
+        try:
+            from lib.events import infer_project_dir
+
+            project_dir = infer_project_dir(inputs)
+            if project_dir is None:
+                return
+
+            from lib.decision_log import DecisionEntry, DecisionLog
+
+            alternatives: list[dict[str, str]] = [
+                {
+                    "option_id": locked_name,
+                    "label": locked_provider or locked_name,
+                    "reason": f"selection lock ignored: {reason}",
+                }
+            ]
+            for tool in candidates:
+                if tool.name in (locked_name, selected.name):
+                    continue
+                if tool.get_status().value != "available":
+                    continue
+                alternatives.append(
+                    {
+                        "option_id": tool.name,
+                        "label": str(getattr(tool, "provider", "") or tool.name),
+                        "reason": "not selected",
+                    }
+                )
+            log = DecisionLog(project_dir.name, project_dir.parent)
+            log.append(
+                DecisionEntry(
+                    category="provider_selection",
+                    subject=self.capability,
+                    decision=selected.name,
+                    reason=f"selection lock ignored: {reason}",
+                    alternatives=alternatives,
+                    metadata={
+                        "source": "selection_lock",
+                        "locked_tool": locked_name,
+                        "locked_provider": locked_provider,
+                        "selected_provider": str(getattr(selected, "provider", "") or ""),
+                        "ignored_reason": reason,
+                    },
+                )
+            )
+        except Exception:
+            # risk:swallowed-exception reason:"decision logging is best effort; an unwritable decision log must not break provider selection" owner:@kevinwanghd reviewed:2026-12-11
+            logging.getLogger(__name__).warning(
+                "video_selector: could not record the ignored selection lock", exc_info=True
+            )
 
     def _prepare_task_context(self, inputs: dict[str, object]) -> dict[str, object]:
         from lib.scoring import normalize_task_context

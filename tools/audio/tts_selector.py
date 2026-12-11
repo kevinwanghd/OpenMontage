@@ -385,19 +385,72 @@ class TTSSelector(BaseTool):
             ):
                 tool_by_name[tool.name] = tool
 
+        # CARD-T12: demote providers whose recent calls fail too often. The
+        # ranking itself stays the score order; health only sinks open
+        # providers, and the switch is written to decision_log.
+        rankings, demoted_providers = self._rank_with_health(
+            inputs, rankings, tool_by_name
+        )
+
         if preferred != "auto":
             for score_item in rankings:
                 if (
                     score_item.provider == preferred
                     and score_item.tool_name in tool_by_name
+                    and score_item.provider not in demoted_providers
                 ):
                     return tool_by_name[score_item.tool_name], score_item
 
         for score_item in rankings:
-            if score_item.tool_name in tool_by_name:
-                return tool_by_name[score_item.tool_name], score_item
+            if score_item.tool_name not in tool_by_name:
+                continue
+            if score_item.provider in demoted_providers:
+                continue
+            return tool_by_name[score_item.tool_name], score_item
 
         return None, None
+
+    def _rank_with_health(
+        self,
+        inputs: dict[str, Any],
+        rankings: list[Any],
+        tool_by_name: dict[str, BaseTool],
+    ) -> tuple[list[Any], set[str]]:
+        """Health-aware ranking with an auditable provider switch (CARD-T12).
+
+        Returns ``(rankings, demoted_providers)``. A provider whose recent
+        calls fail too often is demoted and must not be selected; when the
+        health data changed the choice, the switch is written to the
+        project's decision_log.
+        """
+        # risk:swallowed-exception reason:"health routing is an optimization; unreadable history must not break selection" owner:@kevinwanghd reviewed:2026-12-11
+        try:
+            from lib.events import infer_project_dir
+            from lib.provider_health import (
+                rank_with_health,
+                record_routing_decision,
+            )
+
+            project_dir = infer_project_dir(inputs)
+            rankings, health = rank_with_health(
+                rankings,
+                tool_by_name,
+                projects_dir=project_dir.parent if project_dir is not None else None,
+            )
+            # When every candidate is open the router keeps the best-scored
+            # one — the call must not halt because the books look bad.
+            demoted = (
+                set()
+                if health.all_open
+                else {str(item.get("provider")) for item in health.demoted}
+            )
+            if health.switched:
+                record_routing_decision(
+                    project_dir, health, capability=self.capability
+                )
+            return rankings, demoted
+        except Exception:
+            return rankings, set()
 
     def _prepare_task_context(self, inputs: dict[str, Any]) -> dict[str, Any]:
         from lib.scoring import normalize_task_context
