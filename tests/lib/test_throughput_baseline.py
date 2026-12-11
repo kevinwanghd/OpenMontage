@@ -454,3 +454,63 @@ def test_rewrite_rate_excludes_protocol_transitions(tmp_path: Path) -> None:
     assert transitions["counts"]["rewrite"] == 0
     assert transitions["rewrite_rate"] == 0.0
     assert transitions["meets_target"] is True
+
+
+def test_default_target_per_day_is_the_prd_target(tmp_path: Path) -> None:
+    """PRD §6.1: 14 accepted titles/day, not the old 82 default."""
+    assert baseline.DEFAULT_TARGET_PER_DAY == 14.0
+    project = _project(tmp_path)
+    _event(
+        project / "events.jsonl",
+        [
+            {"ts": "2026-12-01T00:00:00+00:00", "event": "start", "tool": "t"},
+            {"ts": "2026-12-01T00:10:00+00:00", "event": "finish", "tool": "t",
+             "success": True, "duration_s": 600},
+        ],
+    )
+    report = baseline.build_report(tmp_path, 30, ())
+    assert report["storage"]["target_per_day"] == 14.0
+    assert report["storage"]["target_per_day_source"] == "default"
+
+
+def test_target_per_day_source_is_reported(tmp_path: Path, capsys) -> None:
+    """The report states which target rate it used and where it came from."""
+    project = _project(tmp_path)
+    _event(
+        project / "events.jsonl",
+        [
+            {"ts": "2026-12-01T00:00:00+00:00", "event": "start", "tool": "t"},
+            {"ts": "2026-12-01T00:10:00+00:00", "event": "finish", "tool": "t",
+             "success": True, "duration_s": 600},
+        ],
+    )
+    assert baseline.main(["--projects-dir", str(tmp_path)]) == 0
+    out = capsys.readouterr().out
+    assert "target rate used" in out
+    assert "14.0/day (source: default)" in out
+
+    assert baseline.main(["--projects-dir", str(tmp_path), "--target-per-day", "20"]) == 0
+    out = capsys.readouterr().out
+    assert "20.0/day (source: cli)" in out
+
+
+def test_report_never_recommends_backfill(tmp_path: Path, capsys) -> None:
+    """PRD §1.2: no historical backfill - the report must not suggest it."""
+    project = _project(tmp_path)
+    _event(
+        project / "events.jsonl",
+        [
+            {"ts": "2026-12-01T00:00:00+00:00", "event": "start", "tool": "t"},
+            {"ts": "2026-12-01T00:10:00+00:00", "event": "finish", "tool": "t",
+             "success": True, "duration_s": 600},
+        ],
+    )
+    report = baseline.build_report(tmp_path, 30, ())
+    assert "accept --backfill" not in json.dumps(report, ensure_ascii=False)
+    assert "PRD §1.2" in report["acceptance_ledger"]["note"]
+
+    assert baseline.main(["--projects-dir", str(tmp_path)]) == 0
+    captured = capsys.readouterr()
+    assert "accept --backfill" not in captured.out
+    assert "accept --backfill" not in captured.err
+    assert "PRD §1.2" in captured.err

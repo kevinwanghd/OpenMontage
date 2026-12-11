@@ -61,7 +61,7 @@ om checkpoint approve --batch BATCH_ID [--state-dir DIR] [--json]
 om batch create     --stage STAGE --items p1:stage,p2:stage --approver WHO
                     [--batch-id ID] [--state-dir DIR] [--json]
 om ledger reconcile --project P --episode E --entry-id ID --state free|billed [--note TEXT] [--json]
-om accept          [project] [--backfill] [--derived-from PLAN_ID] [--json]
+om accept          [project] [--derived-from PLAN_ID] [--json]
 om qa               --project P [--stage S] [--episode E] [--json]
 om plan             [--project PROJECT] [--episode EPISODE] [--profile PROFILE] [--json]
 om lesson capture   --reason-code CODE --stage STAGE --evidence TEXT
@@ -575,8 +575,9 @@ usage: om accept [-h] [project] [--backfill] [--derived-from DERIVED_FROM] [--js
   （`lib/acceptance_ledger.evaluate`），基线脚本直接引用它。
 - 幂等键：`sha256(project_id + render_sha256 + predicate_version)`。重复验收同一
   渲染不产生第二条记录，返回 `status: already-accepted`。
-- `--backfill`：把磁盘上已满足谓词的存量项目补进账本（幂等，第二次运行
-  `appended=0`）。
+- `--backfill`：**已禁用**，执行即报错退出（exit 2）。PRD §1.2 决定不做历史回填
+  ——历史数字冻结为文档值，账本从新项目开始累积，新旧账本窗口不得混算；
+  保留该参数只为给出明确错误，没有 `--force` 逃生口。
 - `--derived-from`：记录变体的来源 plan id；缺省读 `project.json` 的
   `derived_from`，都没有则记 `null`。基线按血缘根去重计 `accepted`，并单独报
   `accepted_deliverables`。
@@ -594,7 +595,6 @@ usage: om accept [-h] [project] [--backfill] [--derived-from DERIVED_FROM] [--js
 
 ```powershell
 om accept the-voicemail-m1 --json
-om accept --backfill --json
 ```
 
 `scripts/throughput_baseline.py` 读账本：吞吐窗口取账本 `accepted_at` 的

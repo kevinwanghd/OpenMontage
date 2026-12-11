@@ -11,8 +11,9 @@ Contract highlights:
 
 - grammar: ``om review list|show|decide|policy|batch|undo|watch|stats``,
   ``om doctor``, ``om profile list|use``, ``om demo --mock``,
-  ``om accept <project>`` / ``om accept --backfill`` (CARD-T04: the only
-  writer of the append-only acceptance ledger);
+  ``om accept <project>`` (CARD-T04: the only writer of the append-only
+  acceptance ledger; ``om accept --backfill`` is refused — PRD §1.2 forbids
+  historical backfill);
 - ``--json`` writes a stable machine-readable document to stdout;
 - failures write the shared §10.3 error envelope to **stderr** and exit with
   the code mapped by :class:`shortdrama.errors.ApiError`
@@ -966,6 +967,19 @@ def _cmd_accept(args: argparse.Namespace) -> int:
     """
     from lib import acceptance_ledger
 
+    if getattr(args, "backfill", False):
+        # PRD §1.2: 不做历史回填。历史数字冻结为文档值，账本从新项目开始累积，
+        # 新旧账本窗口不得混算。没有 --force 逃生口（决策就是不做）。
+        raise ApiError(
+            ErrorCode.VALIDATION_ERROR,
+            "历史回填已按 PRD §1.2 禁用：不做历史回填，历史数字冻结为文档值，"
+            "账本从新项目开始累积",
+            "单项目验收用 `om accept <project>`",
+            recovery="fix-then-retry",
+            side_effects="none",
+            exit_code=2,
+        )
+
     service = _service(args)
     projects_dir = Path(service.projects_dir)
     if not projects_dir.is_dir():
@@ -978,27 +992,11 @@ def _cmd_accept(args: argparse.Namespace) -> int:
         )
     ledger = acceptance_ledger.AcceptanceLedger(projects_dir)
 
-    if getattr(args, "backfill", False):
-        if args.project:
-            raise ApiError(
-                ErrorCode.VALIDATION_ERROR,
-                "`om accept` takes either a project id or --backfill, not both",
-                "run `om accept <project>` or `om accept --backfill`",
-                recovery="fix-then-retry",
-                exit_code=2,
-            )
-        try:
-            result = acceptance_ledger.backfill(projects_dir)
-        except acceptance_ledger.LedgerCorruptError as exc:
-            raise _accept_ledger_error(exc) from exc
-        _write(result, args.json)
-        return 0
-
     if not args.project:
         raise ApiError(
             ErrorCode.VALIDATION_ERROR,
-            "`om accept` needs a project id (or --backfill)",
-            "run `om accept <project>` or `om accept --backfill`",
+            "`om accept` needs a project id",
+            "run `om accept <project>`",
             recovery="fix-then-retry",
             exit_code=2,
         )
@@ -2391,7 +2389,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--backfill",
         action="store_true",
-        help="accept every project on disk that already satisfies accepted-v1 (idempotent)",
+        help=(
+            "拒绝执行：PRD §1.2 不做历史回填（账本从新项目开始累积）。"
+            "保留此参数只为给出明确错误"
+        ),
     )
     p.add_argument(
         "--derived-from",
