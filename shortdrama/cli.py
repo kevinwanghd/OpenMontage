@@ -2140,6 +2140,10 @@ def _cmd_sampling_record(args: argparse.Namespace) -> int:
             stage=getattr(args, "stage", None),
             day=getattr(args, "day", None),
             state_dir=getattr(args, "state_dir", None),
+            approver=getattr(args, "approver", None),
+            approval_batch_id=getattr(args, "approval_batch_id", None),
+            blind_note=getattr(args, "blind_note", None),
+            review_seconds=getattr(args, "review_seconds", None),
         )
     except sampling.SamplingError as exc:
         raise _sampling_error(exc)
@@ -2158,7 +2162,7 @@ def _cmd_sampling_status(args: argparse.Namespace) -> int:
         )
     except sampling.SamplingError as exc:
         raise _sampling_error(exc)
-    _write(payload, True)
+    _write(payload, args.json)
     return 0
 
 
@@ -2720,6 +2724,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--stage", default=None,
                    help="stage (default: derived from the unit id)")
     p.add_argument("--day", default=None, help="YYYY-MM-DD (default: today, UTC)")
+    p.add_argument("--approver", default=None,
+                   help="who approved the batch the unit came from")
+    p.add_argument("--approval-batch-id", dest="approval_batch_id", default=None,
+                   help="the T15b approval batch id (e.g. batch_20261211_001)")
+    p.add_argument("--blind-note", dest="blind_note", default=None,
+                   help="blind-audit declaration; without it the record does not "
+                        "count toward the defect-rate bound or the miss-rate denominator")
+    p.add_argument("--review-seconds", dest="review_seconds", default=None,
+                   help="seconds spent reading this approval unit (no batch overhead)")
     p.add_argument("--state-dir", default=None,
                    help="sampler state dir (default: .state/sampling)")
     _add_json(p)
