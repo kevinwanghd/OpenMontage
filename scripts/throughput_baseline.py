@@ -64,7 +64,9 @@ S4 calibers (CARD-T13a, see ``docs/throughput-metrics.md``):
                           调用数 / accepted；CARD-T14 起仅作参考，不再作为验收口径
   waste_calls             编排浪费调用 = depth-0 finished 调用总数 - asset_calls
                           （asset_call = 成功、output_path 非空且本项目内首次出现的
-                          depth-0 finish）；waste / accepted 即 CARD-T14 验收口径（≤12）
+                          depth-0 finish）；headline（含 probe）仅作报告；
+                          验收口径 = production 桶的 waste / production 项目数
+                          （≤12，probe 排除；PRD v1.16）
   checkpoint_transitions  protocol (in_progress->completed,
                           awaiting_human->completed) / failure / rewrite; the
                           rewrite rate is the CARD-T13 rework metric
@@ -856,11 +858,14 @@ def build_report(
             "orchestration_waste_calls": metrics.ASSET_CALL_DEFINITION
                                         + "；waste = depth-0 finished 调用总数 - asset_calls；"
                                         "waste_calls_per_accepted = sum(waste_calls) / accepted 项目数（"
-                                        "CARD-T14 验收口径，目标 <= 12.0）；"
+                                        "headline 含 probe，仅报告，不作为验收判定）；"
+                                        "验收人口 = production（PRD v1.16）："
+                                        "production_waste_per_accepted = sum(production waste) / production 项目数"
+                                        "（CARD-T14 验收口径，目标 <= 12.0）；"
                                         "人口构成（titles_total / probe_titles / production_titles）"
-                                        "随数字一同给出，probe 会稀释 headline；"
-                                        "production_meets_target 是 production 桶的跟踪口径，"
-                                        "未达标时显式为 false",
+                                        "随数字一同给出；production 桶为空时验收不达标",
+            "acceptance_population": "production (PRD v1.16)：验收判定的人口只含 production 作品"
+                                     "（probe 排除）；headline（含 probe）仅作报告",
             "checkpoint_transitions": "protocol = in_progress->completed、awaiting_human->completed；"
                                       "failure = 目标状态为 failed；其余为 rewrite（非协议性重写）",
         },
@@ -1091,9 +1096,10 @@ def render_markdown(report: dict[str, Any], include_probes: bool) -> str:
         f"| orchestration waste calls per accepted (target <= "
         f"{waste_calls.get('target_waste_per_accepted')}) | "
         f"{fmt(waste_calls.get('waste_per_accepted'))} "
-        f"(meets target: {'yes' if waste_calls.get('meets_target') else 'no'}; "
+        f"(headline: includes probes, report only; "
+        f"headline meets target: {'yes' if waste_calls.get('headline_meets_target') else 'no'}; "
         f"headline includes {waste_calls.get('probe_titles')} probe title(s)) |",
-        f"| orchestration waste calls per accepted, production (tracking caliber) | "
+        f"| orchestration waste calls per accepted, production (acceptance = production) | "
         f"{fmt((waste_calls.get('production') or {}).get('waste_per_accepted'))} "
         f"(meets target: {'yes' if waste_calls.get('production_meets_target') else 'no'}) |",
         f"| orchestration waste calls per accepted, series / standalone | "

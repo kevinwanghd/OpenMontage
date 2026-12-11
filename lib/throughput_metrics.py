@@ -29,7 +29,9 @@ Calibers
     successful calls without an output, and successful calls that rewrote a
     path another call already produced. Waste per accepted title is what
     CARD-T14 is judged against; the total call count stays in the report as a
-    reference number.
+    reference number. The acceptance population is **production** (PRD v1.16):
+    probes are excluded from the verdict and the probe-inclusive headline is
+    reported only.
 
 协议性转换 (protocol transitions)
     Checkpoint status transitions split into *protocol* (the forward path:
@@ -390,12 +392,13 @@ def calls_per_title(
     burned by titles that never got accepted, which belongs to the failure /
     rework metrics instead.
 
-    ``waste_calls`` also carries the population composition (``titles_total``,
-    ``probe_titles``, ``production_titles``) and ``production_meets_target``:
-    a probe-heavy population dilutes the headline average, so the reader can
-    see how much of the headline is production work and whether the
-    production bucket itself is under target. The verdict set of
-    ``meets_target`` is unchanged — it stays the accepted population.
+    The acceptance population is **production** (PRD v1.16): the top-level
+    ``meets_target`` is decided by the production bucket's waste, and
+    ``acceptance_population`` names that population. A probe-heavy population
+    dilutes the headline average, so the headline number (accepted titles,
+    probes included) is kept for reporting only and carries
+    ``headline_scope: "includes_probes_report_only"``. An empty production
+    bucket is not a pass: an unmeasured caliber never reads as met.
     """
     count = len(titles)
     calls = sum(t.calls_finished for t in titles)
@@ -445,11 +448,11 @@ def calls_per_title(
         # The target of the *total* call count lives in
         # ``calls_target_reference`` only, so a reader can never pair the
         # headline total with a target and read a verdict out of it.
-        "meets_target": (
-            waste_per_accepted is not None
-            and waste_per_accepted <= TARGET_WASTE_CALLS_PER_ACCEPTED
-        ),
+        # PRD v1.16: the acceptance population is production. The headline
+        # average (accepted titles, probes included) is reported only.
+        "meets_target": production_meets_target,
         "meets_target_caliber": "orchestration_waste",
+        "acceptance_population": "production",
         "calls_target_reference": {
             "target_calls_per_accepted": TARGET_CALLS_PER_ACCEPTED,
             "calls_per_accepted": per_accepted,
@@ -469,7 +472,13 @@ def calls_per_title(
             "waste": waste,
             "waste_per_accepted": waste_per_accepted,
             "target_waste_per_accepted": TARGET_WASTE_CALLS_PER_ACCEPTED,
-            "meets_target": (
+            # The verdict follows the acceptance population (production).
+            "meets_target": production_meets_target,
+            "meets_target_population": "production",
+            # The headline number keeps the accepted population (probes
+            # included); it is reported only and never decides acceptance.
+            "headline_scope": "includes_probes_report_only",
+            "headline_meets_target": (
                 waste_per_accepted is not None
                 and waste_per_accepted <= TARGET_WASTE_CALLS_PER_ACCEPTED
             ),

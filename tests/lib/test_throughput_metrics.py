@@ -158,10 +158,44 @@ def test_probe_dilution_is_visible_in_the_population_fields() -> None:
     assert waste_calls["production_titles"] == 1
     # headline: 20 waste over 2 accepted titles -> under target
     assert waste_calls["waste_per_accepted"] == 10.0
-    assert report["meets_target"] is True
     # production: 20 waste over 1 production title -> over target
     assert waste_calls["production"]["waste_per_accepted"] == 20.0
     assert waste_calls["production_meets_target"] is False
+
+
+def test_acceptance_population_is_production() -> None:
+    """PRD v1.16: the verdict is decided on the production population."""
+    titles = [
+        _title("real", [], calls_finished=30, asset_calls=10),
+        _title("probe", [], calls_finished=5, asset_calls=5, is_probe=True),
+    ]
+    report = metrics.calls_per_title(titles, accepted_count=2)
+
+    assert report["acceptance_population"] == "production"
+    assert report["waste_calls"]["meets_target_population"] == "production"
+
+
+def test_headline_pass_does_not_rescue_a_failing_production_bucket() -> None:
+    """A probe-diluted headline is report only — the verdict is production."""
+    titles = [
+        # production title: 20 waste per title -> over the 12 target
+        _title("real", [], calls_finished=30, asset_calls=10),
+        # cheap probes dilute the headline below the target
+        _title("probe-1", [], calls_finished=5, asset_calls=5, is_probe=True),
+        _title("probe-2", [], calls_finished=5, asset_calls=5, is_probe=True),
+    ]
+    report = metrics.calls_per_title(titles, accepted_count=3)
+
+    waste_calls = report["waste_calls"]
+    # headline: 20 waste over 3 accepted titles -> under target
+    assert waste_calls["waste_per_accepted"] == 6.67
+    assert waste_calls["headline_meets_target"] is True
+    assert waste_calls["headline_scope"] == "includes_probes_report_only"
+    # production: 20 waste over 1 production title -> over target
+    assert waste_calls["production"]["waste_per_accepted"] == 20.0
+    assert waste_calls["production_meets_target"] is False
+    # the acceptance verdict follows production, not the diluted headline
+    assert report["meets_target"] is False
 
 
 def test_production_meets_target_is_true_when_production_is_under_target() -> None:
@@ -175,7 +209,7 @@ def test_production_meets_target_is_true_when_production_is_under_target() -> No
     assert waste_calls["production_titles"] == 1
     assert waste_calls["production"]["waste_per_accepted"] == 2.0
     assert waste_calls["production_meets_target"] is True
-    # the headline is still judged on the accepted population
+    # the verdict follows the production bucket
     assert report["meets_target"] is True
 
 
@@ -187,6 +221,24 @@ def test_production_bucket_without_titles_is_not_a_pass() -> None:
     waste_calls = report["waste_calls"]
     assert waste_calls["production_titles"] == 0
     assert waste_calls["production_meets_target"] is False
+    # an empty production bucket is never a pass at the top level either
+    assert report["meets_target"] is False
+    assert report["acceptance_population"] == "production"
+
+
+def test_production_under_target_passes_the_top_level_verdict() -> None:
+    titles = [
+        _title("real-1", [], calls_finished=10, asset_calls=8),
+        _title("real-2", [], calls_finished=12, asset_calls=9),
+        _title("probe", [], calls_finished=40, asset_calls=20, is_probe=True),
+    ]
+    report = metrics.calls_per_title(titles, accepted_count=3)
+
+    waste_calls = report["waste_calls"]
+    # production: (2 + 3) waste over 2 production titles -> 2.5
+    assert waste_calls["production"]["waste_per_accepted"] == 2.5
+    assert waste_calls["production_meets_target"] is True
+    assert report["meets_target"] is True
 
 
 # --- CARD-T14: orchestration waste calls ---------------------------------

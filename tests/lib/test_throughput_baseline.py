@@ -297,11 +297,17 @@ def test_asset_calls_and_orchestration_waste_are_reported(tmp_path: Path) -> Non
     assert waste["waste_per_accepted"] == 2.0
     assert waste["meets_target"] is True
     assert calls_title["meets_target"] is True
+    # PRD v1.16: the acceptance population is production
+    assert calls_title["acceptance_population"] == "production"
+    assert waste["meets_target_population"] == "production"
     # population composition travels with the headline number
     assert waste["titles_total"] == 1
     assert waste["probe_titles"] == 0
     assert waste["production_titles"] == 1
     assert waste["production_meets_target"] is True
+    # the headline number is report only
+    assert waste["headline_scope"] == "includes_probes_report_only"
+    assert waste["headline_meets_target"] is True
 
     markdown = baseline.render_markdown(report, False)
     assert "orchestration waste calls per accepted" in markdown
@@ -310,13 +316,20 @@ def test_asset_calls_and_orchestration_waste_are_reported(tmp_path: Path) -> Non
         line for line in markdown.splitlines() if "calls per accepted title" in line
     )
     assert "reference only" in reference_line
-    # the production tracking caliber has its own row
+    # the production row carries the acceptance population
     production_line = next(
         line for line in markdown.splitlines()
         if "orchestration waste calls per accepted, production" in line
     )
-    assert "tracking caliber" in production_line
+    assert "acceptance = production" in production_line
     assert "meets target: yes" in production_line
+    # the headline row is marked report-only (probes included)
+    headline_line = next(
+        line for line in markdown.splitlines()
+        if "orchestration waste calls per accepted (target" in line
+    )
+    assert "report only" in headline_line
+    assert "includes probes" in headline_line
     # the population composition is in the report next to the headline
     assert "accepted population (total / probe / production)" in markdown
 
@@ -355,20 +368,29 @@ def test_markdown_marks_a_failing_production_caliber(tmp_path: Path) -> None:
     assert waste["production_titles"] == 1
     assert waste["production"]["waste_per_accepted"] == 19.0
     assert waste["production_meets_target"] is False
+    # PRD v1.16: a probe-diluted headline never rescues a failing
+    # production bucket - the acceptance verdict is production
+    assert waste["headline_meets_target"] is True
+    assert waste["headline_scope"] == "includes_probes_report_only"
+    assert report["calls_per_title"]["meets_target"] is False
+    assert report["calls_per_title"]["acceptance_population"] == "production"
 
     markdown = baseline.render_markdown(report, False)
     production_line = next(
         line for line in markdown.splitlines()
         if "orchestration waste calls per accepted, production" in line
     )
+    assert "acceptance = production" in production_line
     assert "meets target: no" in production_line
     assert "19.0" in production_line
-    # the headline row states how many probe titles it contains
+    # the headline row states how many probe titles it contains and that it
+    # is report only
     headline_line = next(
         line for line in markdown.splitlines()
         if "orchestration waste calls per accepted (target" in line
     )
     assert "headline includes 1 probe title(s)" in headline_line
+    assert "report only" in headline_line
 
 
 def test_a_caliber_uses_the_ledger_window(tmp_path: Path) -> None:
