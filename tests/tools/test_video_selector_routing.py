@@ -321,3 +321,115 @@ def test_ark_local_reference_routes_without_fal_upload(rankings, monkeypatch, tm
     assert "image_url" not in ark.last_execute_inputs
     assert result.data["selected_tool"] == "seedance_ark"
     assert result.data["selected_provider"] == "ark"
+
+
+# ---------------------------------------------------------------------------
+# P1-10 — a frozen lock that is ignored must leave a decision_log entry
+# ---------------------------------------------------------------------------
+
+def _write_failures(project, provider: str, tool: str, count: int = 3) -> None:
+    """Write `count` consecutive failures for `provider` into the project."""
+    from datetime import datetime, timedelta, timezone
+    import json
+
+    base = datetime.now(timezone.utc) - timedelta(minutes=count)
+    rows = []
+    for index in range(count):
+        rows.append(json.dumps({
+            "ts": (base + timedelta(seconds=index)).isoformat(),
+            "tool": tool,
+            "provider": provider,
+            "event": "finish",
+            "success_state": "failed",
+        }))
+    (project / "events.jsonl").write_text("\n".join(rows) + "\n", encoding="utf-8")
+
+
+def _decision_entries(project):
+    path = project / "decision_log.jsonl"
+    if not path.exists():
+        return []
+    import json
+
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
+
+
+def test_ignored_lock_records_the_provider_switch(tmp_path, monkeypatch, rankings):
+    """A frozen t2v tool asked for i2v is ignored — the swap must be logged."""
+    project = tmp_path / "proj"
+    project.mkdir()
+    monkeypatch.setattr("lib.events.infer_project_dir", lambda inputs: project)
+
+    t2v_only = _StubTool("t2v_only_video", "badprov", supports_image_to_video=False)
+    i2v = _StubTool("i2v_video", "goodprov")
+    rankings.extend([
+        _ScoreStub("t2v_only_video", "badprov", 0.95),
+        _ScoreStub("i2v_video", "goodprov", 0.80),
+    ])
+
+    tool, _ = VideoSelector()._select_best_tool(
+        {"operation": "image_to_video", "_locked_tool": "t2v_only_video"},
+        [t2v_only, i2v],
+        {},
+    )
+    assert tool.name == "i2v_video"
+
+    entries = [e for e in _decision_entries(project) if "selection lock ignored" in e["reason"]]
+    assert len(entries) == 1
+    entry = entries[0]
+    assert entry["category"] == "provider_selection"
+    assert entry["subject"] == "video_generation"
+    assert entry["decision"] == "i2v_video"
+    assert "unsupported operation" in entry["reason"]
+    locked_alt = [a for a in entry["alternatives"] if a["option_id"] == "t2v_only_video"]
+    assert locked_alt and locked_alt[0]["label"] == "badprov"
+    assert "unsupported operation" in locked_alt[0]["reason"]
+
+
+def test_demoted_provider_lock_ignored_records_the_provider_switch(tmp_path, monkeypatch, rankings):
+    """A frozen tool whose provider is circuit-broken is ignored — and logged."""
+    project = tmp_path / "proj"
+    project.mkdir()
+    _write_failures(project, provider="badprov", tool="locked_video")
+    monkeypatch.setattr("lib.events.infer_project_dir", lambda inputs: project)
+
+    locked = _StubTool("locked_video", "badprov")
+    other = _StubTool("other_video", "goodprov")
+    rankings.extend([
+        _ScoreStub("locked_video", "badprov", 0.95),
+        _ScoreStub("other_video", "goodprov", 0.50),
+    ])
+
+    tool, _ = VideoSelector()._select_best_tool(
+        {"operation": "image_to_video", "_locked_tool": "locked_video"},
+        [locked, other],
+        {},
+    )
+    assert tool.name == "other_video"
+
+    entries = [e for e in _decision_entries(project) if "selection lock ignored" in e["reason"]]
+    assert len(entries) == 1
+    assert "provider demoted" in entries[0]["reason"]
+    assert entries[0]["decision"] == "other_video"
+
+
+def test_honored_lock_writes_no_decision(tmp_path, monkeypatch, rankings):
+    """When the lock is honoured there is nothing to log."""
+    project = tmp_path / "proj"
+    project.mkdir()
+    monkeypatch.setattr("lib.events.infer_project_dir", lambda inputs: project)
+
+    locked = _StubTool("locked_video", "goodprov")
+    other = _StubTool("other_video", "otherprov")
+    rankings.extend([
+        _ScoreStub("other_video", "otherprov", 0.95),
+        _ScoreStub("locked_video", "goodprov", 0.50),
+    ])
+
+    tool, _ = VideoSelector()._select_best_tool(
+        {"operation": "image_to_video", "_locked_tool": "locked_video"},
+        [locked, other],
+        {},
+    )
+    assert tool.name == "locked_video"
+    assert _decision_entries(project) == []
