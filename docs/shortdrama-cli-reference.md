@@ -57,6 +57,9 @@ om demo             --real --approve-live --budget-usd BUDGET [--profile PROFILE
                     [--stop-after STAGE] [--start-at STAGE] [--without-keyframes]
                     [--max-item-cost-cny CNY] [--dry-run-cost] [--json]
 om checkpoint approve --project P --stage STAGE [--note TEXT] [--json]
+om checkpoint approve --batch BATCH_ID [--state-dir DIR] [--json]
+om batch create     --stage STAGE --items p1:stage,p2:stage --approver WHO
+                    [--batch-id ID] [--state-dir DIR] [--json]
 om ledger reconcile --project P --episode E --entry-id ID --state free|billed [--note TEXT] [--json]
 om accept          [project] [--backfill] [--derived-from PLAN_ID] [--json]
 om qa               --project P [--stage S] [--episode E] [--json]
@@ -490,11 +493,47 @@ om demo --mock --json
 ## 17. `om checkpoint approve`
 
 ```
-usage: om checkpoint approve [-h] --project PROJECT --stage STAGE [--note NOTE] [--json]
+usage: om checkpoint approve [-h] [--project PROJECT] [--stage STAGE] [--batch BATCH_ID]
+                             [--state-dir STATE_DIR] [--note NOTE] [--json]
 ```
 
 把生成阶段写下的 `awaiting_human` 检查点推进为 `completed` + `human_approved=True`。
 用于自动审片通过后由 agent 推进，不需要人工逐项确认。
+
+`--batch` 与 `--project/--stage` **互斥**：批量批准只给 `--batch`（不需要
+`--project/--stage`），单条批准必须同时给 `--project` 和 `--stage`（缺任一即报
+`VALIDATION_ERROR`，退出码 2）。
+
+### `om checkpoint approve --batch`（批量批准，T15b）
+
+一次人工决定批准同一 stage 的多个检查点（1-5 个）。先由 `om batch create` 声明批次，
+再由 `om checkpoint approve --batch <batch_id>` 应用：
+
+- 写入前先**只读预检**全部条目（检查点存在、stage 匹配、可读、schema 合法）；
+- 全部预检通过后逐个写入 `completed` + `human_approved=True` + `approval_ref`；
+- 任一写入失败 → 回滚本批次已写文件到写入前内容并报错（**不允许部分成功**）；
+- 成功后向批次首个项目追加 `category: "batch_approval"` 的 `decision_log` 条目；
+- 重复提交同一批次是幂等 no-op；同 `batch_id` 不同内容直接拒绝；
+- **人类守卫**：`OM_FACTORY_CONTEXT` 存在时（工厂/守护进程上下文）一律拒绝。
+
+```powershell
+om batch create --stage shot_gen --items ep01:shot_gen,ep02:shot_gen --approver kevin --json
+om checkpoint approve --batch batch-1a2b3c4d5e6f --json
+```
+
+## 17.1 `om batch create`
+
+```
+usage: om batch create [-h] --stage STAGE --items ITEMS --approver APPROVER
+                       [--batch-id BATCH_ID] [--state-dir STATE_DIR] [--json]
+```
+
+声明一个批次清单（`{batch_id, stage, items[], approver, created_at}`），存放在
+`.state/approvals/<batch_id>.json`。校验：1-5 个条目、条目唯一、所有条目同一 stage
+（条目格式 `<project_id>:<stage>`）、approver 非空。同 `batch_id` 重复声明是幂等 no-op；
+同 `batch_id` 不同内容拒绝。
+
+**人类守卫**：`OM_FACTORY_CONTEXT` 存在时（工厂/守护进程上下文）一律拒绝。
 
 ## 18. `om ledger reconcile`
 
@@ -672,6 +711,11 @@ usage: om factory [-h] [--interval SECONDS] [--watch-checkpoints] [--once]
 om factory --interval 60 --json
 om --projects-dir ./projects factory --watch-checkpoints --json
 ```
+
+**人类守卫（T15b）**：本命令入口会把 `OM_FACTORY_CONTEXT=1` 写入**进程环境**
+（因此本次运行派生的子进程也继承），用于禁止守护进程代替人做批量批准
+（`om batch create` / `om checkpoint approve --batch` 在该变量存在时一律拒绝）。
+`om agent-run --watch` 同样在入口设置该变量。
 
 ## 23. `om agent-run --watch`（CARD-T09 唤醒消费端）
 

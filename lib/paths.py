@@ -22,3 +22,11 @@ PROJECTS_DIR = Path(os.environ.get("OPENMONTAGE_PROJECTS_DIR") or (REPO_ROOT / "
 FACTORY_STATE_DIR = Path(
     os.environ.get("OPENMONTAGE_FACTORY_STATE_DIR") or (REPO_ROOT / ".state" / "factory")
 )
+
+# Batch approval manifests (T15b): one file per batch under
+# .state/approvals/<batch_id>.json. Repository state, not a production project
+# -- the Backlot board watches PROJECTS_DIR and would list the manifest as a
+# project.
+APPROVALS_STATE_DIR = Path(
+    os.environ.get("OPENMONTAGE_APPROVALS_STATE_DIR") or (REPO_ROOT / ".state" / "approvals")
+)

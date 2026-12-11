@@ -1421,8 +1421,24 @@ def _print_wake(event: Any, key: str, as_json: bool) -> None:
     sys.stdout.flush()
 
 
+def _mark_factory_context() -> None:
+    """Mark this process as a factory/daemon run (T15b human guard).
+
+    :func:`lib.batch_approval.assert_human_caller` refuses a batch approval
+    while ``OM_FACTORY_CONTEXT`` is set. The mark has to be process-level, not
+    a parameter: every subprocess this factory run starts inherits it, so a
+    daemon cannot approve a batch through a child process.
+    """
+    from lib.batch_approval import FACTORY_CONTEXT_ENV
+
+    os.environ[FACTORY_CONTEXT_ENV] = "1"
+
+
 def _cmd_factory(args: argparse.Namespace) -> int:
     """Emit wake events. The clock wakes the agent; it never advances a stage."""
+    # A factory run is not a human: mark the process before anything else so
+    # the human-approval guard (T15b) is live for this run and its children.
+    _mark_factory_context()
     from lib.factory_events import (
         REASON_CHECKPOINT_CHANGED,
         REASON_INTERVAL,
@@ -1521,6 +1537,9 @@ def _cmd_factory(args: argparse.Namespace) -> int:
 
 def _cmd_agent_run(args: argparse.Namespace) -> int:
     """Consume wake events; one idempotency key authorises at most one advance."""
+    # The consumer is the daemon side of the factory: same human-approval
+    # guard as the emitter (T15b).
+    _mark_factory_context()
     from lib.factory_consumer import consume_events, load_offset, offset_path
 
     if not args.watch:
@@ -1600,6 +1619,27 @@ def _cmd_qa(args: argparse.Namespace) -> int:
 
 def _cmd_checkpoint_approve(args: argparse.Namespace) -> int:
     """Promote an awaiting_human checkpoint after a human reviewed its files."""
+    if getattr(args, "batch", None):
+        if args.project or args.stage:
+            raise ApiError(
+                ErrorCode.VALIDATION_ERROR,
+                "`om checkpoint approve` takes --batch or --project/--stage, "
+                "not both",
+                "drop --project/--stage to approve a batch, or drop --batch to "
+                "approve one checkpoint",
+                recovery="fix-then-retry",
+                exit_code=2,
+            )
+        return _cmd_checkpoint_approve_batch(args)
+    if not args.project or not args.stage:
+        raise ApiError(
+            ErrorCode.VALIDATION_ERROR,
+            "`om checkpoint approve` needs --project and --stage, or --batch",
+            "approve one checkpoint with --project/--stage, or a whole batch "
+            "with --batch <batch_id>",
+            recovery="fix-then-retry",
+            exit_code=2,
+        )
     service = _service(args)
     stage = args.stage
     checkpoint = read_checkpoint(service.projects_dir, args.project, stage)
@@ -1636,6 +1676,84 @@ def _cmd_checkpoint_approve(args: argparse.Namespace) -> int:
          "human_approved": True, "checkpoint": str(path)},
         args.json,
     )
+    return 0
+
+
+def _cmd_batch_create(args: argparse.Namespace) -> int:
+    """Declare a batch approval (T15b): one human decision, up to five gates."""
+    from lib.batch_approval import BatchApprovalError, create_batch
+
+    items = [part.strip() for part in (args.items or "").split(",") if part.strip()]
+    state_dir = Path(args.state_dir) if getattr(args, "state_dir", None) else None
+    try:
+        manifest = create_batch(
+            args.stage,
+            items,
+            args.approver,
+            batch_id=getattr(args, "batch_id", None),
+            state_dir=state_dir,
+        )
+    except BatchApprovalError as exc:
+        raise ApiError(
+            ErrorCode.VALIDATION_ERROR,
+            str(exc),
+            "fix the batch arguments (1-5 items of '<project_id>:<stage>', one "
+            "stage, a non-empty approver) and retry",
+            recovery="fix-then-retry",
+            exit_code=2,
+        ) from exc
+    _write(
+        {
+            "batch_id": manifest["batch_id"],
+            "stage": manifest["stage"],
+            "items": manifest["items"],
+            "approver": manifest["approver"],
+            "created_at": manifest["created_at"],
+            "status": "created",
+        },
+        args.json,
+    )
+    return 0
+
+
+def _cmd_checkpoint_approve_batch(args: argparse.Namespace) -> int:
+    """Approve every checkpoint of a batch (T15b)."""
+    from lib.batch_approval import (
+        BatchApprovalError,
+        RollbackIncompleteError,
+        approve_batch,
+    )
+
+    service = _service(args)
+    state_dir = Path(args.state_dir) if getattr(args, "state_dir", None) else None
+    try:
+        result = approve_batch(
+            args.batch,
+            service.projects_dir,
+            state_dir=state_dir,
+            note=args.note,
+        )
+    except RollbackIncompleteError as exc:
+        # The batch could not be undone: some checkpoints still hold the batch
+        # write. That is a partial state, not a usage error.
+        raise ApiError(
+            ErrorCode.INTERNAL_ERROR,
+            str(exc),
+            "repair the named checkpoints by hand before re-running the batch",
+            recovery="ask-human",
+            side_effects="partial",
+            exit_code=1,
+        ) from exc
+    except BatchApprovalError as exc:
+        raise ApiError(
+            ErrorCode.VALIDATION_ERROR,
+            str(exc),
+            "fix the batch (create it with `om batch create`, then approve it "
+            "from a human shell)",
+            recovery="fix-then-retry",
+            exit_code=2,
+        ) from exc
+    _write(result, args.json)
     return 0
 
 
@@ -2207,11 +2325,33 @@ def build_parser() -> argparse.ArgumentParser:
     p = checkpoint_sub.add_parser(
         "approve", help="promote an awaiting_human checkpoint to completed"
     )
-    p.add_argument("--project", required=True)
-    p.add_argument("--stage", required=True)
+    p.add_argument("--project", default=None)
+    p.add_argument("--stage", default=None)
+    p.add_argument("--batch", default=None,
+                   help="approve a whole batch created by `om batch create`")
+    p.add_argument("--state-dir", default=None,
+                   help="batch manifest directory (default: .state/approvals)")
     p.add_argument("--note", default=None, help="what the reviewer checked")
     _add_json(p)
     p.set_defaults(func=_cmd_checkpoint_approve)
+
+    batch = commands.add_parser(
+        "batch", help="batch approval of stage checkpoints (T15b)"
+    )
+    batch_sub = batch.add_subparsers(dest="batch_command", required=True)
+    p = batch_sub.add_parser(
+        "create", help="declare a batch of checkpoints one human approves at once"
+    )
+    p.add_argument("--stage", required=True, help="stage every item belongs to")
+    p.add_argument("--items", required=True,
+                   help="comma-separated '<project_id>:<stage>' items (1-5)")
+    p.add_argument("--approver", required=True, help="who approves the batch")
+    p.add_argument("--batch-id", dest="batch_id", default=None,
+                   help="batch id (default: generated)")
+    p.add_argument("--state-dir", default=None,
+                   help="batch manifest directory (default: .state/approvals)")
+    _add_json(p)
+    p.set_defaults(func=_cmd_batch_create)
 
     qa_parser = commands.add_parser(
         "qa", help="run the deterministic review gate for a project/stage"
