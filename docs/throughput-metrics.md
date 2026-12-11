@@ -164,6 +164,69 @@ the current checkpoint of each stage. `in_progress` refreshes are never
 archived (they are progress heartbeats, not versions), so a stage's sequence
 is its real version history.
 
+## 封顶算式 (CARD-T20) — PRD §3.5
+
+`T = C × u × 24 / A`，`capped = (T < 14)`。基线脚本每次运行都算，并把四个量
+与判定**写在报告里**（`cap` 段 + markdown 顶部的「封顶算式」段），不是只进日志。
+
+| field | meaning |
+|---|---|
+| `cap.C` | 并发会话数，**配置值**（`--concurrency`，默认 4 = PRD §3.4 的目标配置） |
+| `cap.u` | 单会话活跃比例，**假设值**（不是实测值） |
+| `cap.u_measured_union` | 实测并集利用率，**诊断值**，不进主模型 |
+| `cap.A` | 每部串行墙钟工时，**求和口径**（`a_caliber.within_window.sum_hours_per_accepted`） |
+| `cap.T` | `C × u × 24 / A`，单位 accepted/天 |
+| `cap.capped` | `T < 14` 的布尔位 |
+| `cap.window` | C/u/A 取自的窗口（账本窗优先，无账本时用事件窗，与 `canonical_window` 一致） |
+| `cap.suggested_target` | 建议新目标（PRD §3.3 的 `min(agent 墙钟, 人工容量, 配额容量)`） |
+| `cap.suggested_human_capacity` | 人审容量上限（H=2 h/天、r=1 min、批 5、批次开销 2 min；5 门 17.14 部/天、9 门 9.23 集/天） |
+| `cap.suggested_quota_note` | 配额容量为什么取 null（基线不测配额/余额） |
+
+**u 的折算**：基线只测得到并集利用率 `U_union`（跨会话合并），而 PRD §3.1 说
+`U_union = 1 − (1 − u)^C`——C > 1 时并集量**不等于**单会话量 u。按「各会话均匀
+活跃」假设反解得 `u = 1 − (1 − U_union)^(1/C)`；C=1 时退化为 `u = U_union`，所以
+PRD §3.1 的基线校验（C=1、u=2.63%、A=1.611 → **0.392 accepted/天**）可以原样
+复现（`tests/lib/test_throughput_baseline.py::test_cap_formula_reproduces_the_prd_calibration`）。
+报告里 `u` 始终标成**假设值**，并集值单独标成**诊断值**——两者不得混说。
+
+**窗口一致性**：C/u/A 必须来自同一个窗口。账本存在时用账本窗（并集利用率与 A 都
+裁剪到账本窗），无账本时用事件窗（此时 A 的窗口裁剪是恒等，等于未裁剪的求和口径）。
+`cap.window.basis` 写明用的是哪个窗。
+
+**修订建议账本**：`capped = true` 时向 `.state/cap/revisions.jsonl` 追加一条**建议**
+（`ts, C, u, A, T, capped, window, suggested_target, suggested_human_capacity,
+suggested_quota_note` + 可追溯字段）。同一 `(C, u, A, T, window)` 重复运行**不重复
+追加**。这条记录是建议的账本，**不是授权**：目标变更须用户拍板并以
+`decision_log`（`category: throughput_target`）落账，脚本永远不改目标值。
+
+## 按流水线分列 (PRD §9.6-3)
+
+`pipeline_split` 把 accepted/天按流水线分开列，**不得相加冒充 14/天**：
+
+| bucket | pipelines | gates |
+|---|---|---|
+| 5 门 | `cinematic` + `animated-explainer` | 5 |
+| short-drama | `short-drama` | 9 |
+| 其他 | 其余（如 `animation`） | — |
+
+`pipeline_split.totals` 是合计，`pipeline_split.totals_note` 写明「合计值，勿当作
+14/天 目标的达成度」；报告顶部的 `accepted / day` 行也紧邻同一句提示。14/天 的分子
+只含 5 门流水线（PRD §9.6-1）。
+
+## 工具工时两口径 (PRD §6.1 口径钉死)
+
+`tool_hours_calibers` 同时输出两个数，字段名自带口径：
+
+| field | meaning |
+|---|---|
+| `tool_ok_hours_per_accepted_full` | **验收口径**：全部项目（含失败与在制）的成功工具工时 ÷ accepted（基线 0.705 h） |
+| `tool_ok_hours_per_accepted_accepted_only` | **仅参考**：仅 accepted 项目自身的成功工具工时 ÷ accepted（基线 0.38 h） |
+| `tool_ok_hours_total_all_projects` / `tool_ok_hours_total_accepted_only` | 两个口径的分子（小时） |
+| `accepted_denominator` | 两个口径共用的分母（报告顶部的 accepted 计数） |
+
+accepted-only 口径把失败项目与探测项目的工具消耗排除在外，改口径即达标，所以它
+**只能作参考**，验收只看全量口径。
+
 ## Frozen identifiers
 
 CARD-T13a changes no frozen identifier: `accepted-v1` (the accepted

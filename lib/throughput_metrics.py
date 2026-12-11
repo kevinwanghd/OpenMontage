@@ -227,6 +227,26 @@ def _clip_spans(
     return clipped
 
 
+def union_utilization(
+    spans: Iterable[tuple[datetime, datetime]],
+    window: Optional[tuple[datetime, datetime]],
+) -> Optional[float]:
+    """并集利用率：窗口内被会话占用的时间占窗口的比例。
+
+    The spans are clipped to the window first, so the number always speaks
+    about *one* window (the ledger window when a ledger exists, the event
+    window otherwise). Mixing a window-scoped utilization with a
+    window-less A is how a capacity formula starts lying.
+    """
+    if not window or window[0] is None or window[1] is None:
+        return None
+    seconds = (window[1] - window[0]).total_seconds()
+    if seconds <= 0:
+        return None
+    clipped = _clip_spans(spans, window)
+    return span_seconds(clipped) / seconds
+
+
 def _percentile(values: list[float], quantile: float) -> Optional[float]:
     """Nearest-rank percentile; ``None`` for an empty sample."""
     if not values:

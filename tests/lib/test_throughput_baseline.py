@@ -11,6 +11,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
@@ -39,10 +41,10 @@ def _event(path: Path, rows: list[dict]) -> None:
             handle.write(json.dumps(row) + "\n")
 
 
-def _project(tmp_path: Path, name: str = "demo") -> Path:
+def _project(tmp_path: Path, name: str = "demo", pipeline: str = "animated-explainer") -> Path:
     project = tmp_path / name
     project.mkdir()
-    _write(project / "project.json", {"project_id": name, "pipeline_type": "animated-explainer"})
+    _write(project / "project.json", {"project_id": name, "pipeline_type": pipeline})
     (project / "renders").mkdir()
     (project / "renders" / "final.mp4").write_bytes(b"x" * 100)
     _write(project / "checkpoint_compose.json", {"stage": "compose", "status": "completed"})
@@ -514,3 +516,265 @@ def test_report_never_recommends_backfill(tmp_path: Path, capsys) -> None:
     assert "accept --backfill" not in captured.out
     assert "accept --backfill" not in captured.err
     assert "PRD §1.2" in captured.err
+
+
+# --- CARD-T20: the cap formula (PRD §3.5) ---------------------------------
+
+def test_cap_formula_reproduces_the_prd_calibration() -> None:
+    """PRD §3.1's own check must come out of the implementation.
+
+    C=1, u=2.63%, A=1.611 h -> T = 1 × 0.0263 × 24 / 1.611 = 0.392 accepted/day.
+    A formula that cannot reproduce its own baseline is not the PRD formula.
+    """
+    from lib import throughput_cap as cap
+
+    verdict = cap.cap_verdict(
+        concurrency=1,
+        u_measured_union=0.0263,
+        a_sum_hours=1.611,
+        window="event:calibration",
+    )
+    # C=1: the fold is the identity, so u is the measured union value
+    assert verdict["u"] == 0.0263
+    assert verdict["u_source"] == "fold_from_union_uniform_sessions"
+    assert round(verdict["T"], 3) == 0.392
+    assert verdict["capped"] is True
+    assert verdict["target_per_day"] == 14.0
+
+
+def test_u_fold_turns_the_union_value_into_a_single_session_ratio() -> None:
+    """u must not be the union value at C > 1 (PRD §3.1)."""
+    from lib import throughput_cap as cap
+
+    folded = cap.fold_union_utilization(0.0263, 4)
+    assert folded < 0.0263
+    assert folded == pytest.approx(1.0 - (1.0 - 0.0263) ** 0.25, abs=1e-12)
+    # C=1 is the identity
+    assert cap.fold_union_utilization(0.0263, 1) == 0.0263
+
+
+def _two_day_fixture(tmp_path: Path) -> None:
+    """Two accepted titles, one 10-minute session each, one day apart.
+
+    The window spans both days, so the union utilization is well below 100%
+    (a single title alone would fill its own window and read as 100%).
+    """
+    for name, day in (("title-a", 1), ("title-b", 2)):
+        project = _project(tmp_path, name)
+        _event(
+            project / "events.jsonl",
+            [
+                {"ts": f"2026-12-0{day}T00:00:00+00:00", "event": "start", "tool": "t"},
+                {"ts": f"2026-12-0{day}T00:10:00+00:00", "event": "finish", "tool": "t",
+                 "success": True, "duration_s": 600},
+            ],
+        )
+
+
+def test_report_exposes_the_cap_formula(tmp_path: Path) -> None:
+    """The four quantities and the verdict are in the report, not only in logs."""
+    _two_day_fixture(tmp_path)
+    report = baseline.build_report(tmp_path, 30, ())
+    cap_block = report["cap"]
+
+    assert cap_block["formula"] == "T = C × u × 24 / A ; capped = (T < 14)"
+    assert cap_block["C"] == 4  # PRD §3.4 target configuration
+    assert cap_block["C_source"] == "config"
+    # A = sum caliber: one 10-minute session per accepted title
+    assert cap_block["A"] == pytest.approx(10 / 60.0, abs=1e-4)
+    assert cap_block["A_caliber"].startswith("sum")
+    # u: the union utilization of the window (20 min of work in 24 h 10 min)
+    assert cap_block["u_measured_union"] == pytest.approx(1200 / 87000.0, abs=1e-6)
+    assert cap_block["u"] == pytest.approx(
+        1.0 - (1.0 - 1200 / 87000.0) ** 0.25, abs=1e-6
+    )
+    assert cap_block["u"] < cap_block["u_measured_union"]
+    assert cap_block["u_source"] == "fold_from_union_uniform_sessions"
+    assert cap_block["T"] == round(cap_block["C"] * cap_block["u"] * 24 / cap_block["A"], 4)
+    assert cap_block["capped"] is True
+    # C/u/A all come from the same window
+    assert cap_block["window"]["basis"] == "event"
+    assert cap_block["window"]["id"].startswith("event:")
+
+    markdown = baseline.render_markdown(report, False)
+    assert "封顶算式" in markdown
+    assert "需重新封顶" in markdown
+    assert "capped = (T < 14)" in markdown
+    assert "目标变更需用户拍板" in markdown
+
+
+def test_human_capacity_follows_the_prd_formulas() -> None:
+    """PRD §5 / §9.5 / §9.6: 5 gates = 7 min per title, 9 gates = 13 min."""
+    from lib import throughput_cap as cap
+
+    five = cap.human_capacity(cap.GATES_FIVE)
+    assert five["minutes_per_title"] == 7.0
+    assert five["capacity_per_day"] == 17.14  # 120 min / 7 min
+    nine = cap.human_capacity(cap.GATES_NINE)
+    assert nine["minutes_per_title"] == 13.0  # 9×1 + ceil(9/5)×2
+    assert nine["capacity_per_day"] == 9.23  # 120 min / 13 min
+
+
+def test_capped_run_appends_one_revision_and_is_idempotent(
+    tmp_path: Path, capsys
+) -> None:
+    """CARD-T20: capped=true appends a suggestion; the same run twice does not."""
+    projects = tmp_path / "projects"
+    projects.mkdir()
+    _two_day_fixture(projects)
+    revisions = tmp_path / "cap" / "revisions.jsonl"
+
+    argv = [
+        "--projects-dir", str(projects),
+        "--revisions-out", str(revisions),
+    ]
+    assert baseline.main(argv) == 0
+    capsys.readouterr()
+
+    lines = [line for line in revisions.read_text(encoding="utf-8").splitlines() if line]
+    assert len(lines) == 1
+    record = json.loads(lines[0])
+    for field in (
+        "ts", "C", "u", "A", "T", "capped", "window",
+        "suggested_target", "suggested_human_capacity", "suggested_quota_note",
+    ):
+        assert field in record
+    assert record["capped"] is True
+    assert record["C"] == 4
+    assert record["suggested_human_capacity"] == 17.14
+    assert "配额" in record["suggested_quota_note"]
+
+    # same inputs again -> no second record (J6 idempotency)
+    assert baseline.main(argv) == 0
+    capsys.readouterr()
+    lines = [line for line in revisions.read_text(encoding="utf-8").splitlines() if line]
+    assert len(lines) == 1
+
+
+def test_uncapped_run_appends_no_revision(tmp_path: Path, capsys) -> None:
+    """capped=false -> the ledger stays empty (CARD-T20 acceptance 3)."""
+    projects = tmp_path / "projects"
+    projects.mkdir()
+    _two_day_fixture(projects)
+    revisions = tmp_path / "cap" / "revisions.jsonl"
+
+    assert baseline.main([
+        "--projects-dir", str(projects),
+        "--revisions-out", str(revisions),
+        "--session-utilization", "0.5",
+    ]) == 0
+    capsys.readouterr()
+    # 4 × 0.5 × 24 / 1.0 = 48 accepted/day -> not capped
+    assert not revisions.exists()
+
+
+def test_revision_ledger_is_append_only_and_outside_projects(tmp_path: Path) -> None:
+    """The suggestion ledger lives in .state/, never inside projects/."""
+    from lib import throughput_cap as cap
+
+    target = tmp_path / ".state" / "cap" / "revisions.jsonl"
+    record = {
+        "ts": "2026-12-11T00:00:00+00:00",
+        "C": 4, "u": 0.02, "A": 1.0, "T": 1.9, "capped": True, "window": "event:x",
+        "suggested_target": 1.9, "suggested_human_capacity": 17.14,
+        "suggested_quota_note": "n/a",
+        "dedupe_key": "abc123",
+    }
+    first = cap.record_revision(target, record)
+    assert first["appended"] is True
+    second = cap.record_revision(target, record)
+    assert second["appended"] is False
+    assert second["reason"].startswith("duplicate")
+    assert len(target.read_text(encoding="utf-8").strip().splitlines()) == 1
+
+
+def test_default_revisions_path_is_under_state() -> None:
+    from lib import throughput_cap as cap
+
+    path = cap.default_revisions_path()
+    assert path.name == "revisions.jsonl"
+    assert path.parent.name == "cap"
+    assert path.parent.parent.name == ".state"
+
+
+# --- CARD-T18 / S2: report calibers ---------------------------------------
+
+def test_pipeline_split_separates_five_gate_and_short_drama(tmp_path: Path) -> None:
+    """PRD §9.6-3: the 5-gate and short-drama rows never merge into 14/day."""
+    cinematic = _project(tmp_path, "film", pipeline="cinematic")
+    explainer = _project(tmp_path, "explainer", pipeline="animated-explainer")
+    drama = _project(tmp_path, "drama", pipeline="short-drama")
+    other = _project(tmp_path, "motion", pipeline="animation")
+    for project in (cinematic, explainer, drama, other):
+        _event(
+            project / "events.jsonl",
+            [
+                {"ts": "2026-12-01T00:00:00+00:00", "event": "start", "tool": "t"},
+                {"ts": "2026-12-01T00:10:00+00:00", "event": "finish", "tool": "t",
+                 "success": True, "duration_s": 600},
+            ],
+        )
+
+    report = baseline.build_report(tmp_path, 30, ())
+    split = report["pipeline_split"]
+    buckets = {bucket["label"]: bucket for bucket in split["buckets"]}
+
+    five = buckets["5 门（cinematic + animated-explainer）"]
+    assert five["accepted"] == 2
+    assert five["gates"] == 5
+    drama_bucket = buckets["short-drama（9 门）"]
+    assert drama_bucket["accepted"] == 1
+    assert drama_bucket["gates"] == 9
+    other_bucket = buckets["其他流水线"]
+    assert other_bucket["accepted"] == 1
+
+    # the totals are a sum, and they say so
+    assert split["totals"]["accepted"] == 4
+    assert "勿当作 14/天" in split["totals_note"]
+
+    markdown = baseline.render_markdown(report, False)
+    assert "按流水线分列" in markdown
+    assert "5 门（cinematic + animated-explainer）" in markdown
+    assert "short-drama（9 门）" in markdown
+    assert "合计值，勿当作 14/天 目标的达成度" in markdown
+
+
+def test_tool_hours_calibers_report_full_and_accepted_only(tmp_path: Path) -> None:
+    """PRD §6.1: the full caliber is the acceptance caliber, both are shown."""
+    accepted = _project(tmp_path, "accepted-title")
+    failed = _project(tmp_path, "failed-title")
+    _write(
+        failed / "checkpoint_publish.json",
+        {"stage": "publish", "status": "completed", "human_approved": False},
+    )
+    for project in (accepted, failed):
+        _event(
+            project / "events.jsonl",
+            [
+                {"ts": "2026-12-01T00:00:00+00:00", "event": "start", "tool": "t"},
+                {"ts": "2026-12-01T00:10:00+00:00", "event": "finish", "tool": "t",
+                 "success": True, "duration_s": 3600},
+            ],
+        )
+
+    report = baseline.build_report(tmp_path, 30, ())
+    calibers = report["tool_hours_calibers"]
+
+    assert calibers["acceptance_caliber"] == "full"
+    assert calibers["accepted_denominator"] == 1
+    # full caliber counts the failed title's tool time too
+    assert calibers["tool_ok_hours_total_all_projects"] == 2.0
+    assert calibers["tool_ok_hours_total_accepted_only"] == 1.0
+    assert calibers["tool_ok_hours_per_accepted_full"] == 2.0
+    assert calibers["tool_ok_hours_per_accepted_accepted_only"] == 1.0
+    assert "验收口径" in calibers["definition_full"]
+    assert "仅参考" in calibers["definition_accepted_only"]
+
+    definitions = json.dumps(report["definitions"], ensure_ascii=False)
+    assert "tool_ok_hours_per_accepted_full" in definitions
+    assert "tool_ok_hours_per_accepted_accepted_only" in definitions
+
+    markdown = baseline.render_markdown(report, False)
+    assert "工具工时两口径" in markdown
+    assert "tool_ok_hours_per_accepted_full" in markdown
+    assert "tool_ok_hours_per_accepted_accepted_only" in markdown
