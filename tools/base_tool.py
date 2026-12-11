@@ -447,14 +447,17 @@ def _fixed_cost_applies(
         # task, a free queue).
         return False
     success = _success_flag(getattr(result, "success", None))
+    units = _charge_units(result)
     if success is True:
-        units = _charge_units(result)
         if units is not None:
             # The tool priced the call in its own unit: that number decides
             # (0 = the membership's free queue).
             return units > 0
         # cost is None -> a real charge with an unknown price.
         return cost is None
+    if units is not None and units <= 0:
+        # The task that was created cost nothing (a membership's free queue).
+        return False
     if _NOT_SUBMITTED_RE.search(error_text or ""):
         return False
     # A failed call is charged only with evidence that the provider accepted

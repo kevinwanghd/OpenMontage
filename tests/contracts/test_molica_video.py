@@ -1446,6 +1446,9 @@ class TestAPaidRunIsNeverLost:
         assert not result.success
         assert result.data["video_id"] == "paid-task-1"
         assert result.data["resumable"] is True
+        # The standard queue is free, so the paid-task id must also carry its
+        # price: the cost ledger needs it to know the run spent nothing.
+        assert result.data["credits_required"] == 0
         assert "paid-task-1" in result.error
 
     def test_a_prompt_without_a_task_is_still_refused(self):
