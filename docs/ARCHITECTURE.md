@@ -342,6 +342,16 @@ reconcile(entry_id, $)     # records actual spend
 - **New paid tool approval** — first-time use of any paid tool requires confirmation
 - Persists to `cost_log.json` per project
 
+> **Migrating from `warn` to `cap`?** The repository default in `config.yaml`
+> (`budget.mode` / `budget.total_usd`) is now `cap` with a $20/day cap — an
+> intentional behavior change: the old `warn` default only logged, it never
+> blocked. (The per-project `CostTracker` budget above is a separate mechanism
+> and is unchanged.) Read
+> [`docs/quota-supply.md` §6 迁移说明](quota-supply.md#6-迁移说明warn--cap) before
+> the first run: it covers `paused_quota` + `om quota resume`, checking
+> `.state/quota/quota_state.json` and today's spend, and how to fall back to
+> `budget.mode: warn`.
+
 ---
 
 ## 3-Layer Knowledge Architecture
@@ -378,8 +388,8 @@ llm:
   max_tokens: 4096
 
 budget:
-  mode: warn
-  total_usd: 10.00
+  mode: cap
+  total_usd: 20.00
   reserve_pct: 0.10
   single_action_approval_usd: 0.50
 

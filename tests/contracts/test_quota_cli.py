@@ -197,8 +197,24 @@ def test_status_reports_cap_mode_without_creating_state(capsys, tmp_path, monkey
     status = json.loads(out.out)
     assert status["active"] is True
     assert status["daily_limit_usd"] == 16.0
+    # CARD-T06b: the usage share and the warning threshold are reported.
+    assert status["usage_pct"] == 0.0
+    assert status["warning_threshold_pct"] == 80
     # Read-only: a status read must not create the file that arms the gate.
     assert not state.exists()
+
+
+def test_status_reports_the_usage_percentage_after_spend(capsys, state):
+    _run(capsys, "quota", "limit", "--daily-usd", "20", "--json")
+    _run(capsys, "quota", "record", "--provider", "pixverse",
+         "--cost-usd", "5", "--json")
+
+    code, out = _run(capsys, "quota", "status", "--json")
+
+    assert code == 0
+    status = json.loads(out.out)
+    assert status["usage_pct"] == 25.0
+    assert status["warning_threshold_pct"] == 80
 
 
 def test_doctor_reports_the_quota_gate(capsys, tmp_path, monkeypatch):

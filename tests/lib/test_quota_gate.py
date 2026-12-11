@@ -27,8 +27,10 @@ from lib.quota_gate import (
     REASON_COST_UNKNOWN,
     REASON_DAILY_LIMIT,
     REASON_POINTS_THRESHOLD,
+    REASON_WARN_80PCT,
     STATUS_OK,
     STATUS_PAUSED,
+    WARN_USAGE_PCT,
     QuotaGate,
     QuotaGateError,
     QuotaPaused,
@@ -236,6 +238,115 @@ class TestUnknownReserve:
         quota.settle(entry["id"], state=ENTRY_COMPLETED, actual_usd=2.0)
 
         assert quota.status()["spent_usd"] == pytest.approx(2.0)
+
+
+class TestUsageWarning:
+    """CARD-T06b — 80% of the daily cap warns once; 100% still pauses."""
+
+    def _warnings(self, quota):
+        document = json.loads(quota.state_path.read_text(encoding="utf-8"))
+        return [e for e in document["events"] if e.get("type") == "quota_warning"]
+
+    def test_reserve_above_80pct_warns_once(self, gate):
+        quota, _clock = gate
+        quota.configure(daily_limit_usd=10.0)
+
+        quota.reserve("pixverse", cost_usd=8.0)
+
+        warnings = self._warnings(quota)
+        assert len(warnings) == 1
+        assert warnings[0]["reason"] == REASON_WARN_80PCT
+        assert warnings[0]["spent_usd"] == pytest.approx(8.0)
+        assert warnings[0]["daily_limit_usd"] == pytest.approx(10.0)
+        assert warnings[0]["at"]
+
+    def test_below_80pct_does_not_warn(self, gate):
+        quota, _clock = gate
+        quota.configure(daily_limit_usd=10.0)
+
+        quota.reserve("pixverse", cost_usd=7.9)
+
+        assert self._warnings(quota) == []
+
+    def test_the_warning_is_not_repeated_on_the_same_day(self, gate):
+        quota, _clock = gate
+        quota.configure(daily_limit_usd=10.0)
+
+        quota.reserve("pixverse", cost_usd=8.0)
+        quota.reserve("pixverse", cost_usd=1.0)
+
+        assert len(self._warnings(quota)) == 1
+
+    def test_the_warning_resets_with_the_day(self, gate):
+        quota, clock = gate
+        quota.configure(daily_limit_usd=10.0)
+
+        quota.reserve("pixverse", cost_usd=8.0)
+        assert len(self._warnings(quota)) == 1
+
+        clock.advance(days=1)
+        quota.reserve("pixverse", cost_usd=8.0)
+
+        warnings = self._warnings(quota)
+        assert len(warnings) == 2
+        assert warnings[0]["at"][:10] != warnings[1]["at"][:10]
+
+    def test_the_warning_does_not_allow_or_block_anything(self, gate):
+        quota, _clock = gate
+        quota.configure(daily_limit_usd=10.0)
+
+        quota.reserve("pixverse", cost_usd=8.0)
+
+        # The warning is an observation: the gate still answers normally.
+        assert quota.check("pixverse", cost_usd=1.0).status == STATUS_OK
+        assert quota.status()["paused"] is None
+
+    def test_the_100pct_pause_still_happens_after_the_warning(self, gate):
+        quota, _clock = gate
+        quota.configure(daily_limit_usd=10.0)
+
+        quota.reserve("pixverse", cost_usd=8.0)
+        assert len(self._warnings(quota)) == 1
+
+        quota.reserve("pixverse", cost_usd=2.0)
+
+        # At 100% the gate pauses — the 80% warning changed nothing about it.
+        assert quota.check("pixverse", cost_usd=0.1).paused
+        assert quota.status()["paused"]["reason"] == REASON_DAILY_LIMIT
+
+    def test_no_warning_without_a_cap(self, gate):
+        quota, _clock = gate
+        quota.configure(daily_limit_usd=None)
+
+        quota.reserve("pixverse", cost_usd=100.0)
+
+        assert self._warnings(quota) == []
+        assert quota.status()["usage_pct"] is None
+
+    def test_status_reports_the_usage_percentage(self, gate):
+        quota, _clock = gate
+        quota.configure(daily_limit_usd=20.0)
+
+        quota.reserve("pixverse", cost_usd=5.0)
+
+        status = quota.status()
+        assert status["usage_pct"] == pytest.approx(25.0)
+        assert status["warning_threshold_pct"] == 80
+
+    def test_gate_report_exposes_the_usage_percentage(self, tmp_path):
+        # gate_report reads the state with its own clock, so the entry has to
+        # be recorded by a gate that reads the same day.
+        quota = QuotaGate(tmp_path / "quota_state.json")
+        quota.configure(daily_limit_usd=20.0)
+        quota.reserve("pixverse", cost_usd=10.0)
+
+        from lib.quota_gate import gate_report
+
+        report = gate_report(quota.state_path)
+        assert report["usage_pct"] == pytest.approx(50.0)
+
+    def test_the_threshold_is_eighty_percent(self):
+        assert WARN_USAGE_PCT == 0.80
 
 
 class TestStateHandling:
