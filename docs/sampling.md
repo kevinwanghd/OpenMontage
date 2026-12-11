@@ -26,11 +26,16 @@
 | 字段 | 含义 |
 |---|---|
 | `approver` | 批次审批人（人类标识） |
-| `approval_batch_id` | T15b 的审批批 id（`om batch create` 产生，形如 `batch_20261211_001`），可回指批次清单与对应 checkpoint |
+| `approval_batch_id` | T15b 的审批批 id（`om batch create` 产生，形如 `batch_20261211_001`）；**原样记录，不校验批次是否存在** |
 | `blind_note` | 盲检声明（单人环境写「单人固定清单盲检」之类的说明） |
 | `review_seconds` | 单审批单元阅读耗时（**秒**，人工填写；只含该单元的阅读，不含批次开销） |
 
 旧记录缺这 4 个字段按空值读，**不迁移、不回填、不改写历史**。
+
+**`approval_batch_id` 只存不校验**：该字段按输入**原样**写入记录，**不检查** T15b 的批次清单是否存在
+（`.state/approvals/<batch_id>.json`）。理由：抽样记录可能在没有批次清单的环境里补录，批次清单也可能已归档或被清理，
+写入时校验会把合法的补录挡在门外。**回指校验由消费方负责** —— 需要「这条抽样记录对应哪一次批次审批」时，
+由读取方拿 `approval_batch_id` 去 T15b 的批次清单（`.state/approvals/<batch_id>.json`）与对应 checkpoint 核对。
 
 **盲检门**：`blind_note` 为空的记录**不计入**缺陷率上界（rule of three 的 `n`）与漏检率分母（全检发现的 P0/P1 缺陷总数）——盲检无法证明的样本不能用于证明缺陷率。
 
@@ -48,6 +53,19 @@
   "defect_rate_upper_bound_note": "样本未满 (n=50 < 60)，按 rule of three 给上界 3/50 = 0.06；本次统计排除 10 条无盲检声明的记录"
 }
 ```
+
+### 升级说明：旧记录的统计效力会变
+
+CARD-T21 之前写入的抽样记录**没有** `blind_note` 字段。按盲检门规则，它们一律视为「无盲检声明」：
+
+- **不计入**缺陷率上界（rule of three 的 `n`）与漏检率分母；
+- 计入输出里的 `excluded_no_blind_note`，并出现在 `excluded_note`（「本次统计排除 N 条无盲检声明的记录」）里，
+  **显式可见**，不静默丢弃；
+- 因此**既有抽样记录的统计结果会变化**：上界按**排除后**的 `n` 重算（如 60 条旧记录 → 排除 60 条 → 上界不可估计，
+  报「没有可用的盲检样本」）。这是收紧的预期结果，不是回归。
+
+**旧记录不会被回填 `blind_note`** —— 记录只增不改，不迁移、不回填、不改写历史。要恢复统计效力，
+只能**新增**带 `blind_note` 的新记录，旧记录保持原样。同理，旧记录没有 `review_seconds`，也不进 §9.5 的中位数样本。
 
 ## §9.5 复核条款（CARD-T21，PRD §9.5）
 
@@ -110,6 +128,17 @@ om sampling status [--stage shot_gen] [--json]
 ```
 
 `--blind-note` 决定这条记录进不进缺陷率上界与漏检率分母；`--review-seconds` 决定它进不进 §9.5 的阅读时间中位数。
+
+### 输出形态：`om sampling status` 默认是文本，`--json` 才是机器可读契约
+
+`om sampling status` 默认输出**人类可读文本**；**机器可读契约是 `--json`**。
+
+> 变更说明（CARD-T21）：此前实现忽略 `--json`、恒输出 JSON，本次修正为遵守该 flag —— 方向是把实现拉回
+> CLI 参考里 `om sampling status [--stage STAGE] [--state-dir DIR] [--json]` 的约定（`--json` 可选 ⇒ 默认不是 JSON）。
+> 这是**可观察的行为变更**：依赖「默认输出是 JSON」这一旧行为的外部脚本（管道给 `jq` 之类）需改为显式加 `--json`。
+> 仓库内没有任何代码消费该命令的输出，故不影响仓库内流程。
+>
+> `om sampling plan` 与 `om sampling record` 目前仍恒输出 JSON（本次未改），需要脚本消费时直接用其输出即可。
 
 ## 存储
 
