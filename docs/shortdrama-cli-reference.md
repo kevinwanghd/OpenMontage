@@ -88,6 +88,11 @@ om brief next       [--peek] [--only-priority P0,P1] [--owner ID] [--json]
 om brief update     ID [--to queued|running|done|dropped] [--priority P] [--note TEXT] [--reason R] [--json]
 om brief status     [--json]
 om brief rebuild    [--json]
+om sampling plan    --stage STAGE --units U1,U2,... [--seed N] [--state-dir DIR] [--json]
+om sampling record  --unit UNIT [--severity P0|P1|P2]... --reviewer NAME
+                    --batch-verdict {passed,rejected} [--stage STAGE] [--day YYYY-MM-DD]
+                    [--state-dir DIR] [--json]
+om sampling status  [--stage STAGE] [--state-dir DIR] [--json]
 om serve            [--host HOST] [--port PORT] [--allow-remote] [--auth-token TOKEN]
                     [--projects-dir PROJECTS_DIR] [--json]
 ```
@@ -785,7 +790,37 @@ om brief status --json
 
 ---
 
-## 28. Windows 说明
+## 28. `om sampling`（抽样审核，CARD-T16）
+
+```
+usage: om sampling plan   --stage STAGE --units U1,U2,... [--seed N]
+                          [--state-dir DIR] [--json]
+usage: om sampling record --unit UNIT [--severity P0|P1|P2]... --reviewer NAME
+                          --batch-verdict {passed,rejected} [--stage STAGE]
+                          [--day YYYY-MM-DD] [--state-dir DIR] [--json]
+usage: om sampling status [--stage STAGE] [--state-dir DIR] [--json]
+```
+
+- 抽样单元 = 审批单元 id（`<project_id>:<stage>`）；接口只认字符串，不依赖任何上游实现。
+- 每日抽样数 `min(U, max(4, ceil(5% × U)))`；`--seed` 决定抽样，可复现（未给 seed 时抽一个并记录）。
+- 只有 P0/P1 计入缺陷；P2 只记录，不进缺陷率与漏检率。
+- 记录 append-only 落在 `.state/sampling/records.jsonl`（计划在 `plans.jsonl`），可用 `--state-dir` 覆盖。
+- 连续 3 个抽样批出现 P0/P1 → 该 stage 转全检；连续 3 个抽样批 0 个 P0/P1 → 解除。
+- 0 个 P0/P1 时漏检率返回 `null`（不可估计），**不得**读作零漏检或达标；缺陷率上界按 rule of three 给 `3/n`，
+  n=60 且 0 缺陷时为 `0.05`。
+- 本命令只产出数字，**不做审批决定**。
+
+```powershell
+om sampling plan --stage shot_gen --units proj1:shot_gen,proj2:shot_gen --seed 7 --json
+om sampling record --unit proj1:shot_gen --severity P0 --reviewer kevin --batch-verdict passed --json
+om sampling status --stage shot_gen --json
+```
+
+口径详见 [`docs/sampling.md`](./sampling.md)。
+
+---
+
+## 29. Windows 说明
 
 - PowerShell 中直接调用 `om` 需要先激活 venv 或把 `Scripts` 加进 PATH；否则用
   `.\.venv\Scripts\python.exe -m shortdrama ...`。
