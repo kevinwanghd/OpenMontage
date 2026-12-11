@@ -8,7 +8,7 @@ Covers the acceptance criteria of the card and the review fixes:
 * a torn last line is tolerated and repaired, a repeated idempotency key is an
   idempotent hit — neither is corruption;
 * concurrent accepts produce exactly one entry;
-* ``om accept --backfill`` is idempotent;
+* ``om accept --backfill`` is refused (PRD §1.2: no historical backfill);
 * the ledger is append-only (earlier lines are never rewritten);
 * the baseline window comes from the ledger, an empty or partial ledger
   reports no throughput and exits 3;
@@ -1057,20 +1057,17 @@ def test_cli_accept_rejects_a_project_that_fails_the_predicate(projects_dir: Pat
 
 
 def test_cli_accept_backfill_is_idempotent(projects_dir: Path, capsys) -> None:
+    """PRD §1.2: no historical backfill — the CLI entry point must refuse."""
     _make_project(projects_dir, "a")
     _make_project(projects_dir, "b")
     code = cli_main(["--projects-dir", str(projects_dir), "accept", "--backfill", "--json"])
-    assert code == 0
-    payload = json.loads(capsys.readouterr().out)
-    assert payload["appended"] == 2
-    lines = _lines(projects_dir)
-
-    code = cli_main(["--projects-dir", str(projects_dir), "accept", "--backfill", "--json"])
-    assert code == 0
-    payload = json.loads(capsys.readouterr().out)
-    assert payload["appended"] == 0
-    assert payload["already_accepted"] == 2
-    assert _lines(projects_dir) == lines
+    assert code == 2
+    err = capsys.readouterr().err
+    assert "PRD §1.2" in err
+    assert "backfill" in err.lower() or "回填" in err
+    assert "om accept <project>" in err
+    # nothing was written to the ledger
+    assert not _ledger_path(projects_dir).exists()
 
 
 def test_cli_accept_requires_a_project_or_backfill(projects_dir: Path) -> None:

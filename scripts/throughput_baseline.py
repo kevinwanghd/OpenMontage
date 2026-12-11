@@ -128,6 +128,11 @@ MEDIA_SUFFIXES = {
 #: version so a ledger entry can be traced to the pattern list that produced it.
 DEFAULT_PROBE_PATTERNS = PROBE_PATTERNS
 
+#: Target output rate used only for the storage projection. PRD §6.1 targets
+#: 14 accepted titles per day; the old default (82) printed a pessimistic
+#: days-until-full number that was not the PRD caliber.
+DEFAULT_TARGET_PER_DAY = 14.0
+
 
 # --------------------------------------------------------------------------
 # small helpers
@@ -587,7 +592,8 @@ def build_report(
     projects_dir: Path,
     gap_minutes: float,
     probes: tuple[str, ...],
-    target_per_day: float = 82.0,
+    target_per_day: float = DEFAULT_TARGET_PER_DAY,
+    target_per_day_source: str = "default",
 ) -> dict[str, Any]:
     reports: list[ProjectReport] = []
     all_spans: list[tuple[datetime, datetime]] = []
@@ -896,7 +902,10 @@ def build_report(
                 "accepted is read from the frozen ledger; deleted renders do not "
                 "rewrite history"
                 if ledger_present
-                else "no ledger yet - run `om accept --backfill` to freeze accepted results"
+                else (
+                    "no ledger yet - 账本从新项目开始累积；历史基线为文档值"
+                    "（PRD §1.2，不做历史回填）"
+                )
             ),
         },
         "window": {
@@ -1007,6 +1016,8 @@ def build_report(
             "render_files": sum(r.render_files for r in with_events),
             "gb_per_accepted": round(per_accepted_media / 1e9, 3) if per_accepted_media else None,
             "gb_per_accepted_direct": round(per_accepted_media_direct / 1e9, 3) if per_accepted_media_direct else None,
+            "target_per_day": target_per_day,
+            "target_per_day_source": target_per_day_source,
             **_storage_projection(
                 projects_dir,
                 per_accepted_media,
@@ -1199,6 +1210,8 @@ def render_markdown(report: dict[str, Any], include_probes: bool) -> str:
         f"| disk free | {fmt(storage.get('disk_free_gb'), ' GB')} |",
         f"| days until full at current rate | {fmt(storage.get('days_until_full_current'))} |",
         f"| days until full at target rate | {fmt(storage.get('days_until_full_target'))} |",
+        f"| target rate used | {storage.get('target_per_day')}/day "
+        f"(source: {storage.get('target_per_day_source')}) |",
         "",
         "## Versioning",
         "",
@@ -1244,8 +1257,11 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--probe-pattern", default=",".join(DEFAULT_PROBE_PATTERNS),
                         help="comma-separated fnmatch patterns for smoke tests/probes")
     parser.add_argument("--include-probes", action="store_true", help="include probe projects in the markdown table")
-    parser.add_argument("--target-per-day", type=float, default=82.0,
-                        help="output rate used only for the storage projection (default: 82)")
+    parser.add_argument("--target-per-day", type=float, default=DEFAULT_TARGET_PER_DAY,
+                        help=(
+                            "output rate used only for the storage projection "
+                            "(default: 14（PRD §6.1 目标）)"
+                        ))
     parser.add_argument("--json-out", help="write the full report as JSON to this path")
     args = parser.parse_args(argv)
 
@@ -1257,9 +1273,22 @@ def main(argv: Optional[list[str]] = None) -> int:
         print(f"no such directory: {projects_dir}", file=sys.stderr)
         return 2
 
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    target_source = (
+        "cli"
+        if any(arg == "--target-per-day" or arg.startswith("--target-per-day=") for arg in raw_argv)
+        else "default"
+    )
+
     probes = tuple(p.strip() for p in args.probe_pattern.split(",") if p.strip())
     try:
-        report = build_report(projects_dir, args.session_gap_min, probes, args.target_per_day)
+        report = build_report(
+            projects_dir,
+            args.session_gap_min,
+            probes,
+            args.target_per_day,
+            target_source,
+        )
     except LedgerCorruptError as exc:
         # Fail loudly: the ledger is the frozen acceptance history. Falling
         # back to a disk scan would silently rewrite it (CARD-T04).
@@ -1285,8 +1314,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         print(
             "NOTE: no acceptance ledger at "
             f"{ledger.get('path')} - accepted is counted by disk scan (legacy). "
-            "Run `om accept --backfill` to freeze the accepted results into the "
-            "append-only ledger.",
+            "账本从新项目开始累积；历史基线为文档值（PRD §1.2，不做历史回填）。",
             file=sys.stderr,
         )
     elif not ledger_complete:
@@ -1317,8 +1345,8 @@ def main(argv: Optional[list[str]] = None) -> int:
         if not ledger.get("entries"):
             print("the ledger is empty - nothing has been frozen yet.", file=sys.stderr)
         print(
-            "run `om accept --backfill` to freeze the missing acceptances, then "
-            "re-run.",
+            "账本从新项目开始累积；历史基线为文档值（PRD §1.2，不做历史回填）。"
+            "单项目验收用 `om accept <project>`。",
             file=sys.stderr,
         )
 

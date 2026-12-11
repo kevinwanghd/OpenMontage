@@ -968,6 +968,10 @@ def backfill(projects_dir: Path | str = PROJECTS_DIR) -> dict[str, Any]:
     Idempotent: a project already in the ledger is not written again. Probe
     projects are included — "production" (accepted minus probes) is derived
     from the frozen probe pattern list at read time, not at write time.
+
+    Internal / test use only. PRD §1.2 决定不做历史回填（历史数字冻结为文档值，
+    账本从新项目开始累积，新旧账本窗口不得混算），因此本函数不得由 CLI 暴露：
+    ``om accept --backfill`` 直接拒绝。
     """
     projects_dir = Path(projects_dir)
     ledger = AcceptanceLedger(projects_dir)
