@@ -41,3 +41,72 @@ lessons:
       3) 检测不到语音区间（BGM 过响或纯静音）时不得默认通过，需人工确认。
     regression: >
       2026-11-16 the-voicemail-m1 M1 第 7 句：字幕比语音提前 1.36s，语音尾部 0.75s 无字幕覆盖。
+  - id: governance.preflight.never_bypass_blocked_batch
+    enforcement: soft
+    status: pending
+    applies_to: "修改 preflight、配额、磁盘水位、预算等付费前硬门的任何代码"
+    trigger: "硬门返回阻塞，但业务流程仍希望继续（例如存在可复用资产）时"
+    risk: >
+      把硬门改成 warning、降级或 reuse-only 之类的「继续执行」分支，等于用代码绕过流程约束。
+      付费调用会越过门，事后无法区分「门失败后的正常降级」与「门被绕过」；如果降级策略没有
+      先写进 PRD/治理文档，还会把编排层的新策略藏在驱动脚本里。
+    fix: >
+      1) 硬门只允许两种结果：通过、拒绝；
+      2) 需要降级路径时，先把它写进 PRD 或治理文档并取得确认，再实现；
+      3) 不得在驱动脚本里即时新增策略分支；
+      4) 复用/读缓存不属于生成，可以在门外执行，但必须与生成路径显式分离且可验证「零生成调用」。
+    regression: >
+      2026-12-10 PR #136：preflight 阻塞后为保住 --reuse-assets，先改成 warning 放行，再改成
+      reuse-only，连续被 ai-review 以「绕过 preflight 门」「编排层新增策略」阻断，最终撤回并恢复
+      阻塞即 exit 2，reuse 只保留既有的「生成失败后回退」路径。
+  - id: governance.contract.renamed_key_needs_compat_read
+    enforcement: soft
+    status: pending
+    applies_to: "重命名或改键任何落盘契约：selection_lock、账本、checkpoint 类别、事件字段等"
+    trigger: "把已有键/类别替换为新键（含按参数动态生成的新键）时"
+    risk: >
+      旧数据被静默忽略，下游重新决策，产物静默改变：没有迁移、没有告警、没有回归测试，
+      用户只会看到「这次结果和上次不一样」。
+    fix: >
+      1) 新键上线时同时提供旧键兼容读取；
+      2) 旧值只有在身份完全匹配时才可复用，不得跨身份套用（例如 A 角色的旧音色锁不得套到 B）；
+      3) 不做隐式数据迁移：旧键只读、不回写，新决策一律写新键；
+      4) 补正向与反向测试，反向用例要能证明放宽匹配会失败。
+    regression: >
+      2026-12-10 PR #136：TTS 锁从项目级 voice_selection 改为 per-voice 键时未做旧键回退，
+      被 ai-review 阻断；补 legacy_fallback 与身份精确匹配后才通过。
+  - id: throughput.selection_lock.never_pin_provider_blindly
+    enforcement: soft
+    status: pending
+    applies_to: "把选型结果落盘并在后续调用复用的 selector（TTS、video、image 等）"
+    trigger: "新增或修改 selection lock 的读取、注入与写入逻辑时"
+    risk: >
+      项目级冻结会把首个角色/首个镜头的 provider 套到全部后续调用，破坏按角色映射音色的硬规则；
+      用 preferred_tool 硬过滤会钉死在不支持当前 operation 的 provider；不检查健康度会把已熔断的
+      provider 重新钉回整季。以上都是不报错、只出错结果的静默回归。
+    fix: >
+      1) 锁按真正变化的维度分键（TTS 用 per-voice，并区分 resource_id/voice_id/voice 来源）；
+      2) 复用前校验工具支持当前 operation，且 provider 未被 T12 健康降级；
+      3) 锁用 soft hint 注入，不走公共 preferred_tool 硬过滤；
+      4) 调用方显式路由时不读也不写锁；
+      5) 交互必须有测试：多角色、混合 operation、熔断 provider、系列继承。
+    regression: >
+      2026-12-10 PR #134→#136：项目级 TTS 锁导致角色 B 被注入角色 A 的 provider；video 锁把
+      image_to_video 路由到不支持该 operation 的工具；熔断 provider 被锁钉住。独立复现脚本三项
+      全部复现，修复后全部消除。
+  - id: metrics.report.verdict_caliber_must_be_explicit
+    enforcement: soft
+    status: pending
+    applies_to: "吞吐/成本/验收指标的计算函数与报告渲染"
+    trigger: "指标口径变更、新增目标常量或调整达标判定时"
+    risk: >
+      报告同时输出旧的参考值与新口径的 meets_target，读者会把「24 对目标 12」读成达标；
+      验收人口若混入 smoke probe，headline 会被稀释，真实交付的差距不可见。
+    fix: >
+      1) 顶层判定必须带 caliber 字段，参考值不得与目标并排冒充结论；
+      2) 人口构成（总数/probe/production）随指标一起输出；
+      3) 分桶未达标时显式给出 false，不得用空桶当作通过；
+      4) 指标测试要断言口径归属，而不只断言算术。
+    regression: >
+      2026-12-10 PR #135：顶层 calls_per_accepted=24、target=12、meets_target=True 并存，被审查
+      判定为自相矛盾；headline 8.57 含 9 个 probe，production 21.2 未达标却不可见。
