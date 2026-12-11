@@ -70,6 +70,9 @@ STATUS_OK = "ok"
 STATUS_PAUSED = "paused_quota"
 
 REASON_DAILY_LIMIT = "daily_limit_exceeded"
+#: The 80% warning reason (CARD-T06b): the day's spend reached the warning
+#: share of the cap. It is a warning, never a pause.
+REASON_WARN_80PCT = "daily_limit_80pct"
 REASON_PROVIDER_LIMIT = "provider_daily_limit_exceeded"
 REASON_POINTS_THRESHOLD = "points_below_threshold"
 REASON_COST_UNKNOWN = "cost_unknown"
@@ -86,6 +89,11 @@ ENTRY_FAILED = "failed"
 
 #: States whose reserved amount still counts against the daily cap.
 RESERVED_STATES = frozenset({ENTRY_PENDING, ENTRY_UNKNOWN})
+
+#: Share of the daily cap at which the gate warns (CARD-T06b, PRD §9.1).
+#: Below it nothing is said; at it one warning per day; at 100% the gate
+#: pauses. The warning never changes a decision.
+WARN_USAGE_PCT = 0.80
 
 #: Overrides the default state file location (used by tests and by the CLI).
 STATE_PATH_ENV = "OPENMONTAGE_QUOTA_STATE"
@@ -287,16 +295,25 @@ def gate_report(
     """A one-screen report of the gate: active or not, and why."""
     policy = gate_policy(state_path, config_path=config_path)
     report = policy.to_dict()
+    report["usage_pct"] = None
+    report["warning_threshold_pct"] = int(round(WARN_USAGE_PCT * 100))
     if policy.state_path.is_file():
         status = QuotaGate(policy.state_path).status()
         report.update(
             {
                 "daily_limit_usd": status.get("daily_limit_usd"),
                 "spent_usd": status.get("spent_usd"),
+                "usage_pct": status.get("usage_pct"),
+                "warning_threshold_pct": status.get("warning_threshold_pct"),
                 "paused": status.get("paused"),
                 "any_paused": status.get("any_paused"),
             }
         )
+    elif policy.daily_limit_usd:
+        # The cap is configured but the ledger does not exist yet: nothing was
+        # spent today.
+        report["daily_limit_usd"] = policy.daily_limit_usd
+        report["usage_pct"] = 0.0
     return report
 
 
@@ -625,6 +642,44 @@ class QuotaGate:
             ]
         )
 
+    def _maybe_warn_usage(self, state: dict[str, Any]) -> Optional[dict[str, Any]]:
+        """Warn once a day when the day's spend reaches 80% of the cap.
+
+        The warning is an observation, never a decision: it never changes
+        whether a submission is allowed. At 100% the gate pauses (that is
+        :meth:`_evaluate`'s job); at 80% the operator is told early, once
+        per day, so a swap of key or a wait for tomorrow can be planned.
+        """
+        limit = state.get("daily_limit_usd")
+        if not isinstance(limit, (int, float)) or float(limit) <= 0:
+            return None
+        spent = self._day_spend(state)
+        if spent / float(limit) < WARN_USAGE_PCT:
+            return None
+        today = self._today()
+        for event in state.get("events", []):
+            if (
+                event.get("type") == "quota_warning"
+                and event.get("reason") == REASON_WARN_80PCT
+                and str(event.get("at", ""))[:10] == today
+            ):
+                return None
+        event = {
+            "type": "quota_warning",
+            "reason": REASON_WARN_80PCT,
+            "at": self._now(),
+            "spent_usd": round(spent, 6),
+            "daily_limit_usd": float(limit),
+        }
+        state.setdefault("events", []).append(event)
+        _log.warning(
+            "daily spend %.4f USD reached %.0f%% of the daily limit %.4f USD",
+            spent,
+            spent / float(limit) * 100,
+            float(limit),
+        )
+        return event
+
     def _quota_account(self, state: dict[str, Any]) -> QuotaAccount:
         """The daily spend window, backed by :class:`lib.batch.QuotaAccount`."""
         limit = state.get("daily_limit_usd")
@@ -899,6 +954,9 @@ class QuotaGate:
                 "day": self._today(),
             }
             state.setdefault("entries", []).append(entry)
+            # The reservation is on the books: warn if it crossed 80% of the
+            # daily cap. The warning is written with the entry, in one save.
+            self._maybe_warn_usage(state)
             self._save(state)
             return entry
 
@@ -931,6 +989,9 @@ class QuotaGate:
                 if failure_kind is not None:
                     entry["failure_kind"] = failure_kind
                 entry["settled_at"] = self._now()
+                # The actual cost may differ from the reserve: the day's usage
+                # can cross the warning share here too.
+                self._maybe_warn_usage(document)
                 self._save(document)
                 return entry
         raise QuotaGateError(f"unknown quota entry {entry_id!r}")
@@ -966,6 +1027,9 @@ class QuotaGate:
                 "day": self._today(),
             }
             document.setdefault("entries", []).append(entry)
+            # Offline accounting is spend too: the day's usage may cross the
+            # warning share without a reservation.
+            self._maybe_warn_usage(document)
             self._save(document)
             return entry
 
@@ -1151,6 +1215,11 @@ class QuotaGate:
         document = self._load()
         limit = document.get("daily_limit_usd")
         spent = self._day_spend(document)
+        usage_pct = (
+            round(spent / float(limit) * 100, 2)
+            if isinstance(limit, (int, float)) and float(limit) > 0
+            else None
+        )
         providers = {}
         names = set(document.get("providers", {}))
         names.update(
@@ -1164,6 +1233,8 @@ class QuotaGate:
             "currency": document.get("currency", "USD"),
             "daily_limit_usd": limit,
             "spent_usd": round(spent, 6),
+            "usage_pct": usage_pct,
+            "warning_threshold_pct": int(round(WARN_USAGE_PCT * 100)),
             "remaining_usd": (
                 round(float(limit) - spent, 6) if isinstance(limit, (int, float)) else None
             ),
@@ -1194,10 +1265,12 @@ __all__ = [
     "REASON_MANUAL",
     "REASON_POINTS_THRESHOLD",
     "REASON_PROVIDER_LIMIT",
+    "REASON_WARN_80PCT",
     "RESERVED_STATES",
     "STATE_PATH_ENV",
     "STATUS_OK",
     "STATUS_PAUSED",
+    "WARN_USAGE_PCT",
     "activate_from_config",
     "budget_config",
     "default_config_path",

@@ -7,8 +7,8 @@ llm:
   max_tokens: 4096
 
 budget:
-  mode: warn                     # observe | warn | cap
-  total_usd: 10.00
+  mode: cap                      # observe | warn | cap
+  total_usd: 20.00               # 日预算上限 $20/天（PRD v1.16 §9.1）
   reserve_pct: 0.10              # holdback for retries / cleanup
   single_action_approval_usd: 0.50
   require_approval_for_new_paid_tool: true

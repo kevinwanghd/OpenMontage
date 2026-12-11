@@ -632,12 +632,20 @@ usage: om quota record     --provider PROVIDER [--tool TOOL] [--cost-usd USD] [-
 - provider 无法给这次调用定价时，该次提交按 0 计入并标记为 `unpriced`；
   `om quota status` 会报出 `unpriced_submissions_today`（上限盖不住它）。
   想让这种情况直接被拦，用 `om quota limit --require-pricing`（默认允许）。
+- **80% 告警（CARD-T06b）**：当日用量达到上限的 80% 时写一条 `quota_warning`
+  事件（`reason: daily_limit_80pct`）并记一次日志告警；同一天只写一次，
+  跨天重置。**告警不影响放行判定**——它只是提醒，100% 时仍由闸门自动暂停。
+  `om quota status --json` 的 `usage_pct` 是当日已用百分比（保留 2 位，
+  没有上限时为 `null`），`warning_threshold_pct` 恒为 `80`。
+
+供给侧方案（按量主账户 + 1 个备用 key、$20/天上限、单部成本 ≤$1.43 的一致性约束、
+备用 key 切换不重投已提交任务）见 [`docs/quota-supply.md`](quota-supply.md)。
 
 ```powershell
-om quota limit --daily-usd 16 --json
+om quota limit --daily-usd 20 --json
 om quota balance --provider pixverse --set-balance 2775 --threshold 500 --unit points --json
 om quota check --provider pixverse --cost-usd 1.15 --json
-om quota status --json          # 含 active / policy.reason
+om quota status --json          # 含 active / policy.reason / usage_pct
 om doctor --json                # 含 quota 段（active / 当日上限 / pause）
 ```
 

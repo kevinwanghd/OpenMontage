@@ -128,6 +128,34 @@ def _block_network():
                 os.environ[name] = value
 
 
+@pytest.fixture(scope="session", autouse=True)
+def _isolate_quota_budget(tmp_path_factory):
+    """Keep the test session out of the repository's real daily budget.
+
+    ``config.yaml`` ships ``budget.mode: cap`` with a $20/day cap, so the
+    gate is live in this repository. Without isolation, every test that
+    calls a paid tool would reserve against
+    ``.state/quota/quota_state.json`` — the operator's real budget — and a
+    long test session could pause the gate for real work.
+
+    The isolated ledger keeps a high cap on purpose: the tests exercise the
+    gate (reserve → settle → events), but a session must never pause itself.
+    """
+    state = tmp_path_factory.mktemp("quota") / "quota_state.json"
+    from lib.quota_gate import QuotaGate
+
+    QuotaGate(state).configure(daily_limit_usd=1000.0)
+    previous = os.environ.get("OPENMONTAGE_QUOTA_STATE")
+    os.environ["OPENMONTAGE_QUOTA_STATE"] = str(state)
+    try:
+        yield state
+    finally:
+        if previous is None:
+            os.environ.pop("OPENMONTAGE_QUOTA_STATE", None)
+        else:
+            os.environ["OPENMONTAGE_QUOTA_STATE"] = previous
+
+
 def pytest_configure(config):
     config.addinivalue_line(
         "markers",

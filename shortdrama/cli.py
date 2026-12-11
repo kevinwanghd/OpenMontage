@@ -1117,6 +1117,12 @@ def _cmd_quota_status(args: argparse.Namespace) -> int:
     status = _quota_guard(gate.status, args.provider)
     if status.get("daily_limit_usd") is None and policy.daily_limit_usd is not None:
         status["daily_limit_usd"] = policy.daily_limit_usd
+        spent = float(status.get("spent_usd") or 0.0)
+        status["usage_pct"] = (
+            round(spent / float(policy.daily_limit_usd) * 100, 2)
+            if float(policy.daily_limit_usd) > 0
+            else None
+        )
     status["active"] = policy.active
     status["policy"] = policy.to_dict()
     _write(status, args.json)

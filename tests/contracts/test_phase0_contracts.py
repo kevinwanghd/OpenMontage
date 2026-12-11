@@ -261,7 +261,9 @@ class TestConfig:
 
     def test_load_from_yaml(self):
         config = OpenMontageConfig.load()
-        assert config.budget.total_usd == 10.0
+        # The repository cap is $20/day (PRD v1.16 §9.1, CARD-T06b).
+        assert config.budget.total_usd == 20.0
+        assert config.budget.mode.value == "cap"
 
 
 # ---- Schemas ----
