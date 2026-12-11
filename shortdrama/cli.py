@@ -1965,6 +1965,82 @@ def _cmd_brief_rebuild(args: argparse.Namespace) -> int:
 
 
 # ---------------------------------------------------------------------------
+# sampling (CARD-T16)
+# ---------------------------------------------------------------------------
+
+
+def _sampling_error(exc: Exception) -> ApiError:
+    """Map a sampler rejection onto the shared §10.3 envelope (no new codes)."""
+    return ApiError(
+        ErrorCode.VALIDATION_ERROR,
+        str(exc),
+        "check the sampler arguments (`om sampling plan|record|status --help`)",
+        recovery="fix-then-retry",
+        context={"reason": "invalid_sampling_input"},
+    )
+
+
+def _sampling_units(raw: str) -> list[str]:
+    """Split the comma separated ``--units`` list."""
+    return [part.strip() for part in str(raw or "").split(",") if part.strip()]
+
+
+def _cmd_sampling_plan(args: argparse.Namespace) -> int:
+    """Draw one day's sample for a stage and persist the plan (seed included)."""
+    from lib import sampling
+
+    units = _sampling_units(args.units)
+    if not units:
+        raise _sampling_error(sampling.SamplingError("--units must list at least one approval unit"))
+    try:
+        plan = sampling.plan_day(
+            args.stage,
+            units,
+            seed=args.seed,
+            state_dir=getattr(args, "state_dir", None),
+        )
+    except sampling.SamplingError as exc:
+        raise _sampling_error(exc)
+    _write(plan, True)
+    return 0
+
+
+def _cmd_sampling_record(args: argparse.Namespace) -> int:
+    """Append one review record for a sampled unit (append-only, never a verdict)."""
+    from lib import sampling
+
+    try:
+        payload = sampling.record(
+            args.unit,
+            args.severity or [],
+            args.reviewer,
+            args.batch_verdict,
+            stage=getattr(args, "stage", None),
+            day=getattr(args, "day", None),
+            state_dir=getattr(args, "state_dir", None),
+        )
+    except sampling.SamplingError as exc:
+        raise _sampling_error(exc)
+    _write(payload, True)
+    return 0
+
+
+def _cmd_sampling_status(args: argparse.Namespace) -> int:
+    """Report the sampling caliber for one stage (or every stage)."""
+    from lib import sampling
+
+    try:
+        payload = sampling.status(
+            getattr(args, "stage", None),
+            state_dir=getattr(args, "state_dir", None),
+        )
+    except sampling.SamplingError as exc:
+        raise _sampling_error(exc)
+    _write(payload, True)
+    return 0
+
+
+# ---------------------------------------------------------------------------
 # Parser
 # ---------------------------------------------------------------------------
 
@@ -2470,6 +2546,44 @@ def build_parser() -> argparse.ArgumentParser:
     p = brief_sub.add_parser("rebuild", help="re-derive the snapshot from the append-only log")
     _add_brief_common(p)
     p.set_defaults(func=_cmd_brief_rebuild)
+
+    sampling = commands.add_parser(
+        "sampling", help="sample the review gates and report the sampling caliber"
+    )
+    sampling_sub = sampling.add_subparsers(dest="sampling_command", required=True)
+
+    p = sampling_sub.add_parser("plan", help="draw one day's sample for a stage")
+    p.add_argument("--stage", required=True, help="the stage whose units are sampled")
+    p.add_argument("--units", required=True,
+                   help="comma separated approval units (<project_id>:<stage>)")
+    p.add_argument("--seed", type=int, default=None,
+                   help="draw seed (default: drawn and recorded, so it is reproducible)")
+    p.add_argument("--state-dir", default=None,
+                   help="sampler state dir (default: .state/sampling)")
+    _add_json(p)
+    p.set_defaults(func=_cmd_sampling_plan)
+
+    p = sampling_sub.add_parser("record", help="append one review record")
+    p.add_argument("--unit", required=True, help="the sampled approval unit")
+    p.add_argument("--severity", action="append", default=None,
+                   help="P0|P1|P2 (repeatable); only P0/P1 count as defects")
+    p.add_argument("--reviewer", required=True, help="who reviewed the unit")
+    p.add_argument("--batch-verdict", required=True, choices=["passed", "rejected"],
+                   help="the verdict of the sampling batch")
+    p.add_argument("--stage", default=None,
+                   help="stage (default: derived from the unit id)")
+    p.add_argument("--day", default=None, help="YYYY-MM-DD (default: today, UTC)")
+    p.add_argument("--state-dir", default=None,
+                   help="sampler state dir (default: .state/sampling)")
+    _add_json(p)
+    p.set_defaults(func=_cmd_sampling_record)
+
+    p = sampling_sub.add_parser("status", help="report the sampling caliber")
+    p.add_argument("--stage", default=None, help="one stage (default: every stage)")
+    p.add_argument("--state-dir", default=None,
+                   help="sampler state dir (default: .state/sampling)")
+    _add_json(p)
+    p.set_defaults(func=_cmd_sampling_status)
 
     p = commands.add_parser("demo", help="seed a mock episode or drive the 9-stage pipeline")
     p.add_argument("--mock", action="store_true",
