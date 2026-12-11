@@ -173,7 +173,8 @@ is its real version history.
 |---|---|
 | `cap.C` | 并发会话数，**配置值**（`--concurrency`，默认 4 = PRD §3.4 的目标配置） |
 | `cap.u` | 单会话活跃比例，**假设值**（不是实测值） |
-| `cap.u_measured_union` | 实测并集利用率，**诊断值**，不进主模型 |
+| `cap.u_measured_accepted_population` | 与 A **同人口**的实测利用率（accepted 标题集合活跃时长 ÷ 窗口时长）——进主模型 |
+| `cap.u_measured_union` | 全活动并集利用率（实测，**诊断值**，人口与 A 不同，**不进主模型**） |
 | `cap.A` | 每部串行墙钟工时，**求和口径**（`a_caliber.within_window.sum_hours_per_accepted`） |
 | `cap.T` | `C × u × 24 / A`，单位 accepted/天 |
 | `cap.capped` | `T < 14` 的布尔位 |
@@ -182,14 +183,26 @@ is its real version history.
 | `cap.suggested_human_capacity` | 人审容量上限（H=2 h/天、r=1 min、批 5、批次开销 2 min；5 门 17.14 部/天、9 门 9.23 集/天） |
 | `cap.suggested_quota_note` | 配额容量为什么取 null（基线不测配额/余额） |
 
-**u 的折算**：基线只测得到并集利用率 `U_union`（跨会话合并），而 PRD §3.1 说
-`U_union = 1 − (1 − u)^C`——C > 1 时并集量**不等于**单会话量 u。按「各会话均匀
-活跃」假设反解得 `u = 1 − (1 − U_union)^(1/C)`；C=1 时退化为 `u = U_union`，所以
-PRD §3.1 的基线校验（C=1、u=2.63%、A=1.611 → **0.392 accepted/天**）可以原样
-复现（`tests/lib/test_throughput_baseline.py::test_cap_formula_reproduces_the_prd_calibration`）。
-报告里 `u` 始终标成**假设值**，并集值单独标成**诊断值**——两者不得混说。
+**u 与 A 必须同人口**（验收修正，2026-12-11）：A 是 **accepted 标题集合**的求和
+口径，所以 u 也必须是**同一集合**的利用率（该人口活跃时长 ÷ 窗口时长）。用全活动
+并集利用率当 u 是跨人口相除——分子含失败与探测项目的工时、分母只含 accepted 项目
+的工时，会系统性高估 T（2026-12-11 基线高估 22.56 / 11.01 = **2.05 倍**：T 报成
+0.8106 accepted/天，而实测 accepted/天是 0.392）。PRD §3.1 禁止把并集量当工时参数。
+同人口后，C=1 的 T 在代数上就等于实测 accepted/天（`u×24/A = 人口工时 ÷ 窗口 ÷
+每部工时 = 部数 ÷ 天数`）。
 
-**窗口一致性**：C/u/A 必须来自同一个窗口。账本存在时用账本窗（并集利用率与 A 都
+**u 的折算**：同人口利用率记作 U；C > 1 时按 PRD §3.1 的 `U_union = 1 − (1 − u)^C`
+在「各会话均匀活跃」假设下反解 `u = 1 − (1 − U)^(1/C)`；C=1 时退化为 `u = U`，所以
+PRD §3.1 的基线校验（C=1、u=2.63%、A=1.611 → **0.392 accepted/天**）可以原样复现
+（`tests/lib/test_throughput_baseline.py::test_cap_formula_arithmetic_reproduces_the_prd_calibration`）。
+**生产喂数路径**的回归钩子是
+`test_cap_formula_on_the_production_path_reproduces_the_measured_rate`：它用
+PRD 基线形状的夹具（14 部 accepted、35.74 天窗口、A=0.7864 h，另加一个失败项目
+制造人口差）跑真实的 `build_report`，断言 C=1 时 T = 0.392 = 实测 accepted/天，
+C=4 时 u 与折算自洽。报告里 `u` 始终标成**假设值**，并集值单独标成**诊断值**——
+两者不得混说。
+
+**窗口一致性**：C/u/A 必须来自同一个窗口。账本存在时用账本窗（人口利用率与 A 都
 裁剪到账本窗），无账本时用事件窗（此时 A 的窗口裁剪是恒等，等于未裁剪的求和口径）。
 `cap.window.basis` 写明用的是哪个窗。
 
@@ -226,6 +239,12 @@ suggested_quota_note` + 可追溯字段）。同一 `(C, u, A, T, window)` 重�
 
 accepted-only 口径把失败项目与探测项目的工具消耗排除在外，改口径即达标，所以它
 **只能作参考**，验收只看全量口径。
+
+**旧字段已删除**：`throughput.tool_ok_hours_per_accepted`（= 0.38 h，accepted-only
+口径）已删除——旧名字读起来像验收口径，按旧名取数就会拿到「仅参考」那个数，正是
+本次验收要消灭的「改口径即达标」陷阱。迁移：`tool_ok_hours_per_accepted_full`
+（**验收口径**，0.705 h）与 `tool_ok_hours_per_accepted_accepted_only`（参考，
+0.38 h）；`definitions.tool_hours_calibers` 里写明了这层迁移关系。
 
 ## Frozen identifiers
 

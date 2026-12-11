@@ -9,6 +9,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -520,30 +521,32 @@ def test_report_never_recommends_backfill(tmp_path: Path, capsys) -> None:
 
 # --- CARD-T20: the cap formula (PRD §3.5) ---------------------------------
 
-def test_cap_formula_reproduces_the_prd_calibration() -> None:
-    """PRD §3.1's own check must come out of the implementation.
+def test_cap_formula_arithmetic_reproduces_the_prd_calibration() -> None:
+    """The arithmetic of PRD §3.1's own check.
 
     C=1, u=2.63%, A=1.611 h -> T = 1 × 0.0263 × 24 / 1.611 = 0.392 accepted/day.
-    A formula that cannot reproduce its own baseline is not the PRD formula.
+    This is the *formula* check only - the regression hook for the numbers the
+    script really feeds in is
+    ``test_cap_formula_on_the_production_path_reproduces_the_measured_rate``.
     """
     from lib import throughput_cap as cap
 
     verdict = cap.cap_verdict(
         concurrency=1,
-        u_measured_union=0.0263,
+        u_measured_accepted_population=0.0263,
         a_sum_hours=1.611,
         window="event:calibration",
     )
-    # C=1: the fold is the identity, so u is the measured union value
+    # C=1: the fold is the identity, so u is the measured same-population value
     assert verdict["u"] == 0.0263
-    assert verdict["u_source"] == "fold_from_union_uniform_sessions"
+    assert verdict["u_source"] == "fold_from_accepted_population_uniform_sessions"
     assert round(verdict["T"], 3) == 0.392
     assert verdict["capped"] is True
     assert verdict["target_per_day"] == 14.0
 
 
-def test_u_fold_turns_the_union_value_into_a_single_session_ratio() -> None:
-    """u must not be the union value at C > 1 (PRD §3.1)."""
+def test_u_fold_turns_the_population_value_into_a_single_session_ratio() -> None:
+    """u must not be the population utilization at C > 1 (PRD §3.1)."""
     from lib import throughput_cap as cap
 
     folded = cap.fold_union_utilization(0.0263, 4)
@@ -551,6 +554,114 @@ def test_u_fold_turns_the_union_value_into_a_single_session_ratio() -> None:
     assert folded == pytest.approx(1.0 - (1.0 - 0.0263) ** 0.25, abs=1e-12)
     # C=1 is the identity
     assert cap.fold_union_utilization(0.0263, 1) == 0.0263
+
+
+def _session_rows(start: datetime, seconds: int, step: int = 600) -> list[dict]:
+    """One continuous session, sampled every ``step`` seconds.
+
+    The samples stay under the 30-minute session gap, so the session never
+    splits; the span is therefore ``seconds`` (+1 s for the last finish event).
+    """
+    rows: list[dict] = []
+    offsets = list(range(0, seconds, step)) + [seconds]
+    for offset in offsets:
+        stamp = start + timedelta(seconds=offset)
+        rows.append({"ts": stamp.isoformat(), "event": "start", "tool": "t"})
+        rows.append({
+            "ts": (stamp + timedelta(seconds=1)).isoformat(),
+            "event": "finish",
+            "tool": "t",
+            "success": True,
+            "duration_s": 1,
+        })
+    return rows
+
+
+def _prd_baseline_fixture(tmp_path: Path) -> None:
+    """Rebuild the PRD baseline shape: 14 accepted titles over 35.74 days.
+
+    The accepted titles carry the PRD's A (0.7864 h each). One failed title
+    burns the extra hours that make the all-activity union a *different*
+    population from the accepted one - the 2026-12-11 baseline had 22.56 h of
+    union activity against 11.01 h of accepted-title activity, and dividing
+    across those two populations overstated T by 2.05x.
+    """
+    titles = 14
+    window_seconds = int(round(35.74 * 86400))
+    session_seconds = 2832
+    first = datetime(2026, 11, 1, tzinfo=timezone.utc)
+    span = window_seconds - session_seconds
+    for index in range(titles):
+        project = _project(tmp_path, f"title-{index:02d}")
+        start = first + timedelta(seconds=index * span / (titles - 1))
+        _event(project / "events.jsonl", _session_rows(start, session_seconds))
+
+    failed = _project(tmp_path, "failed-title")
+    _write(
+        failed / "checkpoint_publish.json",
+        {"stage": "publish", "status": "completed", "human_approved": False},
+    )
+    _event(
+        failed / "events.jsonl",
+        _session_rows(first + timedelta(days=10), 12 * 3600),
+    )
+
+
+def test_cap_formula_on_the_production_path_reproduces_the_measured_rate(
+    tmp_path: Path,
+) -> None:
+    """The regression hook: the numbers the script really feeds in.
+
+    u and A share one population (the accepted titles), so at C=1 the formula
+    collapses to the measured accepted/day - 0.392 on the PRD baseline shape.
+    A u taken from the whole-activity union would instead report 0.81.
+    """
+    _prd_baseline_fixture(tmp_path)
+    report = baseline.build_report(tmp_path, 30, (), concurrency=1)
+    cap_block = report["cap"]
+
+    assert report["throughput"]["accepted_per_day"] == 0.392
+    assert cap_block["A"] == pytest.approx(2833 / 3600.0, abs=1e-4)
+    assert cap_block["u_source"] == "fold_from_accepted_population_uniform_sessions"
+
+    # u is measured on the accepted population, not on the whole activity
+    assert cap_block["u_measured_accepted_population"] == pytest.approx(
+        report["a_caliber"]["within_window"]["sum_hours_total"]
+        / (cap_block["window"]["days"] * 24.0),
+        abs=1e-6,
+    )
+    assert cap_block["u_measured_union"] > cap_block["u_measured_accepted_population"]
+
+    # C=1: the fold is the identity and T collapses to the measured rate
+    assert cap_block["u"] == pytest.approx(
+        cap_block["u_measured_accepted_population"], abs=1e-6
+    )
+    assert round(cap_block["T"], 3) == 0.392
+    assert cap_block["T"] == pytest.approx(
+        report["throughput"]["accepted_per_day"], abs=1e-3
+    )
+    assert cap_block["capped"] is True
+    # the honest target: min(agent wall clock 0.39, human capacity 17.14)
+    assert cap_block["suggested_target"] == 0.39
+
+
+def test_cap_formula_at_c4_is_self_consistent_with_the_u_fold(tmp_path: Path) -> None:
+    """C=4: u is the folded same-population value and T follows from it."""
+    _prd_baseline_fixture(tmp_path)
+    report = baseline.build_report(tmp_path, 30, (), concurrency=4)
+    cap_block = report["cap"]
+
+    population = cap_block["u_measured_accepted_population"]
+    assert cap_block["u"] == pytest.approx(1.0 - (1.0 - population) ** 0.25, abs=1e-6)
+    # the union of 4 equally active sessions is the measured population value
+    assert 1.0 - (1.0 - cap_block["u"]) ** 4 == pytest.approx(population, abs=1e-6)
+    assert cap_block["T"] == pytest.approx(
+        4 * cap_block["u"] * 24 / cap_block["A"], abs=1e-3
+    )
+    assert cap_block["suggested_target"] == 0.39
+    # the old cross-population feed (all-activity union over accepted-only A)
+    # would have reported ~0.83; the same-population feed does not
+    assert cap_block["T"] < 0.5
 
 
 def _two_day_fixture(tmp_path: Path) -> None:
@@ -583,13 +694,21 @@ def test_report_exposes_the_cap_formula(tmp_path: Path) -> None:
     # A = sum caliber: one 10-minute session per accepted title
     assert cap_block["A"] == pytest.approx(10 / 60.0, abs=1e-4)
     assert cap_block["A_caliber"].startswith("sum")
-    # u: the union utilization of the window (20 min of work in 24 h 10 min)
-    assert cap_block["u_measured_union"] == pytest.approx(1200 / 87000.0, abs=1e-6)
-    assert cap_block["u"] == pytest.approx(
-        1.0 - (1.0 - 1200 / 87000.0) ** 0.25, abs=1e-6
+    # u is measured on the same population as A (the two accepted titles),
+    # not on the whole activity
+    assert cap_block["u_source"] == "fold_from_accepted_population_uniform_sessions"
+    assert cap_block["u_measured_accepted_population"] == pytest.approx(
+        report["a_caliber"]["within_window"]["sum_hours_total"]
+        / (cap_block["window"]["days"] * 24.0),
+        abs=1e-6,
     )
-    assert cap_block["u"] < cap_block["u_measured_union"]
-    assert cap_block["u_source"] == "fold_from_union_uniform_sessions"
+    assert cap_block["u"] == pytest.approx(
+        1.0 - (1.0 - cap_block["u_measured_accepted_population"]) ** 0.25, abs=1e-6
+    )
+    assert cap_block["u"] < cap_block["u_measured_accepted_population"]
+    # the all-activity union stays a diagnostic value
+    assert cap_block["u_measured_union"] == pytest.approx(1200 / 87000.0, abs=1e-6)
+    assert "不进主模型" in cap_block["u_measured_union_note"]
     assert cap_block["T"] == round(cap_block["C"] * cap_block["u"] * 24 / cap_block["A"], 4)
     assert cap_block["capped"] is True
     # C/u/A all come from the same window
@@ -778,3 +897,48 @@ def test_tool_hours_calibers_report_full_and_accepted_only(tmp_path: Path) -> No
     assert "工具工时两口径" in markdown
     assert "tool_ok_hours_per_accepted_full" in markdown
     assert "tool_ok_hours_per_accepted_accepted_only" in markdown
+
+
+def test_legacy_tool_hours_field_is_removed(tmp_path: Path) -> None:
+    """The old name pointed at the reference caliber (0.38 h) - it is gone.
+
+    ``throughput.tool_ok_hours_per_accepted`` was the accepted-only caliber
+    under a name that read like the acceptance caliber. Reading it by the old
+    name is exactly the "change the caliber and claim the target" trap, so the
+    field is removed and the migration is spelled out in ``definitions``.
+    """
+    accepted = _project(tmp_path, "accepted-title")
+    failed = _project(tmp_path, "failed-title")
+    _write(
+        failed / "checkpoint_publish.json",
+        {"stage": "publish", "status": "completed", "human_approved": False},
+    )
+    for project in (accepted, failed):
+        _event(
+            project / "events.jsonl",
+            [
+                {"ts": "2026-12-01T00:00:00+00:00", "event": "start", "tool": "t"},
+                {"ts": "2026-12-01T00:10:00+00:00", "event": "finish", "tool": "t",
+                 "success": True, "duration_s": 3600},
+            ],
+        )
+
+    report = baseline.build_report(tmp_path, 30, ())
+    assert "tool_ok_hours_per_accepted" not in report["throughput"]
+
+    calibers = report["tool_hours_calibers"]
+    assert calibers["acceptance_caliber"] == "full"
+    assert calibers["tool_ok_hours_per_accepted_full"] == 2.0
+    assert calibers["tool_ok_hours_per_accepted_accepted_only"] == 1.0
+    assert "已删除" in report["definitions"]["tool_hours_calibers"]
+    assert "tool_hours_calibers" in report["definitions"]["tool_hours_calibers"]
+
+    markdown = baseline.render_markdown(report, False)
+    row = next(
+        line for line in markdown.splitlines()
+        if line.startswith("| successful tool hours per accepted")
+    )
+    # the row points at the acceptance caliber, never at the reference number
+    assert "0.38" not in row
+    assert "验收口径" in row
+    assert "tool_ok_hours_per_accepted_full" in markdown

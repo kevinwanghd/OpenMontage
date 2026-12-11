@@ -76,9 +76,12 @@ CARD-T20 cap formula (PRD §3.5):
   T = C × u × 24 / A,  capped = (T < 14)
 
   C  并发会话数（配置值，默认 4 = PRD §3.4 的目标配置）
-  u  单会话活跃比例（**假设值**）：基线只测得到并集利用率 U_union，C>1 时
-     并集量不等于单会话量，按各会话均匀活跃假设折算 u = 1 − (1 − U_union)^(1/C)
-     （C=1 时退化为 u = U_union，PRD §3.1 的基线校验 0.392 因此可复现）
+  u  单会话活跃比例（**假设值**）：与 A **同人口** —— accepted 标题集合的
+     利用率（该人口活跃时长 ÷ 窗口时长），C>1 时按各会话均匀活跃假设折算
+     u = 1 − (1 − U)^(1/C)；C=1 时退化为 u = U，因此 C=1 的 T 代数上等于
+     实测 accepted/天（PRD §3.1 的基线校验 0.392 可复现）
+     全活动并集利用率只作**诊断值**，人口与 A 不同，不得进主模型：
+     跨人口相除会系统性高估 T（2026-12-11 基线高估 22.56/11.01 = 2.05 倍）
   A  每部串行墙钟工时（**求和口径**；并集口径只作诊断）
 
   C/u/A 取自同一窗口（账本窗优先，无账本时用事件窗，与 canonical_window 一致）。
@@ -93,7 +96,9 @@ CARD-T18 / S2 report calibers:
                           分开列，其余归「其他」；合计值不得冒充 14/天
   tool_hours_calibers     每 accepted 成功工具工时的两个口径（PRD §6.1）：
                           全量口径（**验收口径**，0.705 h）与 accepted-only
-                          口径（**仅参考**，0.38 h）同时输出
+                          口径（**仅参考**，0.38 h）同时输出；
+                          throughput.tool_ok_hours_per_accepted 已删除
+                          （旧名指向的是仅参考口径）
 
 Usage:
     python scripts/throughput_baseline.py
@@ -786,7 +791,6 @@ def build_report(
     # frozen accepted count. The frozen count stays the north-star number.
     metric_population_size = len(population)
     per_accepted_active = (sum(r.active_seconds for r in population) / metric_population_size / 3600.0) if metric_population_size else None
-    per_accepted_tool_ok = (sum(r.tool_ok_seconds for r in population) / metric_population_size / 3600.0) if metric_population_size else None
     # Capacity numbers divide *all* consumption by accepted output, because
     # probes and failed attempts also burn disk and money. The direct figures
     # answer a different question: what a delivered video itself costs.
@@ -865,11 +869,15 @@ def build_report(
         return round(count / days, 3) if days else None
 
     # --- CARD-T20: the cap formula (PRD §3.5) -----------------------------
-    # A comes from the same window as u: the sum caliber clipped to the
-    # canonical window. Without a ledger the canonical window *is* the event
-    # window, so the clipped sum equals the unclipped sum.
+    # u and A must share one population: A is the *sum* caliber over the
+    # accepted titles, so u is that same population's active time divided by
+    # the window. Feeding the all-activity union utilization here would put
+    # failed and probe hours into the numerator and accepted-only hours into
+    # the denominator - a cross-population division that overstates T (the
+    # 2026-12-11 baseline overstated it by 22.56/11.01 = 2.05x).
     a_within = a_caliber.get("within_window") or {}
     a_for_cap = a_within.get("sum_hours_per_accepted")
+    a_total_hours = a_within.get("sum_hours_total")
     if a_for_cap is None:
         a_for_cap = a_caliber.get("sum_hours_per_accepted")
         a_source = "a_caliber.sum_hours_per_accepted（求和口径）"
@@ -878,8 +886,15 @@ def build_report(
             "a_caliber.within_window.sum_hours_per_accepted"
             f"（求和口径，裁剪到 {canonical_window_basis} 窗）"
         )
+    canonical_window_hours = metric_window_days * 24.0 if metric_window_days else None
+    u_accepted_population = (
+        a_total_hours / canonical_window_hours
+        if (a_total_hours is not None and canonical_window_hours)
+        else None
+    )
     cap_block = cap.cap_verdict(
         concurrency=concurrency,
+        u_measured_accepted_population=u_accepted_population,
         u_measured_union=canonical_union_utilization,
         a_sum_hours=a_for_cap,
         window=canonical_window_id,
@@ -1053,14 +1068,17 @@ def build_report(
             "cap_formula": (
                 "PRD §3.5 封顶算式：T = C × u × 24 / A，capped = (T < 14)；"
                 "C = 并发会话数（配置值，默认 4 = PRD §3.4 目标配置）；"
-                "u = 单会话活跃比例（假设值，由实测并集利用率按各会话均匀活跃假设折算 "
-                "u = 1 − (1 − U_union)^(1/C)，C=1 时等于并集值）；"
+                "u = 单会话活跃比例（假设值，与 A **同人口**：accepted 标题集合的"
+                "利用率，按各会话均匀活跃假设折算 u = 1 − (1 − U)^(1/C)，C=1 时"
+                "等于同人口利用率）；"
                 "A = 每部串行墙钟工时（求和口径，PRD §3.1）；"
-                "C/u/A 取自同一窗口（账本窗优先，无账本时用事件窗）"
+                "C/u/A 取自同一窗口（账本窗优先，无账本时用事件窗）；"
+                "u 与 A 必须同人口，跨人口相除会系统性高估 T"
             ),
             "u_caliber": (
-                "u_measured_union = 并集利用率（实测，**诊断值**，不进主模型）；"
-                "u = 封顶判定用的单会话活跃比例（**假设值**，不是实测值）"
+                "u_measured_accepted_population = 与 A 同人口的实测利用率（进主模型）；"
+                "u_measured_union = 全活动并集利用率（实测，**诊断值**，人口与 A 不同，"
+                "不进主模型）"
             ),
             "pipeline_split": (
                 "PRD §9.6-3：按流水线分列 accepted/天 —— 5 门（cinematic / animated-explainer）"
@@ -1070,7 +1088,10 @@ def build_report(
                 "PRD §6.1 口径钉死：tool_ok_hours_per_accepted_full = 全量口径（**验收口径**，"
                 "全部项目含失败与在制的成功工具工时 ÷ accepted）；"
                 "tool_ok_hours_per_accepted_accepted_only = accepted-only 口径（**仅参考**，"
-                "仅 accepted 项目自身工具工时 ÷ accepted）"
+                "仅 accepted 项目自身工具工时 ÷ accepted）；"
+                "throughput.tool_ok_hours_per_accepted 已删除（它指向的是仅参考口径 "
+                "0.38 h，按旧名取数会拿到非验收口径的数字）——改读 tool_hours_calibers 下的"
+                "两个字段"
             ),
         },
         "acceptance_ledger": {
@@ -1152,7 +1173,11 @@ def build_report(
             "production_per_day_event_window": throughput(production_count, window_days),
             "canonical_window": "ledger" if ledger_present else "event",
             "active_hours_per_accepted": round(per_accepted_active, 2) if per_accepted_active is not None else None,
-            "tool_ok_hours_per_accepted": round(per_accepted_tool_ok, 2) if per_accepted_tool_ok is not None else None,
+            # throughput.tool_ok_hours_per_accepted was removed: the name
+            # pointed at the accepted-only caliber (0.38 h - reference only)
+            # while the PRD §6.1 acceptance caliber is the full one (0.705 h).
+            # Both live in tool_hours_calibers now, with the caliber in the
+            # field name.
         },
         "metric_population": {
             "name": "accepted projects that still have disk state "
@@ -1306,7 +1331,10 @@ def render_markdown(report: dict[str, Any], include_probes: bool) -> str:
         "|---|---|---|",
         f"| C 并发会话数 | {fmt(cap_block.get('C'))} | {cap_block.get('C_note')} |",
         f"| u 单会话活跃比例 | {pct(cap_block.get('u'))} | {cap_block.get('u_note')} |",
-        f"| u（诊断）实测并集利用率 | {pct(cap_block.get('u_measured_union'))} | "
+        f"| u（实测，与 A 同人口） | {pct(cap_block.get('u_measured_accepted_population'))} | "
+        f"{cap_block.get('u_measured_accepted_population_note')}；"
+        f"{cap_block.get('u_population_note')} |",
+        f"| u（诊断）全活动并集利用率 | {pct(cap_block.get('u_measured_union'))} | "
         f"{cap_block.get('u_measured_union_note')} |",
         f"| A 每部串行墙钟工时 | {fmt(cap_block.get('A'), ' h')} | "
         f"{cap_block.get('A_caliber')}；来源 {cap_block.get('A_source')} |",
@@ -1328,6 +1356,8 @@ def render_markdown(report: dict[str, Any], include_probes: bool) -> str:
         f"> {cap_block.get('note')}",
         "",
         f"> u 是**假设值**，不是实测值：{cap_block.get('u_fold_formula')}",
+        "",
+        f"> {cap_block.get('u_population_rule')}",
     ]
 
     # --- PRD §9.6-3: pipeline split ---------------------------------------
@@ -1398,8 +1428,8 @@ def render_markdown(report: dict[str, Any], include_probes: bool) -> str:
         f"| accepted / day (event window) | {fmt(tp.get('accepted_per_day_event_window'))} |",
         f"| production / day (event window) | {fmt(tp.get('production_per_day_event_window'))} |",
         f"| active hours per accepted | {fmt(tp['active_hours_per_accepted'], ' h')} |",
-        f"| successful tool hours per accepted (legacy population) | "
-        f"{fmt(tp['tool_ok_hours_per_accepted'], ' h')} |",
+        f"| successful tool hours per accepted | 见下方「工具工时两口径」"
+        f"（验收口径 = {fmt(tool_cal.get('tool_ok_hours_per_accepted_full'), ' h')}） |",
         "",
     ]
     lines += split_lines

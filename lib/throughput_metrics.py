@@ -370,6 +370,13 @@ def a_caliber(
             "sum_hours_per_accepted": (
                 round(statistics.fmean(clipped_per_title), 4) if clipped_per_title else None
             ),
+            # The population total behind the mean above. CARD-T20 needs it:
+            # the cap formula's u must be measured on the *same* population as
+            # A, and a utilization is that population's total active time
+            # divided by the window.
+            "sum_hours_total": (
+                round(sum(clipped_per_title), 4) if clipped_per_title else None
+            ),
             "titles_clipped": sum(
                 1 for title in titles
                 if _clip_spans(title.spans, window) != list(title.spans)

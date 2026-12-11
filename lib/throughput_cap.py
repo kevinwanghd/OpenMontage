@@ -11,10 +11,17 @@ PRD §3.5 把「当前产能撑不撑得住 14 部/天」钉成一行式子：
     **配置值**。默认 4 = PRD §3.4 的目标配置，运行时可覆盖。
 
 ``u`` 单会话活跃比例（该会话活跃时长 / 24 h）
-    **假设值**。基线只测得到并集利用率（跨会话合并后的 U_union），
-    而 C > 1 时并集量不等于单会话量。按「各会话均匀活跃」假设反解
-    PRD §3.1 的 U_union = 1 − (1 − u)^C，得到单会话比例。
-    并集值本身只作诊断，**不进主模型**。
+    **假设值**。基线只测得到「人口利用率」：某个项目集合的活跃时长 ÷ 窗口时长。
+    封顶判定用的 u 必须与 A **同人口** —— 即 accepted 标题集合（a_caliber 的
+    人口）的活跃时长 ÷ 窗口时长；全活动并集利用率只作**诊断值**，不进主模型。
+    人口不一致会系统性高估 T：分子用全活动工时、分母用 accepted 工时，
+    等于把失败与探测项目的工时也算进产能（PRD §3.1 禁止把并集量当工时参数）。
+    同人口时，C=1 的 T 在代数上就等于实测 accepted/天。
+
+    同人口 u 仍是**假设值**：C > 1 时按「各会话均匀活跃」假设反解 PRD §3.1 的
+    U_union = 1 − (1 − u)^C，得 u = 1 − (1 − U)^(1/C)；C = 1 时退化为恒等
+    （u = U），因此 PRD §3.1 的基线校验（C=1、u=2.63%、A=1.611 → 0.392）
+    可以原样复现。
 
 ``A`` 每部串行墙钟工时
     **求和口径**（PRD §3.1：该作品所有会话时长之和，不做并集）。
@@ -68,7 +75,10 @@ TARGET_POPULATION_GATES = GATES_FIVE
 
 CAP_FORMULA = "T = C × u × 24 / A ; capped = (T < 14)"
 
-U_FOLD_FORMULA = "u = 1 − (1 − U_union)^(1/C)（各会话均匀活跃假设；C=1 时退化为 u = U_union）"
+U_FOLD_FORMULA = (
+    "u = 1 − (1 − U)^(1/C)（U = 与 A 同人口的实测利用率；各会话均匀活跃假设；"
+    "C=1 时退化为 u = U）"
+)
 
 HUMAN_CAPACITY_FORMULA = (
     "capacity = H×60 / (gates×r + ceil(gates/batch_size)×batch_overhead)"
@@ -132,7 +142,7 @@ def human_capacity(
 def cap_verdict(
     *,
     concurrency: int,
-    u_measured_union: Optional[float],
+    u_measured_accepted_population: Optional[float],
     a_sum_hours: Optional[float],
     window: str,
     window_basis: str = "event",
@@ -141,6 +151,10 @@ def cap_verdict(
     window_days: Optional[float] = None,
     target_per_day: float = CAP_TARGET_PER_DAY,
     u_assumed_override: Optional[float] = None,
+    u_measured_union: Optional[float] = None,
+    u_population_note: str = (
+        "u 与 A 同人口：accepted 标题集合（a_caliber 人口）的活跃时长 ÷ 窗口时长"
+    ),
     a_source: str = "a_caliber.sum_hours_per_accepted",
     a_unclipped_diagnostic: Optional[float] = None,
     h_hours_per_day: float = HUMAN_BUDGET_HOURS_PER_DAY,
@@ -150,28 +164,34 @@ def cap_verdict(
 ) -> dict[str, Any]:
     """算出封顶算式的四个量与 ``capped`` 判定。
 
-    返回值里每个量都带自己的口径与来源标注：``u`` 是**假设值**（由实测并集
-    利用率折算，或由调用方显式给定），``u_measured_union`` 是**诊断值**，
+    ``u_measured_accepted_population`` 是与 A **同人口**的利用率（accepted
+    人口活跃时长 ÷ 窗口时长）；``u_measured_union`` 是全活动并集利用率，只作
+    诊断值。返回值里每个量都带自己的口径与来源标注：``u`` 是**假设值**，
     ``C`` 是**配置值**，``A`` 是**求和口径**。
     """
     c_value = float(concurrency)
     c_reported = int(concurrency) if float(concurrency).is_integer() else float(concurrency)
     union = None if u_measured_union is None else float(u_measured_union)
+    population = (
+        None
+        if u_measured_accepted_population is None
+        else float(u_measured_accepted_population)
+    )
 
     if u_assumed_override is not None:
         u_value: Optional[float] = float(u_assumed_override)
         u_source = "cli"
         u_note = "假设值：由 --session-utilization 显式给定（配置值，非实测）"
-    elif union is None:
+    elif population is None:
         u_value = None
         u_source = "unavailable"
-        u_note = "无可用数据：窗口内没有事件，测不到并集利用率"
+        u_note = "无可用数据：窗口内没有事件，测不到同人口利用率"
     else:
-        u_value = fold_union_utilization(union, concurrency)
-        u_source = "fold_from_union_uniform_sessions"
+        u_value = fold_union_utilization(population, concurrency)
+        u_source = "fold_from_accepted_population_uniform_sessions"
         u_note = (
-            "假设值：基线只测得到并集利用率（跨会话合并），C>1 时并集量不等于"
-            "单会话量；此处按各会话均匀活跃假设折算，不得当成实测的单会话比例"
+            "假设值：与 A 同人口（accepted 标题集合）的利用率，按各会话均匀活跃假设"
+            "折算（u = 1 − (1 − U)^(1/C)），不得当成实测的单会话比例"
         )
 
     a_value = None if a_sum_hours is None else float(a_sum_hours)
@@ -250,9 +270,23 @@ def cap_verdict(
         "u_source": u_source,
         "u_note": u_note,
         "u_fold_formula": U_FOLD_FORMULA,
+        "u_population_note": u_population_note,
+        "u_population_rule": (
+            "u 与 A 必须同人口：跨人口相除会系统性高估 T（分子含失败与探测项目的"
+            "工时、分母只含 accepted 项目的工时）；PRD §3.1 禁止把并集量当工时参数"
+        ),
+        "u_measured_accepted_population": (
+            round(population, 8) if population is not None else None
+        ),
+        "u_measured_accepted_population_source": "measured",
+        "u_measured_accepted_population_note": (
+            "与 A 同人口的实测利用率（accepted 标题集合活跃时长 ÷ 窗口时长）"
+        ),
         "u_measured_union": round(union, 6) if union is not None else None,
         "u_measured_union_source": "measured",
-        "u_measured_union_note": "并集利用率（实测，**诊断值**，不进主模型）",
+        "u_measured_union_note": (
+            "全活动并集利用率（实测，**诊断值**，人口与 A 不同，**不进主模型**）"
+        ),
         "A": round(a_value, 6) if a_value is not None else None,
         "A_caliber": "sum（求和口径，PRD §3.1：该作品所有会话时长之和，不做并集）",
         "A_source": a_source,
