@@ -796,7 +796,18 @@ class MolicaVideo(BaseTool):
                 # The task is still alive and the account has already paid for
                 # it. Dropping its id would throw a paid run away, so it is
                 # reported back and can be collected with `video_id`.
-                return self._still_running(client, video_id, str(exc), model=model_key)
+                return self._still_running(
+                    client,
+                    video_id,
+                    str(exc),
+                    model=model_key,
+                    credits_required=_credit_cost(
+                        model_key,
+                        payload.get("duration"),
+                        payload.get("resolution"),
+                        bool(payload.get("fast_model")),
+                    ),
+                )
             video_url = str(info.get("video_url") or "")
             if not video_url:
                 # The task was created and paid for; it just produced no
@@ -952,30 +963,36 @@ class MolicaVideo(BaseTool):
         model: Optional[str] = None,
         running: bool = True,
         charged: bool = True,
+        credits_required: Optional[int] = None,
     ) -> ToolResult:
         """Report a task that is still running, keeping it collectable.
 
         The account has already paid for the task, so failing the run without
         its id would throw a paid run away. ``charged=False`` marks a call
         that spent nothing itself (collecting a task paid for earlier).
+        ``credits_required`` is the price of the task: the free queue spends
+        nothing even though a task exists.
         """
         state = (
             "The task is still running" if running else "The task was paid for"
         )
+        data = {
+            "provider": "molica",
+            "video_id": video_id,
+            "resumable": True,
+            "charged": charged,
+            "model": model,
+            "credits_balance": self._balance(client),
+        }
+        if credits_required is not None:
+            data["credits_required"] = credits_required
         return ToolResult(
             success=False,
             error=(
                 f"{message}. {state}; collect it later with "
                 f"video_id={video_id!r} — no further credits are spent."
             ),
-            data={
-                "provider": "molica",
-                "video_id": video_id,
-                "resumable": True,
-                "charged": charged,
-                "model": model,
-                "credits_balance": self._balance(client),
-            },
+            data=data,
         )
 
     def _success(

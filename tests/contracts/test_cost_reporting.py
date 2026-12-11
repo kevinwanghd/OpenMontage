@@ -388,6 +388,43 @@ class TestMembershipFixedCost:
         finish = _finish_event(project)
         assert "fixed_cost_amount" not in finish
 
+    def test_a_free_queue_failure_records_no_charge(self, tmp_path, monkeypatch):
+        """A failed run whose task was free (0 credits) is not a charge.
+
+        The provider accepted the call (it has a resumable task id), but the
+        standard queue spends nothing — the reported unit price must win over
+        the "accepted means charged" fallback.
+        """
+        monkeypatch.setattr(events, "PROJECTS_DIR", tmp_path)
+        monkeypatch.setitem(
+            MEMBERSHIP_FIXED_COSTS,
+            "test_membership_tool",
+            FixedCost(amount=42.0, unit="credits", basis="test"),
+        )
+        project = tmp_path / "demo"
+        project.mkdir()
+
+        class _Tool(BaseTool):
+            name = "test_membership_tool"
+            billing_model = "membership"
+            cost_reporting = "fixed"
+            runtime = ToolRuntime.API
+
+            def execute(self, params):
+                return ToolResult(
+                    success=False,
+                    error="The task is still running; collect it later.",
+                    data={
+                        "credits_required": 0,
+                        "resumable": True,
+                        "video_id": "task-1",
+                    },
+                )
+
+        _Tool().execute({"output_path": str(project / "out.mp4")})
+        finish = _finish_event(project)
+        assert "fixed_cost_amount" not in finish
+
     def test_a_charged_membership_call_records_the_charge(self, tmp_path, monkeypatch):
         """The tool's measured units win over the table's floor."""
         monkeypatch.setattr(events, "PROJECTS_DIR", tmp_path)
