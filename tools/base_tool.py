@@ -569,6 +569,49 @@ def _warn_quota_inactive(policy: Any) -> None:
     )
 
 
+def _tool_declares_computed_price(tool: "BaseTool", inputs: Any) -> bool:
+    """Whether the tool computes this call's price itself.
+
+    Two cases make a zero estimate a **price** rather than a hole:
+
+    * a declared free branch (a promotion, the collection of a task the
+      account already paid for) -- the tool says the call costs nothing;
+    * a tool that declares it reports its cost and implements its own
+      estimator -- the zero is a number it computed, not a missing one.
+
+    A tool that declares its cost as *not observable* and hands back a zero
+    has no price for this call: the cap cannot be checked against it.
+    """
+    from tools.cost_reporting import cost_reporting_for
+    from tools.provider_cost_extraction import matching_zero_branch
+
+    name = str(getattr(tool, "name", "") or "")
+    if matching_zero_branch(
+        name, inputs if isinstance(inputs, dict) else {}, tool
+    ) is not None:
+        return True
+    if type(tool).estimate_cost is BaseTool.estimate_cost:
+        # The inherited estimator knows nothing: its zero is a missing price.
+        return False
+    mode = cost_reporting_for(name, getattr(tool, "cost_reporting", None))
+    return mode in ("provider", "fixed")
+
+
+def estimate_call_price(tool: Any, inputs: Any) -> tuple[float, bool]:
+    """The price of one call and whether the call can be priced at all.
+
+    ``(estimate, unpriceable)``: a quote-required estimator raises, so the
+    call has no price; a zero is a price only when the tool computed it.
+    """
+    try:
+        estimate = float(tool.estimate_cost(inputs) or 0.0)
+    except Exception:
+        return 0.0, True
+    if estimate > 0:
+        return estimate, False
+    return estimate, not _tool_declares_computed_price(tool, inputs)
+
+
 def _quota_reserve(tool: "BaseTool", inputs: Any):
     """Reserve quota for a paid call before the provider is contacted.
 
@@ -580,16 +623,7 @@ def _quota_reserve(tool: "BaseTool", inputs: Any):
     gate = _quota_gate()
     if gate is None:
         return None
-    estimate = 0.0
-    cost_unknown = False
-    try:
-        estimate = float(tool.estimate_cost(inputs) or 0.0)
-    except Exception:
-        # A provider that cannot price the call (a membership account with
-        # no credit price) must not look free: the reservation is recorded as
-        # unpriced so the cap's blind spot stays visible.
-        estimate = 0.0
-        cost_unknown = True
+    estimate, cost_unknown = estimate_call_price(tool, inputs)
     points = 0.0
     estimator = getattr(tool, "estimate_points", None)
     if callable(estimator):

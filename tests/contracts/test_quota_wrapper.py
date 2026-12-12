@@ -54,11 +54,26 @@ class _UnpricedTool(BaseTool):
     runtime = ToolRuntime.API
     billing_model = "metered"
 
+    #: How many times the provider was actually called (CARD-T19: a refused
+    #: call must not reach the provider).
+    submissions = 0
+
     def estimate_cost(self, inputs):
         raise RuntimeError("this provider cannot price the call")
 
     def execute(self, inputs):
+        type(self).submissions += 1
         return ToolResult(success=True, data={"ok": True}, cost_usd=None)
+
+
+class _LocalTool(BaseTool):
+    name = "test_quota_local_tool"
+    provider = "local"
+    runtime = ToolRuntime.LOCAL
+    billing_model = "local"
+
+    def execute(self, inputs):
+        return ToolResult(success=True, data={"ok": True}, cost_usd=0.0)
 
 
 class _QuoteTool(BaseTool):
@@ -131,11 +146,16 @@ def _jobs(tmp_path):
 
 @pytest.fixture()
 def quota_state(tmp_path, monkeypatch):
-    """An active gate (state file present) with a tiny daily cap."""
+    """An active gate (state file present) with a tiny daily cap.
+
+    The pricing requirement is off here on purpose: these tests are about
+    reserves, points and balances. CARD-T19's pricing behaviour has its own
+    tests below.
+    """
     state = tmp_path / "quota_state.json"
     monkeypatch.setenv("OPENMONTAGE_QUOTA_STATE", str(state))
     gate = QuotaGate(state)
-    gate.configure(daily_limit_usd=1.0)
+    gate.configure(daily_limit_usd=1.0, require_pricing=False)
     return gate
 
 
@@ -319,3 +339,159 @@ def test_unusable_gate_fails_closed_with_a_tool_result(tmp_path, monkeypatch):
     assert result.success is False
     assert result.data["failure_kind"] == "quota_unavailable"
     assert _jobs(tmp_path) == []
+
+
+# ---------------------------------------------------------------------------
+# CARD-T19 — the pricing requirement at the wrapper
+# ---------------------------------------------------------------------------
+
+
+def _write_budget_config(path, *, mode="cap", exemptions=(), require_pricing=True):
+    lines = [
+        "budget:",
+        f"  mode: {mode}",
+        "  total_usd: 20.0",
+        f"  require_pricing: {'true' if require_pricing else 'false'}",
+    ]
+    if exemptions:
+        lines.append("  pricing_exemptions:")
+        for entry in exemptions:
+            lines.append(f"    - tool: {entry['tool']}")
+            lines.append(f'      reason: "{entry["reason"]}"')
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
+@pytest.fixture()
+def pricing_gate(tmp_path, monkeypatch):
+    """A gate that requires a price, configured from config.yaml."""
+    _write_budget_config(tmp_path / "config.yaml")
+    monkeypatch.setenv("OPENMONTAGE_CONFIG", str(tmp_path / "config.yaml"))
+    state = tmp_path / "quota_state.json"
+    monkeypatch.setenv("OPENMONTAGE_QUOTA_STATE", str(state))
+    QuotaGate(state).configure(daily_limit_usd=100.0)
+    return state
+
+
+def test_an_unpriceable_paid_call_is_refused_before_the_provider(tmp_path, pricing_gate):
+    """CARD-T19: a call nobody could price never reaches the provider."""
+    _UnpricedTool.submissions = 0
+    out = _project(tmp_path)
+
+    result = _UnpricedTool().execute({"output_path": str(out), "prompt": "a cat"})
+
+    assert result.success is False
+    assert result.data["failure_kind"] == "quota_paused"
+    assert result.data["quota"]["reason"] == "cost_unknown"
+    # No provider call, no ledger entry, no reservation.
+    assert _UnpricedTool.submissions == 0
+    assert _jobs(tmp_path) == []
+    document = json.loads(pricing_gate.read_text(encoding="utf-8"))
+    assert document["entries"] == []
+
+
+def test_an_exempted_unpriceable_call_is_allowed(tmp_path, monkeypatch):
+    """CARD-T19: the exemption list is the way through, and it is explicit."""
+    _write_budget_config(
+        tmp_path / "config.yaml",
+        exemptions=[
+            {
+                "tool": "test_quota_unpriced_tool",
+                "reason": "the provider quotes the price in the response",
+            }
+        ],
+    )
+    monkeypatch.setenv("OPENMONTAGE_CONFIG", str(tmp_path / "config.yaml"))
+    state = tmp_path / "quota_state.json"
+    monkeypatch.setenv("OPENMONTAGE_QUOTA_STATE", str(state))
+    QuotaGate(state).configure(daily_limit_usd=100.0)
+    _UnpricedTool.submissions = 0
+    out = _project(tmp_path)
+
+    result = _UnpricedTool().execute({"output_path": str(out), "prompt": "a cat"})
+
+    assert result.success is True
+    assert _UnpricedTool.submissions == 1
+    status = QuotaGate(state).provider_status("pixverse")
+    assert status["unpriced_submissions_today"] == 1
+
+
+def test_a_local_tool_is_unaffected(tmp_path, pricing_gate):
+    """CARD-T19 negative control: a free tool is never a pricing problem."""
+    out = _project(tmp_path)
+
+    result = _LocalTool().execute({"output_path": str(out), "prompt": "a cat"})
+
+    assert result.success is True
+
+
+@pytest.mark.parametrize("mode", ["warn", "observe"])
+def test_warn_and_observe_do_not_enforce_the_pricing_requirement(tmp_path, monkeypatch, mode):
+    """CARD-T19 negative control: warn/observe behaviour is unchanged."""
+    _write_budget_config(tmp_path / "config.yaml", mode=mode)
+    monkeypatch.setenv("OPENMONTAGE_CONFIG", str(tmp_path / "config.yaml"))
+    monkeypatch.setenv("OPENMONTAGE_QUOTA_STATE", str(tmp_path / "quota_state.json"))
+    reset_quota_warning_state()
+    _UnpricedTool.submissions = 0
+    out = _project(tmp_path)
+
+    result = _UnpricedTool().execute({"output_path": str(out), "prompt": "a cat"})
+
+    assert result.success is True
+    assert _UnpricedTool.submissions == 1
+    assert not (tmp_path / "quota_state.json").exists()
+
+
+class _ComputedZeroTool(BaseTool):
+    """A paid tool that computes its own price — and the price is zero."""
+
+    name = "test_quota_computed_zero_tool"
+    provider = "pixverse"
+    runtime = ToolRuntime.API
+    billing_model = "metered"
+    cost_reporting = "provider"
+
+    def estimate_cost(self, inputs):
+        # A promotion: the tool knows the call is free.
+        return 0.0
+
+    def execute(self, inputs):
+        return ToolResult(success=True, data={"ok": True}, cost_usd=0.0)
+
+
+class _UnobservableZeroTool(BaseTool):
+    """A paid tool that declares its cost as not observable and returns zero."""
+
+    name = "test_quota_unobservable_zero_tool"
+    provider = "pixverse"
+    runtime = ToolRuntime.API
+    billing_model = "metered"
+    cost_reporting = "unavailable"
+
+    def estimate_cost(self, inputs):
+        return 0.0
+
+    def execute(self, inputs):
+        return ToolResult(success=True, data={"ok": True}, cost_usd=0.0)
+
+
+def test_a_computed_zero_is_a_price_not_a_hole(tmp_path, pricing_gate):
+    """CARD-T19: a zero the tool computed is a price, not a missing one."""
+    out = _project(tmp_path)
+
+    result = _ComputedZeroTool().execute({"output_path": str(out), "prompt": "a cat"})
+
+    assert result.success is True
+    status = QuotaGate(pricing_gate).provider_status("pixverse")
+    assert status["unpriced_submissions_today"] == 0
+
+
+def test_a_zero_from_a_tool_without_a_price_path_is_refused(tmp_path, pricing_gate):
+    """CARD-T19: a tool that declares no price path cannot price the call."""
+    out = _project(tmp_path)
+
+    result = _UnobservableZeroTool().execute({"output_path": str(out), "prompt": "a cat"})
+
+    assert result.success is False
+    assert result.data["failure_kind"] == "quota_paused"
+    assert result.data["quota"]["reason"] == "cost_unknown"

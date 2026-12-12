@@ -12,6 +12,10 @@ budget:
   reserve_pct: 0.10              # holdback for retries / cleanup
   single_action_approval_usd: 0.50
   require_approval_for_new_paid_tool: true
+  require_pricing: true          # CARD-T19：无法定价的付费调用默认拒绝（PRD §9.1-8）
+  # 定价豁免清单：[{tool: "<tool_name>", reason: "<必填理由>"}]
+  # 每项必须带 reason，缺 reason 的配置在加载时被拒绝（见 docs/quota-supply.md §7）
+  pricing_exemptions: []
 
 checkpoint:
   policy: guided                 # guided | manual_all | auto_noncreative

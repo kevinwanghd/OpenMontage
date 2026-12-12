@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Optional
 
 import yaml
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class BudgetMode(str, Enum):
@@ -32,12 +32,38 @@ class LLMConfig(BaseModel):
     max_tokens: int = 4096
 
 
+class PricingExemption(BaseModel):
+    """One explicit exemption from the pricing requirement (CARD-T19).
+
+    A paid tool that cannot be priced is refused by the quota gate. The only
+    way through is an entry here that names the tool **and** says why: an
+    exemption without a reason is a silent hole in the budget, so it is
+    rejected at load time instead of being quietly ignored.
+    """
+
+    tool: str
+    reason: str
+
+    @field_validator("tool", "reason")
+    @classmethod
+    def _not_blank(cls, value: str) -> str:
+        text = (value or "").strip()
+        if not text:
+            raise ValueError("must not be empty")
+        return text
+
+
 class BudgetConfig(BaseModel):
     mode: BudgetMode = BudgetMode.WARN
     total_usd: float = 10.0
     reserve_pct: float = 0.10
     single_action_approval_usd: float = 0.50
     require_approval_for_new_paid_tool: bool = True
+    #: CARD-T19: a paid call that cannot be priced cannot be checked against
+    #: the daily cap, so it is refused unless it is exempted below.
+    require_pricing: bool = True
+    #: The tools allowed through anyway: ``[{tool, reason}, ...]``.
+    pricing_exemptions: list[PricingExemption] = Field(default_factory=list)
 
 
 class CheckpointConfig(BaseModel):
