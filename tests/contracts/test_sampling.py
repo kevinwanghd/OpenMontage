@@ -490,6 +490,24 @@ def test_the_review_median_of_an_odd_sample_is_the_middle_value(tmp_path):
     assert review["median_seconds"] == 20.0
 
 
+def test_unreadable_review_seconds_are_counted_not_silently_dropped(tmp_path):
+    _timed_record(tmp_path, "proj1:shot_gen", 100.0, _window_day(0))
+    path = sampling.records_path(tmp_path)
+    records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    records[-1]["review_seconds"] = "not-a-number"
+    path.write_text(
+        "\n".join(json.dumps(r, ensure_ascii=False) for r in records) + "\n",
+        encoding="utf-8",
+    )
+    _timed_record(tmp_path, "proj2:shot_gen", 110.0, _window_day(1))
+
+    review = sampling.status("shot_gen", state_dir=tmp_path, now=NOW)["review_time"]
+
+    assert review["sample_count"] == 1
+    assert review["invalid_review_seconds"] == 1
+    assert "1 条 review_seconds 无法解析" in review["note"]
+
+
 def test_two_weeks_above_the_threshold_asks_to_reopen_9_5(tmp_path):
     for offset in range(14):
         _timed_record(tmp_path, f"proj{offset}:shot_gen", 120.0, _window_day(offset))

@@ -640,6 +640,7 @@ def _review_time_report(
     window_end_day = window_end.isoformat()
 
     samples: list[tuple[str, float]] = []
+    invalid_review_seconds = 0
     for rec in records:
         raw = rec.get("review_seconds")
         if raw is None:
@@ -648,6 +649,9 @@ def _review_time_report(
         try:
             seconds = float(raw)
         except (TypeError, ValueError):
+            # An unreadable reading is not silently dropped: it is counted and
+            # surfaced in the report so the sample size is auditable.
+            invalid_review_seconds += 1
             continue
         if day < window_start_day or day > window_end_day:
             continue
@@ -695,12 +699,19 @@ def _review_time_report(
             f"样本 {sample_count} 条，未超过 1.5 min（90 秒）"
         )
 
+    if invalid_review_seconds:
+        note += (
+            f"；{invalid_review_seconds} 条 review_seconds 无法解析为数值，"
+            "已计入 invalid_review_seconds 数据质量字段，不参与中位数统计"
+        )
+
     report: dict[str, Any] = {
         "window_start_day": window_start_day,
         "window_end_day": window_end_day,
         "window_days": REVIEW_WINDOW_DAYS,
         "window_span_days": span_days,
         "sample_count": sample_count,
+        "invalid_review_seconds": invalid_review_seconds,
         "median_seconds": median_seconds,
         "median_minutes": round(median_seconds / 60.0, 4) if median_seconds is not None else None,
         "threshold_seconds": REVIEW_SECONDS_THRESHOLD,
