@@ -15,7 +15,17 @@ budget:
   require_pricing: true          # CARD-T19：无法定价的付费调用默认拒绝（PRD §9.1-8）
   # 定价豁免清单：[{tool: "<tool_name>", reason: "<必填理由>"}]
   # 每项必须带 reason，缺 reason 的配置在加载时被拒绝（见 docs/quota-supply.md §7）
-  pricing_exemptions: []
+  pricing_exemptions:
+    - tool: holopix_video
+      reason: "会员积分账户只暴露余额、不返回单次扣费；作为 tiktok-draft 的可选回退，仅在主链不可用且人工批准后调用"
+    - tool: pixverse_video
+      reason: "provider 按账户套餐计价，响应不含单次金额；仅在 PixVerse 绑定的项目中使用"
+    - tool: molica_video
+      reason: "会员额度按积分计、无 USD 单价；作为可选回退，主链不可用时才会被调用"
+    - tool: h3_max_video
+      reason: "fal.ai 竞价模型需实时报价，响应不含单次金额；仅在显式选择该模型时调用"
+    - tool: dashscope_asr
+      reason: "DashScope ASR 按分钟在控制台账单计价，任务响应无 cost 字段；用于转写阶段"
 
 checkpoint:
   policy: guided                 # guided | manual_all | auto_noncreative
