@@ -41,6 +41,41 @@ The caliber (口径)
   a P0/P1 put the stage into full inspection. Three consecutive batches with
   zero P0/P1 release it again.
 
+Auditability (CARD-T21)
+-----------------------
+
+A record carries four **additive** fields on top of the T16 contract:
+
+``approver``
+    Who approved the batch this unit came from (a human identifier).
+``approval_batch_id``
+    The T15b approval batch id (``om batch create``; e.g.
+    ``batch_20261211_001``). It ties a sampling record back to the batch
+    manifest and to the checkpoints the batch approved.
+``blind_note``
+    The blind-audit declaration (e.g. ``单人固定清单盲检``).
+``review_seconds``
+    How long the reviewer spent reading **this** approval unit, in seconds.
+    Human-filled, single unit only — the per-batch overhead is not folded in.
+
+The fields are *only added*: an old record that lacks them is read as if they
+were empty. Nothing is migrated, back-filled or rewritten.
+
+* **Blind gate** — a record whose ``blind_note`` is empty **does not count**
+  toward the defect-rate upper bound (the ``n`` of rule of three) nor toward
+  the miss-rate denominator (the P0/P1 instances found by the full audit).
+  A sample whose blindness cannot be proven cannot be used to prove a defect
+  rate. The number of excluded records is always reported — never silently
+  dropped — and the bound is computed on the **post-exclusion** ``n``, which
+  makes the bound larger (tighter), not smaller.
+* **Review-time clause (§9.5)** — the median of ``review_seconds`` per stage
+  over the trailing two weeks (UTC calendar days). More than 1.5 min means
+  ``om sampling status`` reports that §9.5 has to be reopened, together with
+  the human capacity recomputed at ``r = 2 min`` (5 gates 2.80 h/day,
+  9 gates 5.07 h/day). Fewer than 5 samples or a window shorter than two
+  weeks is **data insufficient**: no verdict at all — neither "compliant" nor
+  "reopen". The clause only prompts; ``r`` still changes by human decision.
+
 Storage
 -------
 
@@ -61,7 +96,7 @@ import math
 import os
 import random
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterable, Optional, Sequence
 
@@ -91,6 +126,20 @@ CERTIFICATION_TARGET = 60
 FULL_INSPECTION_TRIGGER = 3
 #: Consecutive clean batches that release full inspection.
 FULL_INSPECTION_RELEASE = 3
+
+#: §9.5 review clause: the measured median may not exceed 1.5 min.
+REVIEW_SECONDS_THRESHOLD = 90.0
+#: The §9.5 clause looks at two consecutive weeks of UTC calendar days.
+REVIEW_WINDOW_DAYS = 14
+#: Fewer samples than this inside the window -> data insufficient, no verdict.
+REVIEW_MIN_SAMPLES = 5
+#: Human capacity if r were re-set to 2 min (PRD §9.5-2 / §5).
+CAPACITY_R2MIN_GATES_5_H = 2.80
+CAPACITY_R2MIN_GATES_9_H = 5.07
+#: Verdicts of the §9.5 review clause.
+REVIEW_VERDICT_REOPEN = "reopen_9_5"
+REVIEW_VERDICT_INSUFFICIENT = "insufficient_data"
+REVIEW_VERDICT_OK = "ok"
 
 
 class SamplingError(ValueError):
@@ -200,6 +249,60 @@ def _validate_severities(severities: Iterable[str]) -> list[str]:
     return result
 
 
+def _clean_optional_text(value: Optional[str]) -> Optional[str]:
+    """A trimmed optional string; a blank string is the same as absent."""
+    if value is None:
+        return None
+    text = str(value).strip()
+    return text or None
+
+
+def _clean_review_seconds(value: Optional[float]) -> Optional[float]:
+    """A reading time in seconds; blank/absent stays absent, negatives fail."""
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        raise SamplingError("review_seconds must be a number of seconds")
+    if isinstance(value, (int, float)):
+        seconds = float(value)
+    else:
+        try:
+            seconds = float(str(value).strip())
+        except (TypeError, ValueError) as exc:
+            raise SamplingError(
+                f"review_seconds must be a number of seconds, got {value!r}"
+            ) from exc
+    if math.isnan(seconds) or math.isinf(seconds):
+        raise SamplingError("review_seconds must be a finite number of seconds")
+    if seconds < 0:
+        raise SamplingError(f"review_seconds must be >= 0, got {seconds}")
+    return seconds
+
+
+def _has_blind_note(record: dict[str, Any]) -> bool:
+    """Whether the record carries a blind-audit declaration.
+
+    Old records have no ``blind_note`` at all: they read as empty, so they
+    are excluded from the bound and the miss-rate denominator.
+    """
+    note = record.get("blind_note")
+    if note is None:
+        return False
+    return bool(str(note).strip())
+
+
+def _median(values: Sequence[float]) -> Optional[float]:
+    """Median of a sample; an even count averages the two middle values."""
+    ordered = sorted(values)
+    count = len(ordered)
+    if count == 0:
+        return None
+    middle = count // 2
+    if count % 2 == 1:
+        return float(ordered[middle])
+    return (float(ordered[middle - 1]) + float(ordered[middle])) / 2.0
+
+
 def read_records(state_dir: Optional[Path | str] = None) -> list[dict[str, Any]]:
     """Every review record ever appended (in append order)."""
     return read_jsonl(records_path(state_dir))
@@ -301,12 +404,22 @@ def record(
     now: Optional[datetime] = None,
     seed: Optional[int] = None,
     state_dir: Optional[Path | str] = None,
+    approver: Optional[str] = None,
+    approval_batch_id: Optional[str] = None,
+    blind_note: Optional[str] = None,
+    review_seconds: Optional[float] = None,
 ) -> dict[str, Any]:
     """Append one review record for a sampled unit.
 
     A record whose ``batch_verdict`` is ``passed`` while it carries a P0/P1
     finding is a **miss** (``missed=True``): the batch was accepted with a
     defect inside it.
+
+    The four auditability fields (``approver``, ``approval_batch_id``,
+    ``blind_note``, ``review_seconds``) are optional and purely additive: a
+    record written without them is still a valid record, it simply does not
+    count toward the defect-rate bound or the miss-rate denominator (no
+    blind-audit declaration).
     """
     unit_id = str(unit).strip()
     if not unit_id:
@@ -346,6 +459,12 @@ def record(
         "severities": severity_list,
         "batch_verdict": verdict,
         "missed": missed,
+        # CARD-T21 — additive only: records written before these fields
+        # existed simply lack them and read as empty.
+        "approver": _clean_optional_text(approver),
+        "approval_batch_id": _clean_optional_text(approval_batch_id),
+        "blind_note": _clean_optional_text(blind_note),
+        "review_seconds": _clean_review_seconds(review_seconds),
     }
     append_jsonl(records_path(state_dir), payload)
     return payload
@@ -463,11 +582,14 @@ def status(
     stage: Optional[str] = None,
     *,
     state_dir: Optional[Path | str] = None,
+    now: Optional[datetime] = None,
 ) -> dict[str, Any]:
     """The sampling status of one stage (or of every stage when omitted).
 
     The numbers are reported, never a verdict: this module does not accept or
-    reject anything.
+    reject anything. ``now`` anchors the §9.5 review-time window (the
+    trailing two weeks of UTC calendar days); it defaults to the current
+    time.
     """
     records = read_records(state_dir)
     plans = read_plans(state_dir)
@@ -476,7 +598,7 @@ def status(
         stage_name = str(stage).strip()
         if not stage_name:
             raise SamplingError("stage is required")
-        return _stage_status(stage_name, records, plans)
+        return _stage_status(stage_name, records, plans, now=now)
 
     stage_names = sorted(
         {str(rec.get("stage")) for rec in records if rec.get("stage")}
@@ -484,16 +606,143 @@ def status(
     )
     return {
         "stages": {
-            name: _stage_status(name, records, plans) for name in stage_names
+            name: _stage_status(name, records, plans, now=now) for name in stage_names
         },
         "stage_count": len(stage_names),
     }
+
+
+def _review_time_report(
+    records: Sequence[dict[str, Any]],
+    *,
+    now: Optional[datetime] = None,
+) -> dict[str, Any]:
+    """The §9.5 review-time clause for one stage.
+
+    The window is the trailing ``REVIEW_WINDOW_DAYS`` (14) UTC calendar days,
+    today included. The sample is the records of that window that carry a
+    ``review_seconds``.
+
+    A verdict needs **both** a covered window (the earliest sample in the
+    window must reach back to the first day of the window, i.e. two
+    consecutive weeks of measurement) and at least ``REVIEW_MIN_SAMPLES``
+    samples. Without them the answer is *data insufficient* — never
+    "compliant", never "reopen".
+
+    The reading pace is measured over the stage's own records in that window,
+    independent of the certification round's regime: a regime change changes
+    the defect-rate caliber, not how long a unit takes to read.
+    """
+    moment = _moment(now)
+    window_end = moment.date()
+    window_start = window_end - timedelta(days=REVIEW_WINDOW_DAYS - 1)
+    window_start_day = window_start.isoformat()
+    window_end_day = window_end.isoformat()
+
+    samples: list[tuple[str, float]] = []
+    invalid_review_seconds = 0
+    for rec in records:
+        raw = rec.get("review_seconds")
+        if raw is None:
+            continue
+        day = str(rec.get("day") or "")
+        try:
+            seconds = float(raw)
+        except (TypeError, ValueError):
+            # An unreadable reading is not silently dropped: it is counted and
+            # surfaced in the report so the sample size is auditable.
+            invalid_review_seconds += 1
+            continue
+        if day < window_start_day or day > window_end_day:
+            continue
+        samples.append((day, seconds))
+
+    sample_count = len(samples)
+    median_seconds = _median([seconds for _, seconds in samples])
+    earliest_day = min((day for day, _ in samples), default=None)
+    span_days = (
+        (window_end - datetime.strptime(earliest_day, "%Y-%m-%d").date()).days + 1
+        if earliest_day
+        else 0
+    )
+
+    enough_samples = sample_count >= REVIEW_MIN_SAMPLES
+    covered_window = span_days >= REVIEW_WINDOW_DAYS
+    sufficient = enough_samples and covered_window
+
+    if not sufficient:
+        verdict = REVIEW_VERDICT_INSUFFICIENT
+        reasons = []
+        if not enough_samples:
+            reasons.append(f"样本 {sample_count} 条 < {REVIEW_MIN_SAMPLES} 条")
+        if not covered_window:
+            reasons.append(f"窗口覆盖 {span_days} 天 < {REVIEW_WINDOW_DAYS} 天")
+        note = (
+            f"数据不足：{window_start_day}~{window_end_day} 窗口内 "
+            + "、".join(reasons)
+            + "；不判定，既不视为达标也不触发 §9.5 复核条款"
+        )
+    elif median_seconds is not None and median_seconds > REVIEW_SECONDS_THRESHOLD:
+        verdict = REVIEW_VERDICT_REOPEN
+        note = (
+            f"需要重开 §9.5：{window_start_day}~{window_end_day} 窗口内单审批单元"
+            f"阅读耗时中位数 {median_seconds:.1f} 秒"
+            f"（{median_seconds / 60:.2f} min）> 1.5 min（90 秒）；"
+            f"按 r=2 min 重算人工容量：5 门 {CAPACITY_R2MIN_GATES_5_H:.2f} h/天、"
+            f"9 门 {CAPACITY_R2MIN_GATES_9_H:.2f} h/天（9 门超出 H=2 h/天）"
+        )
+    else:
+        verdict = REVIEW_VERDICT_OK
+        note = (
+            f"{window_start_day}~{window_end_day} 窗口内单审批单元阅读耗时中位数 "
+            f"{median_seconds:.1f} 秒（{median_seconds / 60:.2f} min），"
+            f"样本 {sample_count} 条，未超过 1.5 min（90 秒）"
+        )
+
+    if invalid_review_seconds:
+        note += (
+            f"；{invalid_review_seconds} 条 review_seconds 无法解析为数值，"
+            "已计入 invalid_review_seconds 数据质量字段，不参与中位数统计"
+        )
+
+    report: dict[str, Any] = {
+        "window_start_day": window_start_day,
+        "window_end_day": window_end_day,
+        "window_days": REVIEW_WINDOW_DAYS,
+        "window_span_days": span_days,
+        "sample_count": sample_count,
+        "invalid_review_seconds": invalid_review_seconds,
+        "median_seconds": median_seconds,
+        "median_minutes": round(median_seconds / 60.0, 4) if median_seconds is not None else None,
+        "threshold_seconds": REVIEW_SECONDS_THRESHOLD,
+        "threshold_minutes": 1.5,
+        "min_samples": REVIEW_MIN_SAMPLES,
+        "sufficient": sufficient,
+        "verdict": verdict,
+        "reopen_required": verdict == REVIEW_VERDICT_REOPEN,
+        "note": note,
+    }
+    if verdict == REVIEW_VERDICT_REOPEN:
+        # Only the trigger carries the recomputed capacity: the numbers are
+        # the consequence of the clause, not a standing warning.
+        report["capacity_if_r2min"] = {
+            "r_seconds": 120,
+            "gates_5_hours_per_day": CAPACITY_R2MIN_GATES_5_H,
+            "gates_9_hours_per_day": CAPACITY_R2MIN_GATES_9_H,
+            "note": (
+                "按 r=2 min 重算的人工容量（PRD §9.5-2 / §5）；"
+                "9 门超出 H=2 h/天，提示不等于自动改参数"
+            ),
+        }
+    return report
 
 
 def _stage_status(
     stage: str,
     records: Sequence[dict[str, Any]],
     plans: Sequence[dict[str, Any]],
+    *,
+    now: Optional[datetime] = None,
 ) -> dict[str, Any]:
     stage_records = [rec for rec in records if rec.get("stage") == stage]
     stage_plans = [plan for plan in plans if plan.get("stage") == stage]
@@ -513,10 +762,20 @@ def _stage_status(
         ]
 
     n = len(round_records)
+
+    # Blind gate (CARD-T21 / PRD §9.4-4): a record without a blind-audit
+    # declaration cannot prove a defect rate, so it enters neither the
+    # rule-of-three denominator nor the miss-rate denominator. The excluded
+    # count is reported, never silently dropped.
+    blind_records = [rec for rec in round_records if _has_blind_note(rec)]
+    n_blind = len(blind_records)
+    excluded = n - n_blind
+    excluded_note = f"本次统计排除 {excluded} 条无盲检声明的记录"
+
     defect_instances = 0
     missed_instances = 0
     p2_instances = 0
-    for rec in round_records:
+    for rec in blind_records:
         severities = rec.get("severities") or []
         defects = sum(1 for severity in severities if severity in DEFECT_SEVERITIES)
         defect_instances += defects
@@ -524,27 +783,37 @@ def _stage_status(
         if rec.get("missed"):
             missed_instances += defects
 
-    sample_full = n >= CERTIFICATION_TARGET
+    sample_full = n_blind >= CERTIFICATION_TARGET
     if n == 0:
         defect_rate: Optional[float] = None
         upper_bound: Optional[float] = None
         upper_note = "尚无抽样记录，缺陷率与上界均不可估计"
+    elif n_blind == 0:
+        defect_rate = None
+        upper_bound = None
+        upper_note = (
+            f"{excluded_note}；没有可用的盲检样本，"
+            "缺陷率与上界均不可估计（盲检无法证明的样本不能用于证明缺陷率）"
+        )
     elif defect_instances == 0 and sample_full:
         defect_rate = 0.0
         upper_bound = round(3.0 / CERTIFICATION_TARGET, 6)
         upper_note = (
-            f"样本已满 (n={n}>= {CERTIFICATION_TARGET})，0 个 P0/P1，"
-            "rule of three 上界 3/60 = 0.05 (95%)"
+            f"样本已满 (n={n_blind}>= {CERTIFICATION_TARGET})，0 个 P0/P1，"
+            f"rule of three 上界 3/{CERTIFICATION_TARGET} = {upper_bound} (95%)"
         )
     else:
-        defect_rate = round(defect_instances / n, 6)
-        upper_bound = round(3.0 / n, 6)
+        defect_rate = round(defect_instances / n_blind, 6)
+        upper_bound = round(3.0 / n_blind, 6)
         upper_note = (
-            f"样本未满 (n={n} < {CERTIFICATION_TARGET})，按 rule of three 给上界 3/n"
+            f"样本未满 (n={n_blind} < {CERTIFICATION_TARGET})，"
+            f"按 rule of three 给上界 3/{n_blind} = {upper_bound}"
             if not sample_full
-            else f"样本已满 (n={n}) 但已发现 {defect_instances} 个 P0/P1 实例，"
-            "按 rule of three 给上界 3/n"
+            else f"样本已满 (n={n_blind}) 但已发现 {defect_instances} 个 P0/P1 实例，"
+            f"按 rule of three 给上界 3/{n_blind} = {upper_bound}"
         )
+    if excluded:
+        upper_note = f"{upper_note}；{excluded_note}"
 
     if defect_instances == 0:
         miss_rate: Optional[float] = None
@@ -555,6 +824,8 @@ def _stage_status(
     else:
         miss_rate = round(missed_instances / defect_instances, 6)
         miss_note = f"漏检 {missed_instances} / 缺陷实例 {defect_instances}"
+    if excluded:
+        miss_note = f"{miss_note}；{excluded_note}"
 
     return {
         "stage": stage,
@@ -565,6 +836,9 @@ def _stage_status(
             "started_at_day": regime_start_day,
         },
         "n_sampled": n,
+        "blind_verified_n": n_blind,
+        "excluded_no_blind_note": excluded,
+        "excluded_note": excluded_note,
         "defect_instances": defect_instances,
         "missed_instances": missed_instances,
         "p2_instances": p2_instances,
@@ -581,4 +855,5 @@ def _stage_status(
         "batches": [batch.as_dict() for batch in batches],
         "batch_count": len(batches),
         "plan_count": len(stage_plans),
+        "review_time": _review_time_report(stage_records, now=now),
     }
