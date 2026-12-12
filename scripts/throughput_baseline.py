@@ -71,11 +71,41 @@ S4 calibers (CARD-T13a, see ``docs/throughput-metrics.md``):
                           awaiting_human->completed) / failure / rewrite; the
                           rewrite rate is the CARD-T13 rework metric
 
+CARD-T20 cap formula (PRD §3.5):
+
+  T = C × u × 24 / A,  capped = (T < 14)
+
+  C  并发会话数（配置值，默认 4 = PRD §3.4 的目标配置）
+  u  单会话活跃比例（**假设值**）：与 A **同人口** —— accepted 标题集合的
+     利用率（该人口活跃时长 ÷ 窗口时长），C>1 时按各会话均匀活跃假设折算
+     u = 1 − (1 − U)^(1/C)；C=1 时退化为 u = U，因此 C=1 的 T 代数上等于
+     实测 accepted/天（PRD §3.1 的基线校验 0.392 可复现）
+     全活动并集利用率只作**诊断值**，人口与 A 不同，不得进主模型：
+     跨人口相除会系统性高估 T（2026-12-11 基线高估 22.56/11.01 = 2.05 倍）
+  A  每部串行墙钟工时（**求和口径**；并集口径只作诊断）
+
+  C/u/A 取自同一窗口（账本窗优先，无账本时用事件窗，与 canonical_window 一致）。
+  capped=true 时向 ``.state/cap/revisions.jsonl`` 追加一条**修订建议**
+  （append-only，同 (C,u,A,T,window) 幂等）。脚本**不自动改目标**：目标变更
+  须用户拍板（decision_log category=throughput_target）。
+
+CARD-T18 / S2 report calibers:
+
+  pipeline_split          按流水线分列 accepted/天（PRD §9.6-3）：5 门
+                          （cinematic / animated-explainer）与 short-drama
+                          分开列，其余归「其他」；合计值不得冒充 14/天
+  tool_hours_calibers     每 accepted 成功工具工时的两个口径（PRD §6.1）：
+                          全量口径（**验收口径**，0.705 h）与 accepted-only
+                          口径（**仅参考**，0.38 h）同时输出；
+                          throughput.tool_ok_hours_per_accepted 已删除
+                          （旧名指向的是仅参考口径）
+
 Usage:
     python scripts/throughput_baseline.py
     python scripts/throughput_baseline.py --json-out baseline.json
     python scripts/throughput_baseline.py --include-probes
     python scripts/throughput_baseline.py --probe-pattern "molica-*,holopix-*"
+    python scripts/throughput_baseline.py --concurrency 4 --revisions-out .state/cap/revisions.jsonl
 
 Exit codes: 0 report produced, 2 no events found (nothing to measure),
 3 the acceptance ledger is corrupt or incomplete (never a silent fallback to a
@@ -115,6 +145,8 @@ from lib.acceptance_ledger import (  # noqa: E402  (path set up above)
 )
 # risk:suppressed-warning reason:"import must follow the sys.path insertion above so the script resolves repo modules; the E402 suppression is intentional" owner:@kevinwanghd reviewed:2026-12-10
 from lib import throughput_metrics as metrics  # noqa: E402  (path set up above)
+# risk:suppressed-warning reason:"import must follow the sys.path insertion above so the script resolves repo modules; the E402 suppression is intentional" owner:@kevinwanghd reviewed:2026-12-10
+from lib import throughput_cap as cap  # noqa: E402  (path set up above)
 
 MEDIA_SUFFIXES = {
     ".mp4", ".mov", ".webm", ".mkv",
@@ -132,6 +164,11 @@ DEFAULT_PROBE_PATTERNS = PROBE_PATTERNS
 #: 14 accepted titles per day; the old default (82) printed a pessimistic
 #: days-until-full number that was not the PRD caliber.
 DEFAULT_TARGET_PER_DAY = 14.0
+
+#: PRD §9.6-1: the 14/day target population is the 5-gate pipelines only.
+#: short-drama (9 gates) is reported on its own row and never summed into it.
+FIVE_GATE_PIPELINES: tuple[str, ...] = ("cinematic", "animated-explainer")
+SHORT_DRAMA_PIPELINES: tuple[str, ...] = ("short-drama",)
 
 
 # --------------------------------------------------------------------------
@@ -594,6 +631,8 @@ def build_report(
     probes: tuple[str, ...],
     target_per_day: float = DEFAULT_TARGET_PER_DAY,
     target_per_day_source: str = "default",
+    concurrency: int = cap.DEFAULT_CONCURRENCY,
+    u_assumed_override: Optional[float] = None,
 ) -> dict[str, Any]:
     reports: list[ProjectReport] = []
     all_spans: list[tuple[datetime, datetime]] = []
@@ -707,6 +746,29 @@ def build_report(
     union_active = span_seconds(union_spans)
     sum_active = sum(r.active_seconds for r in with_events)
 
+    # --- the canonical window (CARD-T20: C/u/A must speak about one window) ---
+    # The ledger window wins when a ledger exists (it is the frozen accepted
+    # history); otherwise the disk event window is the canonical window.
+    if ledger_present and ledger_window and ledger_window.get("first_accepted_at"):
+        canonical_window = (
+            parse_ts(ledger_window["first_accepted_at"]),
+            parse_ts(ledger_window["last_accepted_at"]),
+        )
+        canonical_window_basis = "ledger"
+    elif all_times:
+        canonical_window = (all_times[0], all_times[-1])
+        canonical_window_basis = "event"
+    else:
+        canonical_window = None
+        canonical_window_basis = "none"
+    canonical_union_utilization = metrics.union_utilization(union_spans, canonical_window)
+    canonical_window_id = (
+        f"{canonical_window_basis}:{canonical_window[0].isoformat()}"
+        f"/{canonical_window[1].isoformat()}"
+        if canonical_window
+        else f"{canonical_window_basis}:none"
+    )
+
     calls = sum(r.calls_finished for r in with_events)
     ok = sum(r.calls_ok for r in with_events)
     failed = sum(r.calls_failed for r in with_events)
@@ -729,7 +791,6 @@ def build_report(
     # frozen accepted count. The frozen count stays the north-star number.
     metric_population_size = len(population)
     per_accepted_active = (sum(r.active_seconds for r in population) / metric_population_size / 3600.0) if metric_population_size else None
-    per_accepted_tool_ok = (sum(r.tool_ok_seconds for r in population) / metric_population_size / 3600.0) if metric_population_size else None
     # Capacity numbers divide *all* consumption by accepted output, because
     # probes and failed attempts also burn disk and money. The direct figures
     # answer a different question: what a delivered video itself costs.
@@ -807,6 +868,136 @@ def build_report(
             return None
         return round(count / days, 3) if days else None
 
+    # --- CARD-T20: the cap formula (PRD §3.5) -----------------------------
+    # u and A must share one population: A is the *sum* caliber over the
+    # accepted titles, so u is that same population's active time divided by
+    # the window. Feeding the all-activity union utilization here would put
+    # failed and probe hours into the numerator and accepted-only hours into
+    # the denominator - a cross-population division that overstates T (the
+    # 2026-12-11 baseline overstated it by 22.56/11.01 = 2.05x).
+    a_within = a_caliber.get("within_window") or {}
+    a_for_cap = a_within.get("sum_hours_per_accepted")
+    a_total_hours = a_within.get("sum_hours_total")
+    if a_for_cap is None:
+        a_for_cap = a_caliber.get("sum_hours_per_accepted")
+        a_source = "a_caliber.sum_hours_per_accepted（求和口径）"
+    else:
+        a_source = (
+            "a_caliber.within_window.sum_hours_per_accepted"
+            f"（求和口径，裁剪到 {canonical_window_basis} 窗）"
+        )
+    canonical_window_hours = metric_window_days * 24.0 if metric_window_days else None
+    u_accepted_population = (
+        a_total_hours / canonical_window_hours
+        if (a_total_hours is not None and canonical_window_hours)
+        else None
+    )
+    cap_block = cap.cap_verdict(
+        concurrency=concurrency,
+        u_measured_accepted_population=u_accepted_population,
+        u_measured_union=canonical_union_utilization,
+        a_sum_hours=a_for_cap,
+        window=canonical_window_id,
+        window_basis=canonical_window_basis,
+        window_start=canonical_window[0].isoformat() if canonical_window else None,
+        window_end=canonical_window[1].isoformat() if canonical_window else None,
+        window_days=round(metric_window_days, 4),
+        u_assumed_override=u_assumed_override,
+        a_source=a_source,
+        a_unclipped_diagnostic=a_caliber.get("sum_hours_per_accepted"),
+    )
+
+    # --- PRD §9.6-3: 5-gate vs short-drama, never summed into 14/day ------
+    split_pipelines = set(FIVE_GATE_PIPELINES) | set(SHORT_DRAMA_PIPELINES)
+
+    def _split_bucket(
+        names: Optional[tuple[str, ...]],
+        label: str,
+        gates: Optional[int],
+    ) -> dict[str, Any]:
+        rows = [
+            r for r in reports
+            if r.accepted and (r.pipeline_type in names if names else r.pipeline_type not in split_pipelines)
+        ]
+        production_rows = [r for r in rows if r.production]
+        return {
+            "label": label,
+            "pipelines": list(names) if names else [],
+            "gates": gates,
+            "accepted": len(rows),
+            "production": len(production_rows),
+            "accepted_per_day": throughput(len(rows), metric_window_days),
+            "production_per_day": throughput(len(production_rows), metric_window_days),
+        }
+
+    split_buckets = [
+        _split_bucket(
+            FIVE_GATE_PIPELINES,
+            "5 门（cinematic + animated-explainer）",
+            cap.GATES_FIVE,
+        ),
+        _split_bucket(
+            SHORT_DRAMA_PIPELINES,
+            "short-drama（9 门）",
+            cap.GATES_NINE,
+        ),
+        _split_bucket(None, "其他流水线", None),
+    ]
+    split_totals = {
+        "accepted": sum(bucket["accepted"] for bucket in split_buckets),
+        "production": sum(bucket["production"] for bucket in split_buckets),
+        "accepted_per_day": throughput(
+            sum(bucket["accepted"] for bucket in split_buckets), metric_window_days
+        ),
+        "production_per_day": throughput(
+            sum(bucket["production"] for bucket in split_buckets), metric_window_days
+        ),
+    }
+    pipeline_split = {
+        "definition": (
+            "PRD §9.6-3：吞吐报表必须分开列「5 门 accepted/天」与「short-drama accepted/天」，"
+            "不得相加冒充 14/天；14/天 的分子只含 5 门流水线（PRD §9.6-1）"
+        ),
+        "buckets": split_buckets,
+        "totals": split_totals,
+        "totals_note": "合计值，勿当作 14/天 目标的达成度",
+        "population_note": (
+            "分列按项目行统计（每行一个项目）；报告顶部的 accepted 计数是账本口径的"
+            " lineage 去重数，两者可能不同"
+        ),
+    }
+
+    # --- PRD §6.1: tool hours in two calibers -----------------------------
+    tool_ok_accepted_only = sum(r.tool_ok_seconds for r in population)
+    tool_hours_calibers = {
+        "acceptance_caliber": "full",
+        "accepted_denominator": accepted_count,
+        "tool_ok_hours_total_all_projects": human_hours(tool_ok),
+        "tool_ok_hours_total_accepted_only": human_hours(tool_ok_accepted_only),
+        "tool_ok_hours_per_accepted_full": (
+            round(tool_ok / 3600.0 / accepted_count, 3) if accepted_count else None
+        ),
+        "tool_ok_hours_per_accepted_accepted_only": (
+            round(tool_ok_accepted_only / 3600.0 / accepted_count, 3)
+            if accepted_count
+            else None
+        ),
+        "definition_full": (
+            "全量口径（**验收口径**）：全部项目（含失败与在制）的成功工具工时 ÷ accepted"
+        ),
+        "definition_accepted_only": (
+            "accepted-only 口径（**仅参考**）：仅 accepted 项目自身的成功工具工时 ÷ accepted"
+        ),
+        "note": (
+            "PRD §6.1：验收只看全量口径；accepted-only 口径把失败与探测项目的工具消耗"
+            "排除在外，改口径即达标，不得用它替代验收口径"
+        ),
+    }
+    if ledger_present and not ledger_complete:
+        tool_hours_calibers["caveat"] = (
+            "账本不完备：accepted 分母不可信，本段数字仅供诊断"
+        )
+
     failure_by_tool: dict[str, dict[str, float]] = {}
     for project_dir in sorted(p for p in projects_dir.iterdir() if p.is_dir()):
         if project_dir.name == LEDGER_DIR_NAME:
@@ -874,6 +1065,34 @@ def build_report(
                                      "（probe 排除）；headline（含 probe）仅作报告",
             "checkpoint_transitions": "protocol = in_progress->completed、awaiting_human->completed；"
                                       "failure = 目标状态为 failed；其余为 rewrite（非协议性重写）",
+            "cap_formula": (
+                "PRD §3.5 封顶算式：T = C × u × 24 / A，capped = (T < 14)；"
+                "C = 并发会话数（配置值，默认 4 = PRD §3.4 目标配置）；"
+                "u = 单会话活跃比例（假设值，与 A **同人口**：accepted 标题集合的"
+                "利用率，按各会话均匀活跃假设折算 u = 1 − (1 − U)^(1/C)，C=1 时"
+                "等于同人口利用率）；"
+                "A = 每部串行墙钟工时（求和口径，PRD §3.1）；"
+                "C/u/A 取自同一窗口（账本窗优先，无账本时用事件窗）；"
+                "u 与 A 必须同人口，跨人口相除会系统性高估 T"
+            ),
+            "u_caliber": (
+                "u_measured_accepted_population = 与 A 同人口的实测利用率（进主模型）；"
+                "u_measured_union = 全活动并集利用率（实测，**诊断值**，人口与 A 不同，"
+                "不进主模型）"
+            ),
+            "pipeline_split": (
+                "PRD §9.6-3：按流水线分列 accepted/天 —— 5 门（cinematic / animated-explainer）"
+                "与 short-drama 分开列，其余归「其他」；合计值不得冒充 14/天 目标的达成度"
+            ),
+            "tool_hours_calibers": (
+                "PRD §6.1 口径钉死：tool_ok_hours_per_accepted_full = 全量口径（**验收口径**，"
+                "全部项目含失败与在制的成功工具工时 ÷ accepted）；"
+                "tool_ok_hours_per_accepted_accepted_only = accepted-only 口径（**仅参考**，"
+                "仅 accepted 项目自身工具工时 ÷ accepted）；"
+                "throughput.tool_ok_hours_per_accepted 已删除（它指向的是仅参考口径 "
+                "0.38 h，按旧名取数会拿到非验收口径的数字）——改读 tool_hours_calibers 下的"
+                "两个字段"
+            ),
         },
         "acceptance_ledger": {
             "present": ledger_present,
@@ -934,6 +1153,12 @@ def build_report(
             "tool_fail_hours": human_hours(tool_fail),
             "tool_unknown_hours": human_hours(tool_unknown),
             "utilization_union": round(union_active / window_seconds, 4) if window_seconds else None,
+            "utilization_union_canonical": (
+                round(canonical_union_utilization, 6)
+                if canonical_union_utilization is not None
+                else None
+            ),
+            "utilization_union_canonical_window": canonical_window_basis,
             "utilization_sum": round(sum_active / window_seconds, 4) if window_seconds else None,
             "tool_share_of_active": round(tool_total / union_active, 4) if union_active else None,
             "tool_share_of_calendar": round(tool_total / window_seconds, 4) if window_seconds else None,
@@ -948,7 +1173,11 @@ def build_report(
             "production_per_day_event_window": throughput(production_count, window_days),
             "canonical_window": "ledger" if ledger_present else "event",
             "active_hours_per_accepted": round(per_accepted_active, 2) if per_accepted_active is not None else None,
-            "tool_ok_hours_per_accepted": round(per_accepted_tool_ok, 2) if per_accepted_tool_ok is not None else None,
+            # throughput.tool_ok_hours_per_accepted was removed: the name
+            # pointed at the accepted-only caliber (0.38 h - reference only)
+            # while the PRD §6.1 acceptance caliber is the full one (0.705 h).
+            # Both live in tool_hours_calibers now, with the caliber in the
+            # field name.
         },
         "metric_population": {
             "name": "accepted projects that still have disk state "
@@ -961,6 +1190,9 @@ def build_report(
                     "north-star accepted count is the frozen ledger value",
         },
         "a_caliber": a_caliber,
+        "cap": cap_block,
+        "pipeline_split": pipeline_split,
+        "tool_hours_calibers": tool_hours_calibers,
         "calls_per_title": calls_title,
         "checkpoint_transitions": {
             **transitions,
@@ -1058,6 +1290,12 @@ def render_markdown(report: dict[str, Any], include_probes: bool) -> str:
     calls_title = report.get("calls_per_title") or {}
     waste_calls = calls_title.get("waste_calls") or {}
     transitions = report.get("checkpoint_transitions") or {}
+    cap_block = report.get("cap") or {}
+    cap_window = cap_block.get("window") or {}
+    cap_human = cap_block.get("human_capacity") or {}
+    cap_revision = cap_block.get("revision") or {}
+    split = report.get("pipeline_split") or {}
+    tool_cal = report.get("tool_hours_calibers") or {}
 
     def fmt(value: Any, suffix: str = "") -> str:
         return "n/a" if value is None else f"{value}{suffix}"
@@ -1065,10 +1303,116 @@ def render_markdown(report: dict[str, Any], include_probes: bool) -> str:
     def pct(value: Optional[float]) -> str:
         return "n/a" if value is None else f"{round(value * 100, 2)}%"
 
+    # --- CARD-T20: the cap formula, stated up front -----------------------
+    cap_threshold = cap_block.get("target_per_day")
+    cap_threshold_label = (
+        f"{cap_threshold:g}" if isinstance(cap_threshold, (int, float)) else cap_threshold
+    )
+    if cap_block.get("capped") is True:
+        cap_banner = (
+            f"⚠ **需重新封顶**：T = {fmt(cap_block.get('T'))} accepted/天 "
+            f"< {cap_threshold_label} accepted/天 → 建议目标 "
+            f"{fmt(cap_block.get('suggested_target'))} accepted/天。"
+            "目标变更需用户拍板（decision_log category=throughput_target），脚本不自动改。"
+        )
+    elif cap_block.get("capped") is False:
+        cap_banner = (
+            f"封顶未触发：T = {fmt(cap_block.get('T'))} accepted/天 ≥ {cap_threshold_label} accepted/天。"
+        )
+    else:
+        cap_banner = "封顶判定不可用（窗口内没有可测数据，capped 未知）。"
+
+    cap_lines = [
+        "## 封顶算式（CARD-T20，PRD §3.5）",
+        "",
+        cap_banner,
+        "",
+        "| 量 | 值 | 口径与来源 |",
+        "|---|---|---|",
+        f"| C 并发会话数 | {fmt(cap_block.get('C'))} | {cap_block.get('C_note')} |",
+        f"| u 单会话活跃比例 | {pct(cap_block.get('u'))} | {cap_block.get('u_note')} |",
+        f"| u（实测，与 A 同人口） | {pct(cap_block.get('u_measured_accepted_population'))} | "
+        f"{cap_block.get('u_measured_accepted_population_note')}；"
+        f"{cap_block.get('u_population_note')} |",
+        f"| u（诊断）全活动并集利用率 | {pct(cap_block.get('u_measured_union'))} | "
+        f"{cap_block.get('u_measured_union_note')} |",
+        f"| A 每部串行墙钟工时 | {fmt(cap_block.get('A'), ' h')} | "
+        f"{cap_block.get('A_caliber')}；来源 {cap_block.get('A_source')} |",
+        f"| T = C × u × 24 / A | {fmt(cap_block.get('T'))} accepted/天 | "
+        f"封顶算式（阈值 {cap_threshold_label}，PRD §3.5 / §6.1） |",
+        f"| capped = (T < {cap_threshold_label}) | {cap_block.get('capped')} | 判定 |",
+        f"| 窗口 | {cap_window.get('id')} | {cap_window.get('note')} |",
+        f"| 人审容量（5 门 / 9 门） | "
+        f"{fmt((cap_human.get('five_gates') or {}).get('capacity_per_day'))} / "
+        f"{fmt((cap_human.get('nine_gates') or {}).get('capacity_per_day'))} 部/天 | "
+        f"{cap_block.get('suggested_human_capacity_basis')} |",
+        f"| 建议目标 | {fmt(cap_block.get('suggested_target'))} accepted/天 | "
+        f"{cap_block.get('suggested_target_reason')} |",
+        f"| 配额容量 | n/a（不参与取最小值） | {cap_block.get('suggested_quota_note')} |",
+        f"| 修订建议账本 | {cap_revision.get('path', '.state/cap/revisions.jsonl')} | "
+        f"append-only，同 (C,u,A,T,window) 幂等；本次："
+        f"{'已追加' if cap_revision.get('appended') else cap_revision.get('reason', '未记录')} |",
+        "",
+        f"> {cap_block.get('note')}",
+        "",
+        f"> u 是**假设值**，不是实测值：{cap_block.get('u_fold_formula')}",
+        "",
+        f"> {cap_block.get('u_population_rule')}",
+    ]
+
+    # --- PRD §9.6-3: pipeline split ---------------------------------------
+    split_lines = [
+        "## 按流水线分列 accepted/天（PRD §9.6-3）",
+        "",
+        "| 流水线 | accepted | production | accepted/天 | production/天 |",
+        "|---|---|---|---|---|",
+    ]
+    for bucket in split.get("buckets") or []:
+        split_lines.append(
+            f"| {bucket['label']} | {bucket['accepted']} | {bucket['production']} | "
+            f"{fmt(bucket['accepted_per_day'])} | {fmt(bucket['production_per_day'])} |"
+        )
+    split_totals = split.get("totals") or {}
+    split_lines += [
+        f"| 合计 | {split_totals.get('accepted')} | {split_totals.get('production')} | "
+        f"{fmt(split_totals.get('accepted_per_day'))} | "
+        f"{fmt(split_totals.get('production_per_day'))} |",
+        "",
+        f"> {split.get('totals_note')}。{split.get('definition')}",
+        "",
+        f"> {split.get('population_note')}",
+    ]
+
+    # --- PRD §6.1: tool hours in two calibers ------------------------------
+    tool_lines = [
+        "## 工具工时两口径（PRD §6.1）",
+        "",
+        "| 口径 | 值 | 说明 |",
+        "|---|---|---|",
+        f"| 全量口径 `tool_ok_hours_per_accepted_full`（**验收口径**） | "
+        f"{fmt(tool_cal.get('tool_ok_hours_per_accepted_full'), ' h')} | "
+        f"{tool_cal.get('definition_full')} |",
+        f"| accepted-only 口径 `tool_ok_hours_per_accepted_accepted_only`（仅参考） | "
+        f"{fmt(tool_cal.get('tool_ok_hours_per_accepted_accepted_only'), ' h')} | "
+        f"{tool_cal.get('definition_accepted_only')} |",
+        f"| 分母 accepted | {tool_cal.get('accepted_denominator')} | 报告顶部的 accepted 计数 |",
+        f"| 成功工具工时合计（全量 / accepted-only） | "
+        f"{fmt(tool_cal.get('tool_ok_hours_total_all_projects'), ' h')} / "
+        f"{fmt(tool_cal.get('tool_ok_hours_total_accepted_only'), ' h')} | |",
+        "",
+        f"> {tool_cal.get('note')}",
+    ]
+    if tool_cal.get("caveat"):
+        tool_lines += ["", f"> ⚠ {tool_cal.get('caveat')}"]
+
     lines = [
         "# OpenMontage throughput baseline",
         "",
         f"Window: {w['first_event']} -> {w['last_event']} ({w['days']} days)",
+        "",
+    ]
+    lines += cap_lines
+    lines += [
         "",
         "## Output",
         "",
@@ -1078,12 +1422,20 @@ def render_markdown(report: dict[str, Any], include_probes: bool) -> str:
         f"| projects with render | {c['projects_with_render']} |",
         f"| accepted (predicate) | {c['accepted']} |",
         f"| production (accepted minus probes) | {c['production']} |",
-        f"| accepted / day | {fmt(tp['accepted_per_day'])} (canonical: {tp.get('canonical_window')} window) |",
+        f"| accepted / day | {fmt(tp['accepted_per_day'])} (canonical: {tp.get('canonical_window')} window; "
+        f"{split.get('totals_note', '合计值，勿当作 14/天 目标的达成度')}) |",
         f"| production / day | {fmt(tp['production_per_day'])} (canonical: {tp.get('canonical_window')} window) |",
         f"| accepted / day (event window) | {fmt(tp.get('accepted_per_day_event_window'))} |",
         f"| production / day (event window) | {fmt(tp.get('production_per_day_event_window'))} |",
         f"| active hours per accepted | {fmt(tp['active_hours_per_accepted'], ' h')} |",
-        f"| successful tool hours per accepted | {fmt(tp['tool_ok_hours_per_accepted'], ' h')} |",
+        f"| successful tool hours per accepted | 见下方「工具工时两口径」"
+        f"（验收口径 = {fmt(tool_cal.get('tool_ok_hours_per_accepted_full'), ' h')}） |",
+        "",
+    ]
+    lines += split_lines
+    lines += [
+        "",
+        *tool_lines,
         "",
         "## S4 calibers (CARD-T13a)",
         "",
@@ -1262,11 +1614,30 @@ def main(argv: Optional[list[str]] = None) -> int:
                             "output rate used only for the storage projection "
                             "(default: 14（PRD §6.1 目标）)"
                         ))
+    parser.add_argument("--concurrency", type=int, default=cap.DEFAULT_CONCURRENCY,
+                        help=(
+                            "并发会话数 C（封顶算式的配置值；"
+                            f"default: {cap.DEFAULT_CONCURRENCY} = PRD §3.4 的目标配置）"
+                        ))
+    parser.add_argument("--session-utilization", type=float, default=None,
+                        help=(
+                            "单会话活跃比例 u 的假设值（覆盖折算结果；"
+                            "默认由实测并集利用率按各会话均匀活跃假设折算）"
+                        ))
+    parser.add_argument("--revisions-out", default=str(cap.default_revisions_path()),
+                        help=(
+                            "封顶修订建议账本路径（append-only；"
+                            "default: .state/cap/revisions.jsonl）"
+                        ))
     parser.add_argument("--json-out", help="write the full report as JSON to this path")
     args = parser.parse_args(argv)
 
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
+    if hasattr(sys.stderr, "reconfigure"):
+        # The notes below are Chinese; a redirected stderr must not land as
+        # mojibake (the console code page is not UTF-8 on Windows).
+        sys.stderr.reconfigure(encoding="utf-8")
 
     projects_dir = Path(args.projects_dir)
     if not projects_dir.is_dir():
@@ -1288,6 +1659,8 @@ def main(argv: Optional[list[str]] = None) -> int:
             probes,
             args.target_per_day,
             target_source,
+            args.concurrency,
+            args.session_utilization,
         )
     except LedgerCorruptError as exc:
         # Fail loudly: the ledger is the frozen acceptance history. Falling
@@ -1349,6 +1722,33 @@ def main(argv: Optional[list[str]] = None) -> int:
             "单项目验收用 `om accept <project>`。",
             file=sys.stderr,
         )
+
+    # --- CARD-T20: the cap formula decides, and a capped run files a
+    # revision *suggestion* (append-only). The suggestion is a ledger, not an
+    # authorisation: the target itself is never touched by this script.
+    cap_block = report.get("cap") or {}
+    if cap_block.get("capped") is True:
+        revision_record = cap.revision_record(cap_block)
+        outcome = cap.record_revision(Path(args.revisions_out), revision_record)
+        cap_block["revision"] = {**outcome, "record": revision_record}
+        print(
+            "NOTE: 封顶触发（CARD-T20）：T = "
+            f"{cap_block.get('T')} accepted/天 < {cap_block.get('target_per_day'):g} "
+            f"—— 需重新封顶，建议目标 {cap_block.get('suggested_target')} accepted/天。"
+            "目标变更需用户拍板（decision_log category=throughput_target），脚本不自动改。"
+            f"修订建议已记入 {args.revisions_out}（{'已追加' if outcome.get('appended') else '已存在，未重复追加'}）。",
+            file=sys.stderr,
+        )
+    else:
+        cap_block["revision"] = {
+            "appended": False,
+            "path": args.revisions_out,
+            "reason": (
+                "capped=false，不追加"
+                if cap_block.get("capped") is False
+                else "判定不可用（capped 未知），不追加"
+            ),
+        }
 
     if args.json_out:
         Path(args.json_out).write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
