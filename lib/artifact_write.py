@@ -18,6 +18,11 @@ This module moves them to the moment the artifact is written:
 gate (:mod:`lib.artifact_gate`) keeps running: it is the second line of
 defence, not the only one.
 
+CARD-T22 wires the scene invalidation into this path as well: writing a
+``scene_plan`` records the plan in the invalidation graph (so the assets
+stage knows which scenes it has to redo), and writing an ``asset_manifest``
+refuses a manifest that silently reuses the assets of a stale scene.
+
 The write-time path is deliberately *additive* to the gate:
 
 * the reference checks live here only, so an old project that references an
@@ -185,8 +190,62 @@ def validate_payload(
         report = validate_manifest_payload(project_dir, payload)
         blocking.extend(report["blocking"])
         warnings.extend(report["warnings"])
+        blocking.extend(_stale_asset_findings(project_dir, payload))
 
     return {"blocking": blocking, "warnings": warnings}
+
+
+def _stale_asset_findings(
+    project_dir: Path | str, payload: Any
+) -> list[dict[str, Any]]:
+    """Stale-asset findings for a manifest (CARD-T22).
+
+    Empty unless the project runs a pipeline that declares the invalidation
+    wiring (``scene_invalidation: true`` in the manifest).
+    """
+    from lib.scene_invalidation import invalidation_enabled, stale_asset_findings
+
+    if not invalidation_enabled(project_dir):
+        return []
+    return stale_asset_findings(project_dir, payload)
+
+
+def _record_write(project_dir: Path, artifact_name: str, payload: Any) -> None:
+    """Mirror a written artifact into the invalidation graph (CARD-T22).
+
+    * ``scene_plan`` — the plan is the upstream of every asset: recording it
+      here is what makes "this scene changed" visible to the assets stage.
+    * ``asset_manifest`` — the assets that were really produced replace the
+      stale ones in the graph.
+    * ``edit_decisions`` / ``render_report`` — the downstream stages that were
+      re-run: recording them is what lets the recompute set converge to empty
+      once the work is really done.
+    """
+    from lib.scene_invalidation import (
+        invalidation_enabled,
+        record_asset_manifest,
+        sync_pipeline_state,
+    )
+
+    if not invalidation_enabled(project_dir):
+        return
+    if artifact_name == "scene_plan" and isinstance(payload, dict):
+        sync_pipeline_state(
+            project_dir.name,
+            project_dir=project_dir,
+            scene_plan=payload,
+            reason="scene_plan written",
+        )
+    elif artifact_name == "asset_manifest":
+        record_asset_manifest(project_dir, payload)
+    elif artifact_name in {"edit_decisions", "render_report"}:
+        sync_pipeline_state(
+            project_dir.name,
+            project_dir=project_dir,
+            edit_decisions=payload if artifact_name == "edit_decisions" else None,
+            render_report=payload if artifact_name == "render_report" else None,
+            reason=f"{artifact_name} written",
+        )
 
 
 def artifact_path(project_dir: Path | str, artifact_name: str) -> Path:
@@ -218,6 +277,7 @@ def write_artifact(
     path.write_text(
         json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8"
     )
+    _record_write(project_dir, artifact_name, payload)
     return path
 
 
