@@ -849,7 +849,9 @@ usage: om sampling plan   --stage STAGE --units U1,U2,... [--seed N]
                           [--state-dir DIR] [--json]
 usage: om sampling record --unit UNIT [--severity P0|P1|P2]... --reviewer NAME
                           --batch-verdict {passed,rejected} [--stage STAGE]
-                          [--day YYYY-MM-DD] [--state-dir DIR] [--json]
+                          [--day YYYY-MM-DD] [--approver NAME]
+                          [--approval-batch-id BATCH_ID] [--blind-note TEXT]
+                          [--review-seconds SECONDS] [--state-dir DIR] [--json]
 usage: om sampling status [--stage STAGE] [--state-dir DIR] [--json]
 ```
 
@@ -860,6 +862,15 @@ usage: om sampling status [--stage STAGE] [--state-dir DIR] [--json]
 - 连续 3 个抽样批出现 P0/P1 → 该 stage 转全检；连续 3 个抽样批 0 个 P0/P1 → 解除。
 - 0 个 P0/P1 时漏检率返回 `null`（不可估计），**不得**读作零漏检或达标；缺陷率上界按 rule of three 给 `3/n`，
   n=60 且 0 缺陷时为 `0.05`。
+- **盲检门（CARD-T21）**：`--blind-note` 为空的记录不进缺陷率上界与漏检率分母；被排除的条数在
+  `excluded_no_blind_note` / `excluded_note` 里显式给出，上界按排除后的 `n` 计算（更紧，不是更松）。
+  升级前写入的旧记录没有 `blind_note`，一律视为「无盲检声明」而被排除（**不回填**），
+  因此既有记录的统计结果会变；要恢复效力只能新增带 `blind_note` 的记录。
+- **§9.5 复核条款（CARD-T21）**：`--review-seconds` 按 stage 统计连续 2 周（UTC 自然日）的中位数；
+  样本 < 5 条或窗口 < 2 周 → 报「数据不足」不判定；中位数 > 1.5 min → 报「需要重开 §9.5」
+  并给出按 r=2 min 重算的容量（5 门 2.80 h/天、9 门 5.07 h/天）。提示不等于自动改 `r`。
+- **输出形态**：`om sampling status` 默认输出**人类可读文本**，**机器可读契约是 `--json`**。
+  此前实现忽略 `--json` 恒输出 JSON，本次修正（CARD-T21）；依赖该旧行为的外部脚本需改用 `--json`。
 - 本命令只产出数字，**不做审批决定**。
 
 ```powershell
