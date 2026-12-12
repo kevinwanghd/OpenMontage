@@ -605,3 +605,13 @@ def test_json_report_is_written(tmp_path: Path, capsys) -> None:
     assert payload["window"]["start"] == acceptance.MECHANISM_GO_LIVE
     assert len(payload["metrics"]) == 4
     assert md_path.read_text(encoding="utf-8").startswith("# Part I 验收报告")
+
+
+def test_a_missing_project_directory_is_reported_not_a_crash(tmp_path: Path) -> None:
+    """A title the baseline names but whose events are gone is data, not a crash."""
+    cutoff = acceptance.datetime.fromisoformat(WINDOW_TS)
+    stats = acceptance.collect_title_stats(tmp_path / "archived-title", cutoff, False)
+
+    assert stats.missing_events is True
+    assert stats.calls_finished == 0
+    assert stats.calls_errored == 0

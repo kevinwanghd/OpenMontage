@@ -246,6 +246,26 @@ accepted-only 口径把失败项目与探测项目的工具消耗排除在外，
 （**验收口径**，0.705 h）与 `tool_ok_hours_per_accepted_accepted_only`（参考，
 0.38 h）；`definitions.tool_hours_calibers` 里写明了这层迁移关系。
 
+## Part I 验收命令（CARD-T18）
+
+```bash
+python scripts/part1_acceptance.py --projects-dir D:/Code/OpenMontage/projects
+```
+
+一条命令输出 **M-A（机制）** 与 **I-A（指标）** 两个状态、I-1~I-4 四项指标的
+实际值/目标/判定、证据缺口清单与封顶状态。它只读已有产物（基线报告、accepted
+账本、状态文件），指标算法仍只有 `scripts/throughput_baseline.py` 一份。
+
+| 退出码 | 含义 |
+|---|---|
+| `0` | I-A 通过（4 项指标全达标且 production 样本 ≥5 部） |
+| `1` | I-A 未达标（指标超目标） |
+| `3` | **证据不足**（production < 5 部 / accepted 账本缺失 / 数据窗口为空） |
+
+退出码 `3` 与 `1` 分开，防止把「没有证据」说成「指标没达标」，也防止反过来用
+「机制已实现」放行。可选 `--json-out <path>` / `--out <path>` 归档 Markdown + JSON。
+口径与 PRD §1.4 逐条对应；`--projects-dir` 必须指向包含 `events.jsonl` 的项目根。
+
 ## Frozen identifiers
 
 CARD-T13a changes no frozen identifier: `accepted-v1` (the accepted

@@ -174,6 +174,7 @@ class TitleStats:
     cost_usd_calls: int = 0
     first_event: Optional[str] = None
     last_event: Optional[str] = None
+    missing_events: bool = False
 
 
 def collect_title_stats(project_dir: Path, cutoff: datetime, is_probe: bool) -> TitleStats:
@@ -185,16 +186,23 @@ def collect_title_stats(project_dir: Path, cutoff: datetime, is_probe: bool) -> 
     The asset-call definition is ``lib.throughput_metrics.count_asset_calls``
     — the same one the baseline uses, so the waste caliber cannot drift.
     """
-    events = metrics.read_jsonl(project_dir / "events.jsonl")
-    finishes: list[dict[str, Any]] = []
-    errors: list[dict[str, Any]] = []
-    first_ts: Optional[datetime] = None
-    last_ts: Optional[datetime] = None
+    events_path = project_dir / "events.jsonl"
     stats = TitleStats(
         project_id=project_dir.name,
         pipeline_type="unknown",
         is_probe=is_probe,
     )
+    if not events_path.is_file():
+        # The baseline report can name a project whose directory is gone (or
+        # was archived). That is a data-quality fact, not a crash: report the
+        # title with zero calls and let the evidence gaps explain it.
+        stats.missing_events = True
+        return stats
+    events = metrics.read_jsonl(events_path)
+    finishes: list[dict[str, Any]] = []
+    errors: list[dict[str, Any]] = []
+    first_ts: Optional[datetime] = None
+    last_ts: Optional[datetime] = None
     for event in events:
         stamp = metrics.parse_ts(event.get("ts"))
         if stamp is not None:
