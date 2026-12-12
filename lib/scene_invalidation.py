@@ -103,7 +103,10 @@ def project_pipeline_type(project_dir: Path | str) -> Optional[str]:
     marker = Path(project_dir) / "project.json"
     try:
         data = json.loads(marker.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError) as exc:
+        LOGGER.warning("cannot read %s; pipeline type unknown: %s", marker, exc)
         return None
     if isinstance(data, dict):
         value = data.get("pipeline_type")
@@ -124,7 +127,10 @@ def invalidation_enabled(project_dir: Path | str) -> bool:
 def _load_json(path: Path) -> Optional[Any]:
     try:
         return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError) as exc:
+        LOGGER.warning("cannot read %s; treating it as absent: %s", path, exc)
         return None
 
 
@@ -199,7 +205,10 @@ def _file_sha256(path: Path) -> Optional[str]:
             for chunk in iter(lambda: handle.read(1 << 20), b""):
                 digest.update(chunk)
         return digest.hexdigest()
-    except OSError:
+    except FileNotFoundError:
+        return None
+    except OSError as exc:
+        LOGGER.warning("cannot hash %s; treating it as changed: %s", path, exc)
         return None
 
 
