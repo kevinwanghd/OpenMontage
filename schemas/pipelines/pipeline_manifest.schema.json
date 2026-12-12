@@ -358,6 +358,11 @@
       "default": false,
       "description": "v2.7 GATE-01: when true, a P0 reviewer finding blocks writing a stage as 'completed'. Omit for advisory review."
     },
+    "scene_invalidation": {
+      "type": "boolean",
+      "default": false,
+      "description": "CARD-T22: when true, the scene_plan write records the plan in the invalidation graph, the assets stage recomputes only the changed scene and its downstream, and a manifest that reuses a stale scene's assets is refused."
+    },
     "artifact_gate_stages": {
       "type": "array",
       "items": {"type": "string"},

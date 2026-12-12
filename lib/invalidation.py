@@ -96,6 +96,16 @@ class InvalidationLog:
     def events(self) -> list[dict[str, Any]]:
         return read_jsonl(self.path)
 
+    def record_event(self, event_type: str, **fields: Any) -> dict[str, Any]:
+        """Append a non-projection event to the log.
+
+        The projections (``versions``/``stale_nodes``/``_edges``) only read
+        ``node``/``edge``/``stale``/``supersede`` events, so an extra event
+        type is inert for them and cannot change any existing semantics.
+        CARD-T22 uses it to record *why* a recompute set was computed.
+        """
+        return self._append({"event_type": event_type, **fields})
+
     # --- projections ---
 
     def versions(self) -> dict[str, list[NodeVersion]]:
@@ -395,11 +405,21 @@ PIPELINE_ARTIFACT_NODES = {
 }
 
 
-def _content_version(payload: dict[str, Any]) -> str:
-    """Deterministic version for a node payload: its canonical JSON hash."""
+def content_version(payload: dict[str, Any]) -> str:
+    """Deterministic version for a node payload: its canonical JSON hash.
+
+    Public since CARD-T22: the production wiring (:mod:`lib.scene_invalidation`)
+    compares a node's current version against the version derived from the
+    artifact on disk to decide what changed. Same hash as before — only the
+    name changed.
+    """
     blob = json.dumps(payload, sort_keys=True, ensure_ascii=False,
                       separators=(",", ":"))
     return "sha:" + hashlib.sha256(blob.encode("utf-8")).hexdigest()[:16]
+
+
+#: Backward-compatible alias for the pre-CARD-T22 private name.
+_content_version = content_version
 
 
 def map_pipeline_nodes(
