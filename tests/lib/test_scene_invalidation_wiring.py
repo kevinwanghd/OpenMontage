@@ -235,14 +235,22 @@ class TestProductionWritePath:
         assert plan["retained_scenes"] == ["sc1", "sc2", "sc3"]
         assert len(pipe.log.events()) > before  # only the plan event, no invalidation
 
-    def test_stale_asset_reuse_is_refused(self, tmp_path: Path) -> None:
+    def test_stale_asset_reuse_is_reported_not_refused(self, tmp_path: Path) -> None:
+        """The write layer persists; the agent decides whether to regenerate.
+
+        CARD-T22 keeps the orchestration decision in the skill layer, so a
+        stale manifest is written and the graph reports the stale scene for
+        the agent's next `plan` query.
+        """
         project_dir = _project(tmp_path)
         write_artifact(project_dir, "scene_plan",
                        _plan(scene2_description="a rewritten second scene"))
 
-        with pytest.raises(ArtifactWriteError) as excinfo:
-            write_artifact(project_dir, "asset_manifest", _manifest())
-        assert "stale scene" in str(excinfo.value)
+        write_artifact(project_dir, "asset_manifest", _manifest())
+
+        plan = asset_recompute_plan(PROJECT, projects_dir=tmp_path)
+        assert plan["stale_scenes"] == ["sc2"]
+        assert plan["retained_scenes"] == ["sc1", "sc3"]
 
     def test_regenerated_asset_is_accepted_and_clears_the_stale_mark(
             self, tmp_path: Path) -> None:
@@ -358,7 +366,9 @@ class TestCheckpointPath:
         assert plan["stale_scenes"] == ["sc2"]
         assert plan["retained_scenes"] == ["sc1", "sc3"]
 
-    def test_assets_checkpoint_refuses_a_stale_manifest(self, tmp_path: Path) -> None:
+    def test_assets_checkpoint_records_stale_findings_as_metadata(
+            self, tmp_path: Path) -> None:
+        """The checkpoint persists the findings; it does not block the run."""
         project_dir = _project(tmp_path)
         _write_stage_checkpoints(project_dir, tmp_path)
         write_checkpoint(
@@ -367,13 +377,16 @@ class TestCheckpointPath:
             pipeline_type="animated-explainer", human_approved=True,
         )
 
-        with pytest.raises(CheckpointValidationError) as excinfo:
-            write_checkpoint(
-                tmp_path, PROJECT, "assets", "awaiting_human",
-                {"asset_manifest": _manifest()},
-                pipeline_type="animated-explainer",
-            )
-        assert "STALE ASSET VIOLATION" in str(excinfo.value)
+        path = write_checkpoint(
+            tmp_path, PROJECT, "assets", "awaiting_human",
+            {"asset_manifest": _manifest()},
+            pipeline_type="animated-explainer",
+        )
+
+        checkpoint = json.loads(path.read_text(encoding="utf-8"))
+        plan = checkpoint["metadata"]["scene_invalidation"]
+        assert plan["stale_scenes"] == ["sc2"]
+        assert plan["stale_findings"]
 
     def test_assets_checkpoint_records_the_recomputed_scene(
             self, tmp_path: Path) -> None:

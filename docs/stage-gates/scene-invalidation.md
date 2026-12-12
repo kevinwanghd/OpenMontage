@@ -11,7 +11,7 @@ run ever asked it. This gate is the production wiring.
 |---|---|
 | the `scene_plan` is written (artifact or checkpoint) | the plan is mirrored into the invalidation graph; every scene whose own content changed is re-versioned and **its** asset unit plus the downstream stages (`edit`, `compose`) go stale |
 | the assets stage starts | `python -m lib.scene_invalidation plan --project <id>` returns the scenes to regenerate (`recompute_scenes`) and the scenes whose assets stay valid (`retained_scenes`) |
-| the `asset_manifest` is written | a manifest that still carries the assets of a stale scene is **refused** (`ARTIFACT VIOLATION: asset manifest reuses the assets of a stale scene`) |
+| the `asset_manifest` is written | the manifest is persisted and any stale-scene reuse is recorded as a **warning** in the write report and as `stale_findings` in the checkpoint metadata; the agent's gate (below) is what requires regeneration |
 | the `edit` / `compose` stage runs again | their units clear again — the recompute set converges to empty once the work is really done |
 
 Sibling scenes are never invalidated: their assets stay valid and must not be
@@ -22,11 +22,15 @@ regenerated.
 Production code, not a side script:
 
 * `lib/artifact_write.py::write_artifact` — `scene_plan` is recorded after it
-  is written, `asset_manifest` is checked before it is written;
+  is written, stale assets in an `asset_manifest` are reported as warnings;
 * `lib/checkpoint.py::write_checkpoint` — the `scene_plan` checkpoint records
   the plan (and puts the plan into `metadata.scene_invalidation`), the
-  `assets` checkpoint checks and records the manifest;
-* `lib/scene_invalidation.py` — the code entry the assets stage calls.
+  `assets` checkpoint records the manifest and its `stale_findings`;
+* `lib/scene_invalidation.py` — the graph/query API and CLI the assets stage
+  calls;
+* `skills/pipelines/explainer/asset-director.md` — the **decision** gate:
+  regenerate every scene in `recompute_scenes` (or record a human
+  `accept`) before writing the manifest. Python does not make this call.
 
 ## Who opts in
 

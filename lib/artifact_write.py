@@ -18,10 +18,12 @@ This module moves them to the moment the artifact is written:
 gate (:mod:`lib.artifact_gate`) keeps running: it is the second line of
 defence, not the only one.
 
-CARD-T22 wires the scene invalidation into this path as well: writing a
-``scene_plan`` records the plan in the invalidation graph (so the assets
-stage knows which scenes it has to redo), and writing an ``asset_manifest``
-refuses a manifest that silently reuses the assets of a stale scene.
+CARD-T22 wires the scene invalidation into this path as persistence only:
+writing a ``scene_plan`` records the plan in the invalidation graph (so the
+assets stage knows which scenes it has to redo), and a manifest that reuses
+the assets of a stale scene is reported as a **warning**. The decision to
+regenerate those scenes (or to keep them) stays in the orchestrating agent
+layer, which queries the graph through ``python -m lib.scene_invalidation``.
 
 The write-time path is deliberately *additive* to the gate:
 
@@ -190,7 +192,12 @@ def validate_payload(
         report = validate_manifest_payload(project_dir, payload)
         blocking.extend(report["blocking"])
         warnings.extend(report["warnings"])
-        blocking.extend(_stale_asset_findings(project_dir, payload))
+        # CARD-T22: stale-scene detection is advisory here. The decision to
+        # regenerate or to keep the assets belongs to the orchestrating agent
+        # (skills/pipelines/explainer), which reads `python -m
+        # lib.scene_invalidation plan`; this layer only reports the graph
+        # state and persists what was written.
+        warnings.extend(_stale_asset_findings(project_dir, payload))
 
     return {"blocking": blocking, "warnings": warnings}
 

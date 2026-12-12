@@ -69,25 +69,24 @@ The answer is a JSON object:
   prompt: when only the scene description changed, the words did not change,
   so the recorded narration is still valid — keep it, do not re-synthesize it.
 
-**A stale scene's assets must really be regenerated.** The write path refuses
-an `asset_manifest` that still carries the assets a stale scene had before:
+**A stale scene's assets must really be regenerated — this is your gate.**
+The write layer only persists and reports; it does not block. Before writing
+`asset_manifest`, compare the plan with what you are about to write and
+regenerate every scene in `recompute_scenes` (a new file, or the same path
+with new content — both count). The checkpoint metadata will carry any
+`stale_findings` you ignored, and the edit stage must never consume a stale
+picture.
 
-```
-ARTIFACT VIOLATION: 'asset_manifest' failed 1 write-time check(s):
-asset manifest reuses the assets of a stale scene
-```
-
-Regenerate the asset (a new file, or the same path with new content — both
-count) and write the manifest again. When the human explicitly decided to
-keep the old asset (the prompt changed, the picture did not have to), record
-that decision instead of working around the check:
+When the human explicitly decided to keep the old asset (the prompt changed,
+the picture did not have to), record that decision instead of silently
+reusing it:
 
 ```bash
 python -m lib.scene_invalidation accept --project <project-id> --scene <scene-id> --reason "<why>"
 ```
 
-Do not write the manifest with `strict=False` to get past the refusal: a
-stale picture must not reach the edit stage.
+Do not write a manifest that still lists a stale scene's old assets unless
+the human accepted that reuse: a stale picture must not reach the edit stage.
 
 ### Step 1: Inventory Required Assets
 

@@ -315,13 +315,20 @@ def _manifest_entries_by_scene(
 
 
 def _was_written_again(node_id: str, written: dict[str, bool]) -> bool:
-    """Whether the stage behind this node just wrote its artifact again."""
+    """Whether the stage behind this node just wrote a *new* artifact.
+
+    An asset node is deliberately excluded: writing the same manifest again
+    proves nothing about the files, and CARD-T22 now lets a stale manifest be
+    persisted (the agent decides whether to regenerate). A regenerated scene
+    changes the file hashes, which is caught by the content-change branch; a
+    byte-identical re-run keeps the stale mark until a human accepts it.
+    """
+    if node_id.startswith("assets:"):
+        return False
     artifact = {
         "edit": "edit_decisions",
         "compose": "render_report",
     }.get(node_id)
-    if artifact is None and node_id.startswith("assets:"):
-        artifact = "asset_manifest"
     if artifact is None:
         return False
     return written.get(artifact, False)

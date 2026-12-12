@@ -784,9 +784,10 @@ def write_checkpoint(
     )
 
     # --- Scene invalidation (CARD-T22) ---
-    # The scene_plan write is the upstream of every asset: recording it here
-    # is what tells the assets stage which scenes it has to redo. The assets
-    # write refuses a manifest that reuses the assets of a stale scene.
+    # Persistence only: the scene_plan write records the graph state so the
+    # assets stage knows which scenes it has to redo, and the assets write
+    # records the stale findings as metadata. The decision to regenerate them
+    # stays with the orchestrating agent (skills/pipelines/explainer).
     if pipeline_type:
         from lib.scene_invalidation import (
             pipeline_declares_invalidation,
@@ -807,17 +808,13 @@ def write_checkpoint(
                 metadata = {**(metadata or {}), "scene_invalidation": plan}
             elif stage == "assets" and status in {"completed", "awaiting_human"}:
                 manifest = artifacts.get("asset_manifest")
+                # CARD-T22 persistence only: record the graph state and carry
+                # the stale-scene findings as metadata. Whether to regenerate
+                # them is an orchestration decision, made by the agent from
+                # `python -m lib.scene_invalidation plan` — not here.
                 findings = stale_asset_findings(project_dir, manifest)
-                if findings:
-                    first = findings[0]
-                    raise CheckpointValidationError(
-                        f"STALE ASSET VIOLATION: stage {stage!r} writes a "
-                        f"manifest that reuses the assets of {len(findings)} "
-                        f"stale scene(s). First: scene "
-                        f"{first.get('scene_id')!r} — {first.get('issue')} "
-                        f"({first.get('evidence') or 'no evidence'})"
-                    )
                 plan = record_asset_manifest(project_dir, manifest)
+                plan = {**plan, "stale_findings": findings}
                 metadata = {**(metadata or {}), "scene_invalidation": plan}
             elif stage in {"edit", "compose"} and status in {
                 "completed", "awaiting_human"
