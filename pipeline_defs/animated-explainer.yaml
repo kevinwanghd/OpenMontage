@@ -12,6 +12,12 @@ default_checkpoint_policy: guided
 # reviewer finding must block `completed` rather than stay advisory.
 review_blocking: true
 
+# CARD-T22: scene-level invalidation is wired into this pipeline's production
+# path. Writing the scene_plan records which scene changed; the assets stage
+# recomputes that scene and its downstream only, and a manifest that reuses
+# the assets of a stale scene is refused.
+scene_invalidation: true
+
 # Reference video input support
 reference_input:
   supported: true

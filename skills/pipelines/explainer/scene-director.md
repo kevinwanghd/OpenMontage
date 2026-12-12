@@ -242,6 +242,22 @@ Validate `scene_plan_json` against the canonical scene-plan schema, persist it
 through the checkpoint protocol, and attach the stage review. There is no
 separate explainer submit function.
 
+### Step 8b: Rewriting a Scene After the Assets Exist (CARD-T22)
+
+The scene plan is the upstream of every asset. When you rewrite a scene's
+description (or its parameters) **after** the assets stage has already run,
+the pipeline marks that scene's assets stale — and only that scene's. Writing
+the revised plan records it:
+
+```bash
+python -m lib.scene_invalidation plan --project <project-id>
+```
+
+`recompute_scenes` names the scenes whose assets must be regenerated;
+`retained_scenes` names the scenes whose assets stay valid and must not be
+touched. Hand that answer to the assets stage — it is what keeps a one-scene
+fix from re-billing the whole video.
+
 ## Common Pitfalls
 
 - **One scene per section**: Script sections often cover multiple concepts. A 10-second section might need 2-3 visual scenes to avoid boring stasis.
