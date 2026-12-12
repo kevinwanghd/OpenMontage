@@ -58,6 +58,8 @@ from lib.scene_invalidation import asset_recompute_plan  # noqa: E402
 # risk:suppressed-warning reason:"import must follow the sys.path insertion above so the script resolves repo modules; the E402 suppression is intentional" owner:@kevinwanghd reviewed:2026-12-12
 from tools.tool_registry import registry  # noqa: E402
 
+# risk:untested reason:"live evidence harness: requires real provider keys, a local Piper model and a real HyperFrames render; there is no deterministic unit-test path" owner:@kevinwanghd reviewed:2026-12-12
+
 DEFAULT_PROJECT = "t22-scene-invalidation"
 
 #: The scene whose prompt the run rewrites in the second half.
@@ -302,6 +304,31 @@ NARRATOR_ID = "ch_narrator"
 
 def banner(text: str) -> None:
     print(f"\n{'=' * 78}\n{text}\n{'=' * 78}")
+
+
+def require_human_approval(stage: str, artifacts: dict[str, Any]) -> None:
+    """Ask the operator to approve a gated checkpoint in person.
+
+    The evidence run writes through the production ``write_checkpoint`` path,
+    which treats ``human_approved=True`` as a recorded human decision. The
+    script must not assert that decision itself: it shows the stage and its
+    artifact keys, then requires the operator to type the stage name. Any other
+    input aborts before the ``completed`` checkpoint is written.
+    """
+    keys = ", ".join(sorted(artifacts)) or "no artifacts"
+    print(f"\n[human approval required] stage={stage!r} artifacts: {keys}")
+    try:
+        answer = input(
+            f"Review the {stage!r} artifacts, then type {stage!r} to approve "
+            f"this checkpoint (anything else aborts): "
+        )
+    except EOFError:
+        print("No interactive console available; cannot record human approval.")
+        sys.exit(2)
+    if answer.strip() != stage:
+        print(f"Approval declined for {stage!r}; stopping before writing "
+              f"'completed'.")
+        sys.exit(2)
 
 
 def sha256_file(path: Path) -> str:
@@ -698,14 +725,17 @@ def main(argv: Optional[list[str]] = None) -> int:
                      {"research_brief": RESEARCH_BRIEF},
                      pipeline_type="animated-explainer")
     write_artifact(project_dir, "proposal_packet", PROPOSAL_PACKET)
+    require_human_approval("proposal", {"proposal_packet": PROPOSAL_PACKET})
     write_checkpoint(PROJECTS_DIR, args.project, "proposal", "completed",
                      {"proposal_packet": PROPOSAL_PACKET},
                      pipeline_type="animated-explainer", human_approved=True)
     write_artifact(project_dir, "script", SCRIPT)
+    require_human_approval("script", {"script": SCRIPT})
     write_checkpoint(PROJECTS_DIR, args.project, "script", "completed",
                      {"script": SCRIPT},
                      pipeline_type="animated-explainer", human_approved=True)
     write_artifact(project_dir, "scene_plan", SCENE_PLAN)
+    require_human_approval("scene_plan", {"scene_plan": SCENE_PLAN})
     write_checkpoint(PROJECTS_DIR, args.project, "scene_plan", "completed",
                      {"scene_plan": SCENE_PLAN},
                      pipeline_type="animated-explainer", human_approved=True)
@@ -718,6 +748,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                                  ("stale_scenes", "retained_scenes",
                                   "recompute_units")}, ensure_ascii=False))
     write_artifact(project_dir, "asset_manifest", manifest)
+    require_human_approval("assets", {"asset_manifest": manifest})
     write_checkpoint(PROJECTS_DIR, args.project, "assets", "completed",
                      {"asset_manifest": manifest},
                      pipeline_type="animated-explainer", human_approved=True)
@@ -760,6 +791,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             )
             scene["shot_language"] = {"shot_size": "wide"}
     write_artifact(project_dir, "scene_plan", revised)
+    require_human_approval("scene_plan", {"scene_plan": revised})
     write_checkpoint(PROJECTS_DIR, args.project, "scene_plan", "completed",
                      {"scene_plan": revised},
                      pipeline_type="animated-explainer", human_approved=True)
@@ -783,6 +815,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                         prompts={**SCENE_PROMPTS, REVISED_SCENE: REVISED_PROMPT})
     _, manifest2 = stage2.run(previous=manifest)
     write_artifact(project_dir, "asset_manifest", manifest2)
+    require_human_approval("assets", {"asset_manifest": manifest2})
     write_checkpoint(PROJECTS_DIR, args.project, "assets", "completed",
                      {"asset_manifest": manifest2},
                      pipeline_type="animated-explainer", human_approved=True)
