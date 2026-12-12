@@ -140,11 +140,16 @@ def _isolate_quota_budget(tmp_path_factory):
 
     The isolated ledger keeps a high cap on purpose: the tests exercise the
     gate (reserve → settle → events), but a session must never pause itself.
+
+    It also switches the pricing requirement off (CARD-T19): the requirement
+    is a policy for real runs, and the fake tools of the suite have no price.
+    The pricing behaviour itself is tested where it belongs — with the
+    requirement explicitly on (see ``tests/contracts/test_quota_wrapper.py``).
     """
     state = tmp_path_factory.mktemp("quota") / "quota_state.json"
     from lib.quota_gate import QuotaGate
 
-    QuotaGate(state).configure(daily_limit_usd=1000.0)
+    QuotaGate(state).configure(daily_limit_usd=1000.0, require_pricing=False)
     previous = os.environ.get("OPENMONTAGE_QUOTA_STATE")
     os.environ["OPENMONTAGE_QUOTA_STATE"] = str(state)
     try:

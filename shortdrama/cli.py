@@ -121,6 +121,12 @@ def _write(data: Any, as_json: bool, *, stream: Optional[Any] = None) -> None:
     stream.write(_encoding_safe(text + "\n", stream))
 
 
+def _write_text(text: str, *, stream: Optional[Any] = None) -> None:
+    """Write a human-readable block (never part of the JSON contract)."""
+    stream = stream or sys.stdout
+    stream.write(_encoding_safe(text + "\n", stream))
+
+
 def _human(data: Any) -> str:
     """Compact human rendering; JSON is the contract, this is for eyeballs."""
     if isinstance(data, dict):
@@ -638,10 +644,21 @@ def _cmd_review_stats(args: argparse.Namespace) -> int:
 def _cmd_doctor(args: argparse.Namespace) -> int:
     profile = args.profile or slots.active_profile()
     report = slots.doctor(profile)
+    from lib.pricing_coverage import format_coverage, pricing_coverage
     from lib.quota_gate import gate_report
 
     report["quota"] = gate_report()
-    _write(report, args.json)
+    # CARD-T19: before a run the operator has to see which paid tools the
+    # current configuration refuses.
+    report["quota"]["pricing"] = pricing_coverage()
+    if args.json:
+        _write(report, True)
+    else:
+        # The text output prints the coverage as a readable block; the raw
+        # JSON of the same section would only repeat it.
+        coverage = report["quota"].pop("pricing")
+        _write(report, False)
+        _write_text(format_coverage(coverage))
     return 4 if report.get("status") == "BLOCKED" else 0
 
 
@@ -1108,6 +1125,7 @@ def _cmd_quota_status(args: argparse.Namespace) -> int:
     Read-only on purpose: reporting must not create the state file, because a
     state file turns the gate on for every later paid call.
     """
+    from lib.pricing_coverage import format_coverage, pricing_coverage
     from lib.quota_gate import gate_policy
 
     gate = _quota_gate(args)
@@ -1123,7 +1141,16 @@ def _cmd_quota_status(args: argparse.Namespace) -> int:
         )
     status["active"] = policy.active
     status["policy"] = policy.to_dict()
-    _write(status, args.json)
+    # CARD-T19: the pricing coverage of the paid fleet and the exemptions.
+    status["pricing"] = pricing_coverage()
+    if args.json:
+        _write(status, True)
+    else:
+        # The text output prints the coverage as a readable block; the raw
+        # JSON of the same section would only repeat it.
+        coverage = status.pop("pricing")
+        _write(status, False)
+        _write_text(format_coverage(coverage))
     return 0
 
 
@@ -2467,12 +2494,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--require-pricing",
         action="store_true",
-        help="refuse paid calls that cannot be priced (a cap cannot cover them)",
+        help="refuse paid calls that cannot be priced (the default: a cap cannot cover them)",
     )
     p.add_argument(
         "--allow-unpriced",
         action="store_true",
-        help="allow priced-blind paid calls again (default)",
+        help="allow paid calls that cannot be priced again (the state file wins over config.yaml)",
     )
     _add_json(p)
     p.set_defaults(func=_cmd_quota_limit)

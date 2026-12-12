@@ -231,3 +231,113 @@ def test_doctor_reports_the_quota_gate(capsys, tmp_path, monkeypatch):
     report = json.loads(out.out)
     assert report["quota"]["active"] is False
     assert "NOT enforced" in report["quota"]["reason"]
+
+
+# ---------------------------------------------------------------------------
+# CARD-T19 — the pricing coverage is visible before a run
+# ---------------------------------------------------------------------------
+
+
+def _write_budget_config(path, *, exemptions=(), mode="cap", require_pricing=True):
+    lines = [
+        "budget:",
+        f"  mode: {mode}",
+        "  total_usd: 20.0",
+        f"  require_pricing: {'true' if require_pricing else 'false'}",
+    ]
+    if exemptions:
+        lines.append("  pricing_exemptions:")
+        for entry in exemptions:
+            lines.append(f"    - tool: {entry['tool']}")
+            lines.append(f'      reason: "{entry["reason"]}"')
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
+def test_quota_status_reports_the_pricing_coverage(capsys, tmp_path, monkeypatch):
+    config = _write_budget_config(tmp_path / "config.yaml")
+    monkeypatch.setenv("OPENMONTAGE_CONFIG", str(config))
+    monkeypatch.setenv("OPENMONTAGE_QUOTA_STATE", str(tmp_path / "quota_state.json"))
+
+    code, out = _run(capsys, "quota", "status", "--json")
+
+    assert code == 0
+    pricing = json.loads(out.out)["pricing"]
+    # The three numbers the operator decides with.
+    assert pricing["priceable"] > 0
+    assert pricing["unpriceable"] > 0
+    assert pricing["exempted"] == 0
+    assert (
+        pricing["priceable"] + pricing["unpriceable"] == pricing["total_paid_tools"]
+    )
+    assert pricing["require_pricing"] is True
+    # Every refused tool carries a name and a reason.
+    assert pricing["rejected_tools"]
+    for row in pricing["rejected_tools"]:
+        assert row["tool"]
+        assert row["reason"]
+
+
+def test_quota_status_shows_the_exemptions_and_what_is_left_to_refuse(
+    capsys, tmp_path, monkeypatch
+):
+    config = _write_budget_config(
+        tmp_path / "config.yaml",
+        exemptions=[{"tool": "pixverse_video", "reason": "account plan price"}],
+    )
+    monkeypatch.setenv("OPENMONTAGE_CONFIG", str(config))
+    monkeypatch.setenv("OPENMONTAGE_QUOTA_STATE", str(tmp_path / "quota_state.json"))
+
+    code, out = _run(capsys, "quota", "status", "--json")
+
+    assert code == 0
+    pricing = json.loads(out.out)["pricing"]
+    assert pricing["exempted"] == 1
+    assert pricing["exemptions"][0]["tool"] == "pixverse_video"
+    assert pricing["exemptions"][0]["reason"] == "account plan price"
+    refused = {row["tool"] for row in pricing["rejected_tools"]}
+    assert "pixverse_video" not in refused
+
+
+def test_doctor_lists_the_paid_tools_that_would_be_refused(capsys, tmp_path, monkeypatch):
+    config = _write_budget_config(tmp_path / "config.yaml")
+    monkeypatch.setenv("OPENMONTAGE_CONFIG", str(config))
+    monkeypatch.setenv("OPENMONTAGE_QUOTA_STATE", str(tmp_path / "quota_state.json"))
+
+    code, out = _run(capsys, "doctor", "--json")
+
+    assert code in (0, 4)
+    pricing = json.loads(out.out)["quota"]["pricing"]
+    assert pricing["priceable"] > 0
+    assert pricing["unpriceable"] > 0
+    assert pricing["exempted"] == 0
+    assert pricing["rejected_tools"]
+
+
+def test_an_exemption_without_a_reason_is_refused_at_load(capsys, tmp_path, monkeypatch):
+    config = tmp_path / "config.yaml"
+    config.write_text(
+        "budget:\n"
+        "  mode: cap\n"
+        "  total_usd: 20.0\n"
+        "  pricing_exemptions:\n"
+        "    - tool: pixverse_video\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("OPENMONTAGE_CONFIG", str(config))
+    monkeypatch.setenv("OPENMONTAGE_QUOTA_STATE", str(tmp_path / "quota_state.json"))
+
+    code, out = _run(capsys, "quota", "status", "--json")
+
+    # The broken exemption list is reported, not silently ignored — and it
+    # does not take effect: the tool stays on the refused list.
+    assert code == 0
+    status = json.loads(out.out)
+    assert "could not be read" in status["policy"]["reason"]
+    assert status["pricing"]["exemptions"] == []
+    refused = {row["tool"] for row in status["pricing"]["rejected_tools"]}
+    assert "pixverse_video" in refused
+    # The daily cap keeps working: a typo in the exemptions must not
+    # disarm the budget.
+    assert status["active"] is True
+    assert status["daily_limit_usd"] == 20.0

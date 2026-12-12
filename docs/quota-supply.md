@@ -43,6 +43,8 @@ budget:
   reserve_pct: 0.10              # 重试 / 收尾留存
   single_action_approval_usd: 0.50
   require_approval_for_new_paid_tool: true
+  require_pricing: true          # CARD-T19：无法定价的付费调用默认拒绝（见 §7）
+  pricing_exemptions: []         # CARD-T19：显式豁免清单，每项必须带 reason
 ```
 
 - `mode: cap` 让 `budget.total_usd` 变成**真实上限**：首次使用付费工具时，
@@ -127,6 +129,7 @@ om quota record --provider pixverse --cost-usd 1.15 --json
 | 80% / 100% 行为 | §3；`tests/lib/test_quota_gate.py`（80% 首次告警、同日不重复、跨天重置、不影响 100% 暂停、`usage_pct`） |
 | 备用 key 演练 | §1 切换约束 + §3 恢复命令；切换不重投已提交任务 |
 | 配置落地 | `config.yaml`：`budget.mode: cap`、`budget.total_usd: 20.00` |
+| 定价闸（CARD-T19） | §7；`tests/lib/test_quota_gate.py`、`tests/contracts/test_quota_cli.py`、`tests/contracts/test_quota_wrapper.py` |
 
 ---
 
@@ -232,3 +235,168 @@ om quota status --json     # 确认 active: false
 - **多会话并行**：同一份状态文件就是同一本账——并行会话共享同一个 $20/天，
   见 [`docs/multi-session-runbook.md`](multi-session-runbook.md)。
 
+
+---
+
+## 7. 定价闸：默认要求可定价 + 显式豁免清单（CARD-T19）
+
+> 依据：PRD v1.19 §9.1 第 8 项（2026-12-11 用户确认，选项 B）。
+
+### 7.1 问题与决策
+
+89 个付费工具里有 **36 个拿不出单价**：竞价 / 实时报价模型（fal、FLUX 3）、
+按账户套餐计价的会员与区域定价（PixVerse、HeyGen、MAI、Molica、Holopix）、
+以及几个按控制台价计费的接口（DashScope ASR）。这类调用过去把预留记成 **$0**，
+闸门看不出来，$20/天 的上限对它们**完全失效**——实测可定价覆盖只有 **59.6%**。
+
+**决策（用户 2026-12-11 拍板）**：配额闸**默认要求可定价**。
+
+| 情况 | 行为 |
+|---|---|
+| 付费工具能给出单价 | 正常预留、正常提交 |
+| 付费工具拿不出单价 **且** 不在豁免清单 | **拒绝提交**：`paused_quota` / `reason: cost_unknown`，**不提交 provider、不写账本** |
+| 付费工具拿不出单价 **且** 在豁免清单 | 放行，但在 `om quota status` / `om doctor` 里**显式可见**（工具名 + 豁免理由） |
+| `billing_model == "local"` | 不受影响（负控） |
+
+判定信号就是「拿不到价格」：
+
+- **估算器抛异常**（报价必需类工具：需要实时报价 / 账户报价）→ 拿不到价格；
+- **估算器给出 0**，而工具**自己算不出这个 0 的来由**（它声明「我的成本不可观测」，
+  也没有实现自己的估算器）→ 拿不到价格；
+- **估算器给出 0，但工具算得出**（声明的免费分支：促销价、已付费任务的取回；
+  或工具自己实现了估算器并算出 0）→ **0 就是价格**，放行。
+
+这条区分很重要：**0 只有在没人能解释它的时候才是盲区**。把它一律当成免费，
+就会误杀「取回一个已经付过钱的视频」这种本来就免费的调用。
+
+### 7.2 配置
+
+```yaml
+# config.yaml
+budget:
+  mode: cap
+  total_usd: 20.00
+  require_pricing: true          # 默认开启
+  pricing_exemptions:             # 显式豁免清单
+    - tool: pixverse_video
+      reason: "PixVerse 按账户套餐计价，单部成本以真实账单核对（PRD §9.1-2）"
+```
+
+- `require_pricing` 默认 `true`（`lib/config_model.py` → `BudgetConfig`）。
+- `pricing_exemptions` 的每一项**必须**同时有 `tool` 与 `reason`。
+  **缺 `reason`（或写成空白）的配置在加载时被拒绝**：`OpenMontageConfig.load` 抛校验错误。
+  闸门读到这种配置时：**只丢掉这份豁免清单**，`budget.mode` / `budget.total_usd`
+  **照常生效**（$20/天 上限不会被一份笔误解除），并在 `om quota status` /
+  `om doctor` 的 `policy.reason` 里写明「豁免清单被拒绝」。**豁免不生效 = 该工具照常被拒**
+  （fail closed），所以它不会变成一个没人知道的预算洞。
+- 仓库默认 `pricing_exemptions: []`：**上线前先用 `om doctor` 看清单，再逐个加豁免**
+  （见 §7.5）。
+
+### 7.3 生效值：状态文件 vs config
+
+**只有运维自己的开关能盖住 config**：
+
+1. 状态文件里的 `require_pricing` **是运维写的**（`om quota limit --require-pricing` /
+   `--allow-unpriced` 会同时写一个 `require_pricing_set_by: operator` 标记）→ **状态文件赢**；
+2. 其它情况 → **`config.yaml` 的 `budget.require_pricing`** 说了算；
+3. 两边都没有 → 默认 `true`（开）。
+
+这条规则解决两个坑：
+
+- **旧状态文件**：升级前写下的 `require_pricing: false` 不是运维的选择（那时根本没有这个开关），
+  它**不再**盖住 config 的 `true`——新默认在存量仓库里也能生效。
+- **武装闸门不会把 config 冻住**：`activate_from_config` 只把日上限写进状态文件，
+  不复制定价开关，所以之后改 `config.yaml` 立刻生效。
+
+`pricing_exemptions` **只来自 `config.yaml`**：它是一份仓库级白名单，CLI 没有写入入口，
+改了**立刻生效**（不需要重新武装状态文件，也不需要 `resume`）。
+
+`om quota status --json` 会显示：
+
+| 字段 | 位置 | 含义 |
+|---|---|---|
+| `require_pricing` | `pricing` 段（doctor 也在 `quota` 段里再给一份） | 当前**生效**的值 |
+| `require_pricing_source` | 同上 | `state`（运维开关）/ `config`（配置文件）/ `default`——谁说了算 |
+| `state_require_pricing` | `pricing` 段 | 状态文件里**原始**的值（可能是旧的默认值，不算数） |
+| `config_require_pricing` | `pricing` 段 | `config.yaml` 里的值 |
+| `require_pricing_mismatch` | `pricing` 段 | 运维开关与 config 不一致时为 `true`（运维开关赢） |
+| `state_value` / `state_value_is_effective` / `config_value` / `mismatch` | `quota` 段（`om doctor --json`） | 同一件事的原始值与「是否算数」的标记 |
+
+### 7.4 覆盖度：三个数字
+
+`om quota status --json` 与 `om doctor --json` 的 `pricing` 段（`om quota status` 的文本输出
+也会把同一段摘要打出来）：
+
+| 字段 | 含义 |
+|---|---|
+| `priceable` | **能**给出单价的付费工具数 |
+| `unpriceable` | **不能**给出单价的付费工具数 |
+| `exempted` | 其中被豁免清单放行的数量 |
+| `rejected` | 当前配置下**会被拒绝**的付费工具数 |
+| `total_paid_tools` | 分母：注册表里的付费工具（`runtime in {api, hybrid}` 且 `billing_model != local`） |
+| `coverage_pct` | `priceable / total_paid_tools` |
+| `exemptions` | 豁免清单全文（工具名 + 理由 + 是否真的用得上） |
+| `rejected_tools` | 当前配置下**会被拒绝**的付费工具清单（工具名 + 原因） |
+
+当前实测（2026-12-11，注册表 89 个付费工具）：
+
+```
+priceable 53 / unpriceable 36 / exempted 0 / rejected 34   （可定价覆盖 59.55%）
+```
+
+- `rejected`（34）比 `unpriceable`（36）少两个：这两个工具**每一通电话都是免费的**
+  （`agnes_video` 的促销价、`bailian_chat` 的免费额度），它们的 0 是**已知的价格**，
+  所以不被拒。剩下的 34 个里有调用拿不到价格 → 会被拒（除非豁免）。
+- 视频生成器大半落在不可定价的一侧（竞价模型 + 账户套餐定价）。
+
+> **两个「覆盖率」不是一回事**：`tools/cost_coverage_audit.py` 报的是**成本可观测率**
+> （调用结束后能不能看到花了多少，100%）；这里报的是**调用前可定价率**（提交前能不能
+> 算出这次要花多少，59.55%）。PRD §9.1-8 引用的是后者。
+
+### 7.5 迁移步骤：先看清单，再开跑
+
+```powershell
+# 1. 看当前配置下会被拒绝的付费工具清单（工具名 + 原因）
+om doctor --json
+om quota status --json
+
+# 2. 逐个决定豁免谁：把真要用的工具写进 config.yaml 的 pricing_exemptions（每项带 reason）
+#    ...
+#    pricing_exemptions:
+#      - tool: pixverse_video
+#        reason: "PixVerse 按账户套餐计价，单部成本以真实账单核对"
+
+# 3. 确认清单变短了（rejected 变小、exempted 变大），再开跑
+om doctor --json
+
+# 4. 运行中真被拒了，看当天的拒绝计数与原因
+om quota status --json      # pricing_refusals_today
+```
+
+要点：
+
+- **先加豁免、再开跑**。豁免是**按工具**的，不影响同 provider 的其它工具。
+- 豁免理由要写「为什么这个工具拿不到价格、钱怎么核对」，不是「先放行」。
+- 本仓库自己的流水线也会撞上：短剧流水线的 PixVerse（`pixverse_video`，按账户套餐计价）
+  在拒绝清单里，MiniMax（`minimax_video`）能定价、不在清单里。跑生产前先按上面的步骤
+  把 `pixverse_video` 写进豁免清单（理由写清「按账户套餐计价，单部成本以真实账单核对」）。
+
+### 7.6 不变的行为（负控）
+
+- `billing_model == "local"` 的工具**完全不受影响**：不花钱，没有定价问题。
+- `budget.mode: warn` / `observe` 时**行为不变**：闸门不武装，定价要求也不生效
+  （只有 `cap` 模式与已存在的状态文件会真的拦）。
+- **已声明的免费分支不受影响**：促销价、免费额度、取回已付费任务——这些 0 是
+  **已知的价格**，照常放行（`tools/provider_cost_extraction.py` → `ZERO_COST_BRANCHES`）。
+
+### 7.7 已知边界
+
+- 覆盖度按**代表调用**计算（从 input schema 推导的输入 + 时长提示）。
+  某一次具体调用拿不到价格（例如时长缺失）同样会被拒（fail closed），
+  但这类情况**不出现在清单里**——清单是「工具级」的判断。
+- 定价拒绝是**按调用**的：它不写 provider 级持久暂停，所以加好豁免后**立即恢复**，
+  不需要 `om quota resume`；provider 级持久暂停仍然只由余额阈值与日上限产生。
+- 工具声明自己能报成本（`cost_reporting: provider`）时，它算出来的 0 被当作**价格**：
+  闸门信工具的声明，但这类调用在账本里仍然是 $0 预留。
+- **本项不替代真实账单核验**：它保证「不可定价的调用不能被静默当免费」，
+  **不等于**解决单部成本核验——单部 ≤ $1.43 仍以**真实账单**为准（§2、PRD §9.1-2）。

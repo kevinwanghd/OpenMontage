@@ -668,9 +668,18 @@ usage: om quota record     --provider PROVIDER [--tool TOOL] [--cost-usd USD] [-
   自己的点数余额回写给闸门，余额因此不会过期。
 - 报价（`dry_run`）与缓存命中不是提交：不预留、不计花费，也不会因为闸门
   暂停而被拦。
-- provider 无法给这次调用定价时，该次提交按 0 计入并标记为 `unpriced`；
-  `om quota status` 会报出 `unpriced_submissions_today`（上限盖不住它）。
-  想让这种情况直接被拦，用 `om quota limit --require-pricing`（默认允许）。
+- provider 无法给这次调用定价时（估算器抛报价异常，或给出 0——**0 不是价格**），
+  该次提交按 0 计入并标记为 `unpriced`；`om quota status` 会报出
+  `unpriced_submissions_today`（上限盖不住它）。
+- **定价闸默认要求可定价（CARD-T19）**：`budget.require_pricing` 默认 `true`——
+  拿不出单价的付费调用会被**拒绝提交**（`paused_quota` / `reason: cost_unknown`），
+  **不提交 provider、不写账本**。要放行就在 `config.yaml` 的
+  `budget.pricing_exemptions` 里**按工具**显式豁免（每项必须带 `reason`；
+  缺 `reason` 的清单在加载时被拒绝——豁免不生效，工具照常被拒，日上限照常生效）。
+  `om quota status` / `om doctor` 的 `pricing` 段给出可定价覆盖度
+  （`priceable` / `unpriceable` / `exempted`）与
+  **当前配置下会被拒绝的付费工具清单**（工具名 + 原因）。
+  生效优先级与迁移步骤见 [`docs/quota-supply.md` §7](quota-supply.md)。
 - **80% 告警（CARD-T06b）**：当日用量达到上限的 80% 时写一条 `quota_warning`
   事件（`reason: daily_limit_80pct`）并记一次日志告警；同一天只写一次，
   跨天重置。**告警不影响放行判定**——它只是提醒，100% 时仍由闸门自动暂停。

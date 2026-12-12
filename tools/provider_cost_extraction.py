@@ -472,6 +472,22 @@ ZERO_COST_BRANCHES: dict[str, tuple[ZeroCostBranch, ...]] = {
             match=(("model", ("cogvideox-flash",)),),
         ),
     ),
+    "bailian_chat": (
+        ZeroCostBranch(
+            tool="bailian_chat",
+            basis=(
+                "DashScope free quota with 'stop when exhausted' enabled: the "
+                "call never spills over into paid usage, so it costs no cash"
+            ),
+        ),
+    ),
+    "gemini_tts": (
+        ZeroCostBranch(
+            tool="gemini_tts",
+            basis="listing the available voices is a free operation",
+            match=(("operation", ("list_voices",)),),
+        ),
+    ),
 }
 
 
