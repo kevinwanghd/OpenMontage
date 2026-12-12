@@ -36,6 +36,58 @@ Quick routing for common explainer needs:
 
 ## Process
 
+### Step 0: Compute What Actually Has to Be Recomputed (CARD-T22)
+
+Before generating anything, ask the pipeline what changed. When one scene's
+prompt (or its parameters) is rewritten, **only that scene and its downstream
+have to be redone** — the other scenes' assets are still valid. Regenerating
+them costs money and time for nothing.
+
+```bash
+python -m lib.scene_invalidation plan --project <project-id>
+```
+
+The answer is a JSON object:
+
+| Field | Meaning | What to do |
+|---|---|---|
+| `recompute_scenes` | scenes whose assets went stale | **generate these** |
+| `retained_scenes` | scenes whose assets are still valid | **reuse the files on disk** — do not regenerate |
+| `recompute_units` | the stale units (`assets:<scene>`, `edit`, `compose`) | the downstream stages that have to run again |
+| `changed_scenes` | scenes whose prompt changed in this step | what the plan was compared against |
+| `recomputed_scenes` | scenes whose assets were regenerated in this step | — |
+
+- `recompute_scenes` empty on a fresh project → nothing is stale yet: generate
+  every required asset as usual.
+- The plan is written to `projects/<project-id>/_pipeline/invalidation.jsonl`.
+  That file is the audit trail of what was recomputed — keep it.
+- `recompute_units` lists the units that still have to run (`assets:<scene>`,
+  `edit`, `compose`). When the edit and the compose stage run again on the
+  new asset, their units clear and the plan reports `recompute_units: []`.
+  A unit that is still listed means that stage has not run again yet.
+- A scene's *narration* belongs to its script section, not to the scene
+  prompt: when only the scene description changed, the words did not change,
+  so the recorded narration is still valid — keep it, do not re-synthesize it.
+
+**A stale scene's assets must really be regenerated — this is your gate.**
+The write layer only persists and reports; it does not block. Before writing
+`asset_manifest`, compare the plan with what you are about to write and
+regenerate every scene in `recompute_scenes` (a new file, or the same path
+with new content — both count). The checkpoint metadata will carry any
+`stale_findings` you ignored, and the edit stage must never consume a stale
+picture.
+
+When the human explicitly decided to keep the old asset (the prompt changed,
+the picture did not have to), record that decision instead of silently
+reusing it:
+
+```bash
+python -m lib.scene_invalidation accept --project <project-id> --scene <scene-id> --reason "<why>"
+```
+
+Do not write a manifest that still lists a stale scene's old assets unless
+the human accepted that reuse: a stale picture must not reach the edit stage.
+
 ### Step 1: Inventory Required Assets
 
 Walk every scene in the scene plan. For each `required_assets` entry, create an asset task:
@@ -49,6 +101,10 @@ Asset Task:
   tool: diagram_gen
   estimated_cost: $0.00
 ```
+
+Scenes listed in `retained_scenes` (Step 0) keep the assets they already
+have: no task, no generation call, no cost — just carry the existing files
+into the manifest.
 
 Also create tasks for:
 - **Narration audio** — one per script section (use `tts_selector` or a concrete TTS provider)
@@ -146,7 +202,9 @@ Process asset tasks grouped by tool for efficiency:
 
 ### Step 6: Build Asset Manifest
 
-Assemble all generated assets into the manifest:
+Assemble all generated assets into the manifest. Scenes that were not
+recomputed keep their existing entries — do not drop them and do not rewrite
+them (the manifest has to describe the files that are really on disk).
 
 ```json
 {

@@ -783,6 +783,54 @@ def write_checkpoint(
         status,
     )
 
+    # --- Scene invalidation (CARD-T22) ---
+    # Persistence only: the scene_plan write records the graph state so the
+    # assets stage knows which scenes it has to redo, and the assets write
+    # records the stale findings as metadata. The decision to regenerate them
+    # stays with the orchestrating agent (skills/pipelines/explainer).
+    if pipeline_type:
+        from lib.scene_invalidation import (
+            pipeline_declares_invalidation,
+            record_asset_manifest,
+            stale_asset_findings,
+            sync_pipeline_state,
+        )
+
+        if pipeline_declares_invalidation(pipeline_type):
+            project_dir = Path(pipeline_dir) / project_id
+            if stage == "scene_plan" and status in {"completed", "awaiting_human"}:
+                plan = sync_pipeline_state(
+                    project_id,
+                    project_dir=project_dir,
+                    scene_plan=artifacts.get("scene_plan"),
+                    reason="scene_plan checkpoint written",
+                )
+                metadata = {**(metadata or {}), "scene_invalidation": plan}
+            elif stage == "assets" and status in {"completed", "awaiting_human"}:
+                manifest = artifacts.get("asset_manifest")
+                # CARD-T22 persistence only: record the graph state and carry
+                # the stale-scene findings as metadata. Whether to regenerate
+                # them is an orchestration decision, made by the agent from
+                # `python -m lib.scene_invalidation plan` — not here.
+                findings = stale_asset_findings(project_dir, manifest)
+                plan = record_asset_manifest(project_dir, manifest)
+                plan = {**plan, "stale_findings": findings}
+                metadata = {**(metadata or {}), "scene_invalidation": plan}
+            elif stage in {"edit", "compose"} and status in {
+                "completed", "awaiting_human"
+            }:
+                # The downstream stages that were re-run: recording them is
+                # what lets the recompute set converge to empty once the work
+                # is really done.
+                plan = sync_pipeline_state(
+                    project_id,
+                    project_dir=project_dir,
+                    edit_decisions=artifacts.get("edit_decisions"),
+                    render_report=artifacts.get("render_report"),
+                    reason=f"{stage} checkpoint written",
+                )
+                metadata = {**(metadata or {}), "scene_invalidation": plan}
+
     checkpoint = {
         "version": "1.0",
         "project_id": project_id,
