@@ -55,18 +55,26 @@ against.
 
 ## Proof it works on a real run
 
-`scripts/scene_invalidation_live_run.py` drives a real animated-explainer
-production run on this machine — real image generation, real narration, a real
-HyperFrames render — and then rewrites one scene's prompt:
+The real run is driven by the Agent, not by a Python script: follow
+`skills/pipelines/explainer/scene-invalidation-evidence.md`. In short — run the
+animated-explainer pipeline with the real tools, snapshot the asset
+fingerprints, rewrite one scene through the production write path, recompute
+only the scenes the plan names, then collect the evidence:
 
 ```bash
-python scripts/scene_invalidation_live_run.py --env-file <path to .env>
+python scripts/scene_invalidation_live_run.py snapshot \
+    --project <project-id> --output before.json
+# ... the Agent rewrites one scene and recomputes only the stale scene ...
+python scripts/scene_invalidation_live_run.py verify \
+    --project <project-id> --before-fingerprints before.json \
+    --revised-scene-plan projects/<project-id>/artifacts/scene_plan.json \
+    --revised-scene <scene-id>
 ```
 
-It prints the plan before and after the rewrite, the refusal the production
-write path issues when the stale asset is reused, and the fingerprints of
-every asset file (the sibling scenes keep their mtime *and* their sha256).
-The run's own evidence lands in
+The verification tool is read-only: it prints the current plan, the files that
+stayed untouched (same mtime *and* sha256), the files that changed or were
+added, and the `recompute_plan` / `stale` events from the production record.
+The evidence lands in
 `projects/<project-id>/_pipeline/live_run_evidence.json`.
 
 ## Keeping a stale asset on purpose
