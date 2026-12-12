@@ -13,9 +13,9 @@ The contract it implements (PRD §S4, CARD-T22):
   plus the downstream stages (``edit``, ``compose``) go stale;
 * sibling scenes keep their assets — they are *not* invalidated and must not
   be regenerated;
-* the ``asset_manifest`` write path refuses to accept a manifest that reuses
-  the assets of a stale scene (they were never regenerated), unless the
-  decision was recorded explicitly;
+* the ``asset_manifest`` write path reports a manifest that reuses the assets
+  of a stale scene as a warning and records the findings; the decision to
+  regenerate (or a human ``accept``) stays in the agent/skill layer;
 * the ``edit`` and ``compose`` stages clear their own units when they run
   again, so the recompute set converges to empty once the work is done.
 
@@ -41,6 +41,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import logging
 import sys
 from pathlib import Path
 from typing import Any, Iterable, Optional
@@ -62,6 +63,8 @@ MANIFEST_KEY = "scene_invalidation"
 #: regenerated or reused.
 STALE_ASSETS_FILENAME = "stale_assets.json"
 
+LOGGER = logging.getLogger(__name__)
+
 #: Canonical artifacts the invalidation graph is built from.
 GRAPH_ARTIFACTS = (
     "script", "scene_plan", "asset_manifest", "edit_decisions", "render_report",
@@ -82,9 +85,15 @@ def pipeline_declares_invalidation(pipeline_type: Optional[str]) -> bool:
         manifest = load_pipeline_readonly(pipeline_type)
     except FileNotFoundError:
         return False
-    except Exception:
-        # A manifest that cannot be read must not silently change behaviour of
-        # a running project: the wiring stays off and the run continues.
+    except Exception as exc:
+        # A manifest that cannot be read must not change the behaviour of a
+        # running project, but it must not disappear silently either: the
+        # operator needs to know the wiring is off.
+        LOGGER.warning(
+            "scene invalidation stays off for pipeline %r: manifest unreadable (%s)",
+            pipeline_type,
+            exc,
+        )
         return False
     return manifest.get(MANIFEST_KEY) is True
 
