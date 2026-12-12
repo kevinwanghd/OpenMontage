@@ -144,13 +144,115 @@ def default_config_path() -> Path:
     return REPO_ROOT / "config.yaml"
 
 
+def pricing_exemptions(config_path: Optional[Path | str] = None) -> list[dict[str, str]]:
+    """The pricing exemptions declared in the repository config (CARD-T19).
+
+    Each entry names a tool and says why it may be called without a price.
+    An entry without a reason never reaches this function: the config model
+    rejects it at load time, so a broken exemption list surfaces as a config
+    error instead of a silent hole in the budget.
+    """
+    budget = budget_config(config_path)
+    if budget is None:
+        return []
+    entries = getattr(budget, "pricing_exemptions", None) or []
+    return [{"tool": entry.tool, "reason": entry.reason} for entry in entries]
+
+
+def pricing_exemption_map(config_path: Optional[Path | str] = None) -> dict[str, str]:
+    """The exemptions as ``tool -> reason``."""
+    return {entry["tool"]: entry["reason"] for entry in pricing_exemptions(config_path)}
+
+
+def require_pricing_policy(
+    state_path: Optional[Path | str] = None,
+    *,
+    config_path: Optional[Path | str] = None,
+) -> dict[str, Any]:
+    """The effective pricing requirement: whether it is on, and who said so.
+
+    Only an **operator's** explicit switch wins: ``om quota limit
+    --require-pricing`` / ``--allow-unpriced`` writes the value *and* marks
+    it as the operator's. Everything else — a state file written before this
+    switch existed, or one written when the gate was armed from the config —
+    leaves the decision to ``config.yaml``, which is where the default
+    lives. The state file therefore keeps the operator's choice without
+    freezing the repository's default into it.
+    """
+    path = Path(state_path) if state_path is not None else default_state_path()
+    state_value: Optional[bool] = None
+    state_effective = False
+    if path.is_file():
+        try:
+            document = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            document = {}
+        if isinstance(document, dict):
+            raw = document.get("require_pricing")
+            if isinstance(raw, bool):
+                state_value = raw
+                state_effective = document.get("require_pricing_set_by") == "operator"
+    config_value: Optional[bool] = None
+    budget = budget_config(config_path)
+    if budget is not None:
+        config_value = bool(getattr(budget, "require_pricing", True))
+    if state_effective and state_value is not None:
+        effective, source = state_value, "state"
+    elif config_value is not None:
+        effective, source = config_value, "config"
+    else:
+        effective, source = True, "default"
+    return {
+        "require_pricing": effective,
+        "require_pricing_source": source,
+        "state_value": state_value,
+        "state_value_is_effective": state_effective,
+        "config_value": config_value,
+        "mismatch": (
+            state_effective
+            and state_value is not None
+            and config_value is not None
+            and state_value != config_value
+        ),
+    }
+
+
 #: Cached budget config, keyed by path, invalidated by the file's mtime.
 _budget_cache: dict[str, tuple[Any, Any]] = {}
 #: Why the last read of a config failed, keyed by path. A broken config must
 #: not look like "no budget declared": the operator has to be told that the
 #: cap they believe is on is not on.
 _budget_errors: dict[str, str] = {}
+#: What a config's last read rejected but the budget survived, keyed by path.
+#: A rejected pricing exemption list does not disarm the daily cap: the
+#: exemption simply does not take effect, so the tool stays refused.
+_budget_warnings: dict[str, str] = {}
 _log = logging.getLogger(__name__)
+
+
+def _budget_without_exemptions(path: Path):
+    """The budget of a config whose pricing exemption list was rejected.
+
+    A rejected exemption list must not disarm the daily cap: the exemption
+    does not take effect, so the tool stays refused -- the fail-closed
+    direction. Everything else in the budget section is still read.
+    """
+    try:
+        import yaml
+
+        raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    except Exception:
+        return None
+    section = raw.get("budget") if isinstance(raw, dict) else None
+    if not isinstance(section, dict):
+        return None
+    section = {key: value for key, value in section.items() if key != "pricing_exemptions"}
+    try:
+        from lib.config_model import BudgetConfig
+
+        return BudgetConfig.model_validate(section)
+    except Exception:
+        return None
 
 
 def budget_config(config_path: Optional[Path | str] = None):
@@ -178,11 +280,26 @@ def budget_config(config_path: Optional[Path | str] = None):
         # like an absent one either: the policy below reports the error so the
         # operator learns the cap is not enforced.
         if path.exists():
-            _budget_errors[str(path)] = f"{type(exc).__name__}: {exc}"
-            _log.error("quota budget config %s could not be read: %s", path, exc)
-        budget = None
+            error = f"{type(exc).__name__}: {exc}"
+            recovered = _budget_without_exemptions(path)
+            if recovered is not None:
+                # The budget itself is usable: only the pricing exemption
+                # list was rejected. The cap stays enforced and the rejected
+                # exemptions do not take effect (the tools stay refused).
+                budget = recovered
+                error = (
+                    f"budget config could not be read ({error}) — the budget "
+                    f"was read without the pricing exemption list"
+                )
+                _budget_warnings[str(path)] = error
+                _budget_errors.pop(str(path), None)
+            else:
+                _budget_warnings.pop(str(path), None)
+                _budget_errors[str(path)] = error
+            _log.error("quota budget config %s could not be read: %s", path, error)
     else:
         _budget_errors.pop(str(path), None)
+        _budget_warnings.pop(str(path), None)
     _budget_cache[str(path)] = (stamp, budget)
     return budget
 
@@ -220,16 +337,23 @@ def gate_policy(
     ``warn``/``observe`` leave it inactive (and the paid-call path says so).
     """
     path = Path(state_path) if state_path is not None else default_state_path()
+    config_key = str(default_config_path() if config_path is None else config_path)
+    budget = budget_config(config_path)
+    config_error = _budget_errors.get(config_key)
+    # A config whose exemption list was rejected still carries its budget:
+    # the warning says what was dropped, the cap keeps working.
+    config_warning = _budget_warnings.get(config_key)
     if path.is_file():
         return GatePolicy(
             active=True,
             mode="configured",
             daily_limit_usd=None,
-            reason="a quota state file exists: the gate enforces its limits",
+            reason=(
+                "a quota state file exists: the gate enforces its limits"
+                + (f" ({config_warning})" if config_warning else "")
+            ),
             state_path=path,
         )
-    budget = budget_config(config_path)
-    config_error = _budget_errors.get(str(default_config_path() if config_path is None else config_path))
     if config_error:
         return GatePolicy(
             active=False,
@@ -251,6 +375,7 @@ def gate_policy(
             reason=(
                 f"budget mode 'cap': the gate is activated with the configured "
                 f"{total} USD daily cap"
+                + (f" ({config_warning})" if config_warning else "")
             ),
             state_path=path,
         )
@@ -282,6 +407,9 @@ def activate_from_config(
     gate = QuotaGate(policy.state_path)
     gate.configure(
         daily_limit_usd=policy.daily_limit_usd,
+        # The pricing switch is *not* copied from the config: the config
+        # stays the default and the state file only carries the operator's
+        # explicit choice (CARD-T19).
         source="config.yaml budget.mode=cap",
     )
     return policy.state_path
@@ -297,6 +425,10 @@ def gate_report(
     report = policy.to_dict()
     report["usage_pct"] = None
     report["warning_threshold_pct"] = int(round(WARN_USAGE_PCT * 100))
+    # The pricing requirement is part of the gate's policy (CARD-T19): whether
+    # an unpriceable paid call is refused, and who decided.
+    report.update(require_pricing_policy(policy.state_path, config_path=config_path))
+    report["pricing_exemptions"] = pricing_exemptions(config_path)
     if policy.state_path.is_file():
         status = QuotaGate(policy.state_path).status()
         report.update(
@@ -361,7 +493,8 @@ def _empty_state() -> dict[str, Any]:
         "day": None,
         "daily_limit_usd": None,
         "currency": "USD",
-        "require_pricing": False,
+        # ``None`` means "not set here": the repository config decides.
+        "require_pricing": None,
         "paused": None,
         "provider_pauses": {},
         "entries": [],
@@ -623,6 +756,17 @@ class QuotaGate:
                 for e in self._day_entries(state, provider)
                 if e.get("cost_unknown") and e.get("state") != ENTRY_FAILED
             ]
+        )
+
+    def _pricing_refusals_today(self, state: dict[str, Any]) -> int:
+        """How many calls the pricing requirement refused today (CARD-T19)."""
+        today = self._today()
+        return sum(
+            1
+            for event in state.get("events", [])
+            if event.get("type") == "quota_paused"
+            and event.get("reason") == REASON_COST_UNKNOWN
+            and str(event.get("at", ""))[:10] == today
         )
 
     def _paid_submissions_today(
@@ -890,6 +1034,22 @@ class QuotaGate:
 
     # -- mutation -------------------------------------------------------
 
+    def _require_pricing(self, state: dict[str, Any]) -> tuple[bool, str]:
+        """The effective pricing requirement and where it came from.
+
+        Only the operator's own switch (written by ``om quota limit
+        --require-pricing`` / ``--allow-unpriced``) overrides the
+        repository config; anything else in the state file leaves the
+        decision to ``config.yaml``.
+        """
+        raw = state.get("require_pricing")
+        if isinstance(raw, bool) and state.get("require_pricing_set_by") == "operator":
+            return raw, "state"
+        budget = budget_config()
+        if budget is not None:
+            return bool(getattr(budget, "require_pricing", True)), "config"
+        return True, "default"
+
     def reserve(
         self,
         provider: str,
@@ -915,31 +1075,38 @@ class QuotaGate:
                 self._save(state)
             if not decision.allowed:
                 raise QuotaPaused(decision)
-            if cost_unknown and state.get("require_pricing"):
-                # The operator asked for a cap that only counts priced calls:
-                # an unpriced one cannot be evaluated, so it is refused.
-                pause = {
-                    "reason": REASON_COST_UNKNOWN,
-                    "scope": "provider",
-                    "provider": provider,
-                    "message": (
-                        f"{provider} could not price this call; the daily cap "
-                        f"cannot be evaluated without a price"
-                    ),
-                    "at": self._now(),
-                    "detail": {"provider": provider},
-                }
-                self._set_pause(state, pause, provider)
-                state.setdefault("events", []).append(
-                    {
-                        "type": "quota_paused",
+            if cost_unknown:
+                require_pricing, _source = self._require_pricing(state)
+                exemptions = pricing_exemption_map()
+                if require_pricing and (tool or "") not in exemptions:
+                    # The operator asked for a cap that only counts priced
+                    # calls: an unpriced one cannot be evaluated, so it is
+                    # refused before the provider is contacted. The refusal
+                    # belongs to this tool, not to its provider, so it does
+                    # not pause the whole provider.
+                    pause = {
                         "reason": REASON_COST_UNKNOWN,
+                        "scope": "call",
                         "provider": provider,
-                        "at": pause["at"],
+                        "tool": tool,
+                        "message": (
+                            f"{tool or provider} could not price this call; the daily cap "
+                            f"cannot be evaluated without a price"
+                        ),
+                        "at": self._now(),
+                        "detail": {"provider": provider, "tool": tool},
                     }
-                )
-                self._save(state)
-                raise QuotaPaused(self._pause_decision(pause, provider))
+                    state.setdefault("events", []).append(
+                        {
+                            "type": "quota_paused",
+                            "reason": REASON_COST_UNKNOWN,
+                            "provider": provider,
+                            "tool": tool,
+                            "at": pause["at"],
+                        }
+                    )
+                    self._save(state)
+                    raise QuotaPaused(self._pause_decision(pause, provider))
             entry = {
                 "id": uuid.uuid4().hex,
                 "provider": provider,
@@ -1062,6 +1229,9 @@ class QuotaGate:
                 document["currency"] = str(currency)
             if require_pricing is not None:
                 document["require_pricing"] = bool(require_pricing)
+                # Marked as the operator's choice: only an explicit switch
+                # overrides the repository config (CARD-T19).
+                document["require_pricing_set_by"] = "operator"
             if source:
                 document["initialized_from"] = str(source)
             document["day"] = self._today()
@@ -1228,6 +1398,7 @@ class QuotaGate:
         for name in sorted(names):
             providers[name] = self.provider_status(name)
         provider_pauses = document.get("provider_pauses") or {}
+        require_pricing, require_pricing_source = self._require_pricing(document)
         return {
             "day": self._today(),
             "currency": document.get("currency", "USD"),
@@ -1239,7 +1410,10 @@ class QuotaGate:
                 round(float(limit) - spent, 6) if isinstance(limit, (int, float)) else None
             ),
             "unpriced_submissions_today": self._unpriced_today(document),
-            "require_pricing": bool(document.get("require_pricing")),
+            "require_pricing": require_pricing,
+            "require_pricing_source": require_pricing_source,
+            "pricing_exemptions": pricing_exemptions(),
+            "pricing_refusals_today": self._pricing_refusals_today(document),
             "paused": self._active_pause(document, provider),
             "any_paused": bool(document.get("paused") or provider_pauses),
             "global_pause": document.get("paused"),
@@ -1277,4 +1451,7 @@ __all__ = [
     "default_state_path",
     "gate_policy",
     "gate_report",
+    "pricing_exemption_map",
+    "pricing_exemptions",
+    "require_pricing_policy",
 ]

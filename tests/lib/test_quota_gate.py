@@ -16,6 +16,7 @@ import os
 import threading
 import time
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 
@@ -433,6 +434,10 @@ class TestStateHandling:
 
     def test_unpriced_calls_are_counted_without_a_cap(self, gate):
         quota, _clock = gate
+        # CARD-T19: the pricing requirement is on by default, so this test
+        # opts out explicitly -- the counting behaviour only exists when the
+        # operator allows unpriced calls.
+        quota.configure(require_pricing=False)
         entry = quota.reserve("pixverse", cost_usd=0.0, cost_unknown=True)
         quota.settle(entry["id"], state=ENTRY_COMPLETED, actual_usd=0.0)
 
@@ -560,3 +565,252 @@ def test_unreadable_budget_config_is_reported_not_silently_ignored(tmp_path, mon
     assert policy.mode == "config_error"
     assert "NOT enforced" in policy.reason
     assert "could not be read" in policy.reason
+
+
+# ---------------------------------------------------------------------------
+# CARD-T19 — the pricing requirement and its explicit exemptions
+# ---------------------------------------------------------------------------
+
+
+def _write_budget_config(
+    path,
+    *,
+    mode: str = "cap",
+    total_usd: float = 20.0,
+    require_pricing: bool = True,
+    exemptions=(),
+) -> Path:
+    """A budget config the gate can read (exemptions are ``{tool, reason}``)."""
+    lines = [
+        "budget:",
+        f"  mode: {mode}",
+        f"  total_usd: {total_usd}",
+        f"  require_pricing: {'true' if require_pricing else 'false'}",
+    ]
+    if exemptions:
+        lines.append("  pricing_exemptions:")
+        for entry in exemptions:
+            lines.append(f"    - tool: {entry['tool']}")
+            lines.append(f'      reason: "{entry["reason"]}"')
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
+class TestPricingRequirement:
+    """A paid call nobody could price cannot be checked against the cap."""
+
+    def test_an_unpriceable_call_is_refused_by_default(self, gate, tmp_path, monkeypatch):
+        monkeypatch.setenv(
+            "OPENMONTAGE_CONFIG", str(_write_budget_config(tmp_path / "config.yaml"))
+        )
+        quota, _clock = gate
+
+        with pytest.raises(QuotaPaused) as excinfo:
+            quota.reserve("pixverse", tool="pixverse_video", cost_usd=0.0, cost_unknown=True)
+
+        assert excinfo.value.decision.status == STATUS_PAUSED
+        assert excinfo.value.decision.reason == REASON_COST_UNKNOWN
+
+    def test_the_requirement_comes_from_the_config_by_default(self, gate, tmp_path, monkeypatch):
+        monkeypatch.setenv(
+            "OPENMONTAGE_CONFIG", str(_write_budget_config(tmp_path / "config.yaml"))
+        )
+        quota, _clock = gate
+
+        status = quota.status()
+
+        assert status["require_pricing"] is True
+        assert status["require_pricing_source"] == "config"
+
+    def test_an_exempted_tool_is_allowed(self, gate, tmp_path, monkeypatch):
+        monkeypatch.setenv(
+            "OPENMONTAGE_CONFIG",
+            str(
+                _write_budget_config(
+                    tmp_path / "config.yaml",
+                    exemptions=[
+                        {"tool": "pixverse_video", "reason": "account plan price"}
+                    ],
+                )
+            ),
+        )
+        quota, _clock = gate
+
+        entry = quota.reserve(
+            "pixverse", tool="pixverse_video", cost_usd=0.0, cost_unknown=True
+        )
+
+        assert entry["tool"] == "pixverse_video"
+        assert quota.status()["require_pricing"] is True
+
+    def test_another_tool_is_still_refused_with_the_same_config(
+        self, gate, tmp_path, monkeypatch
+    ):
+        monkeypatch.setenv(
+            "OPENMONTAGE_CONFIG",
+            str(
+                _write_budget_config(
+                    tmp_path / "config.yaml",
+                    exemptions=[
+                        {"tool": "pixverse_video", "reason": "account plan price"}
+                    ],
+                )
+            ),
+        )
+        quota, _clock = gate
+
+        with pytest.raises(QuotaPaused) as excinfo:
+            quota.reserve("vidu", tool="vidu_video", cost_usd=0.0, cost_unknown=True)
+
+        assert excinfo.value.decision.reason == REASON_COST_UNKNOWN
+
+    def test_the_refusal_leaves_no_entry_and_no_pause(self, gate, tmp_path, monkeypatch):
+        monkeypatch.setenv(
+            "OPENMONTAGE_CONFIG", str(_write_budget_config(tmp_path / "config.yaml"))
+        )
+        quota, _clock = gate
+
+        with pytest.raises(QuotaPaused):
+            quota.reserve("pixverse", tool="pixverse_video", cost_usd=0.0, cost_unknown=True)
+
+        document = json.loads(quota.state_path.read_text(encoding="utf-8"))
+        assert document["entries"] == []
+        assert document["provider_pauses"] == {}
+        assert quota.status()["any_paused"] is False
+        # The refusal is visible: it is counted and recorded as an event.
+        assert quota.status()["pricing_refusals_today"] == 1
+        assert any(
+            event.get("reason") == REASON_COST_UNKNOWN
+            for event in document["events"]
+        )
+
+    def test_a_priced_call_is_not_refused(self, gate, tmp_path, monkeypatch):
+        monkeypatch.setenv(
+            "OPENMONTAGE_CONFIG", str(_write_budget_config(tmp_path / "config.yaml"))
+        )
+        quota, _clock = gate
+
+        entry = quota.reserve("pixverse", tool="pixverse_video", cost_usd=1.15)
+
+        assert entry["reserved_usd"] == pytest.approx(1.15)
+
+    def test_the_state_file_wins_over_the_config(self, gate, tmp_path, monkeypatch):
+        config = _write_budget_config(tmp_path / "config.yaml", require_pricing=True)
+        monkeypatch.setenv("OPENMONTAGE_CONFIG", str(config))
+        quota, _clock = gate
+        # The operator switched the requirement off in the state file.
+        quota.configure(require_pricing=False)
+
+        entry = quota.reserve("pixverse", tool="pixverse_video", cost_usd=0.0, cost_unknown=True)
+
+        assert entry["tool"] == "pixverse_video"
+        status = quota.status()
+        assert status["require_pricing"] is False
+        assert status["require_pricing_source"] == "state"
+
+    def test_a_mismatch_between_state_and_config_is_reported(
+        self, gate, tmp_path, monkeypatch
+    ):
+        from lib.quota_gate import require_pricing_policy
+
+        config = _write_budget_config(tmp_path / "config.yaml", require_pricing=True)
+        monkeypatch.setenv("OPENMONTAGE_CONFIG", str(config))
+        quota, _clock = gate
+        quota.configure(require_pricing=False)
+
+        policy = require_pricing_policy(quota.state_path)
+
+        assert policy["require_pricing"] is False
+        assert policy["state_value"] is False
+        assert policy["config_value"] is True
+        assert policy["mismatch"] is True
+
+    def test_an_exemption_without_a_reason_is_rejected(self, tmp_path, monkeypatch):
+        from lib.config_model import OpenMontageConfig
+        from lib.quota_gate import budget_config, gate_policy
+
+        config = tmp_path / "config.yaml"
+        config.write_text(
+            "budget:\n"
+            "  mode: cap\n"
+            "  total_usd: 20.0\n"
+            "  pricing_exemptions:\n"
+            "    - tool: pixverse_video\n",
+            encoding="utf-8",
+        )
+        monkeypatch.setenv("OPENMONTAGE_CONFIG", str(config))
+
+        # The config is refused: an exemption without a reason is a hole.
+        with pytest.raises(Exception):
+            OpenMontageConfig.load(config)
+
+        # The rejected list does not take effect, but the daily cap keeps
+        # working — a typo in the exemptions must not disarm the budget.
+        budget = budget_config(config)
+        assert budget is not None
+        assert budget.total_usd == pytest.approx(20.0)
+        assert budget.pricing_exemptions == []
+
+        policy = gate_policy(tmp_path / "quota_state.json", config_path=config)
+        assert policy.active is True
+        assert policy.mode == "cap"
+        assert "could not be read" in policy.reason
+
+    def test_the_requirement_is_on_even_without_a_config(self, gate, tmp_path, monkeypatch):
+        from lib.quota_gate import require_pricing_policy
+
+        monkeypatch.setenv("OPENMONTAGE_CONFIG", str(tmp_path / "absent.yaml"))
+        quota, _clock = gate
+
+        policy = require_pricing_policy(quota.state_path)
+
+        # No config file: the model defaults apply, and they require a price.
+        assert policy["require_pricing"] is True
+        assert policy["require_pricing_source"] == "config"
+
+
+class TestPricingPrecedence:
+    """Only the operator's own switch overrides the repository config."""
+
+    def test_a_legacy_state_file_does_not_override_the_config(self, tmp_path, monkeypatch):
+        """A state file written before the switch existed is not a choice."""
+        monkeypatch.setenv(
+            "OPENMONTAGE_CONFIG",
+            str(_write_budget_config(tmp_path / "config.yaml", require_pricing=True)),
+        )
+        state = tmp_path / "quota_state.json"
+        state.write_text(
+            json.dumps({"version": "1.0", "require_pricing": False, "entries": []}),
+            encoding="utf-8",
+        )
+        quota = QuotaGate(state)
+
+        with pytest.raises(QuotaPaused) as excinfo:
+            quota.reserve("pixverse", tool="pixverse_video", cost_usd=0.0, cost_unknown=True)
+
+        assert excinfo.value.decision.reason == REASON_COST_UNKNOWN
+        assert quota.status()["require_pricing_source"] == "config"
+
+    def test_the_config_decides_after_the_gate_was_armed(self, tmp_path, monkeypatch):
+        """Arming the gate does not freeze the config's switch into it."""
+        config = _write_budget_config(tmp_path / "config.yaml", require_pricing=True)
+        monkeypatch.setenv("OPENMONTAGE_CONFIG", str(config))
+        quota = QuotaGate(tmp_path / "quota_state.json")
+        quota.configure(daily_limit_usd=20.0)
+
+        assert quota.status()["require_pricing"] is True
+        assert quota.status()["require_pricing_source"] == "config"
+
+    def test_the_operator_switch_wins_over_the_config(self, tmp_path, monkeypatch):
+        monkeypatch.setenv(
+            "OPENMONTAGE_CONFIG",
+            str(_write_budget_config(tmp_path / "config.yaml", require_pricing=True)),
+        )
+        quota = QuotaGate(tmp_path / "quota_state.json")
+        quota.configure(require_pricing=False)
+
+        entry = quota.reserve("pixverse", tool="pixverse_video", cost_usd=0.0, cost_unknown=True)
+
+        assert entry["tool"] == "pixverse_video"
+        assert quota.status()["require_pricing"] is False
+        assert quota.status()["require_pricing_source"] == "state"
