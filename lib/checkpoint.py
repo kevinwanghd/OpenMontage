@@ -364,6 +364,22 @@ def _artifact_gate_stages(pipeline_type: Optional[str]) -> frozenset[str]:
     return frozenset(str(stage) for stage in value if isinstance(stage, str))
 
 
+def _qa_gate_stages(pipeline_type: Optional[str]) -> dict[str, str]:
+    """Stages that require a QA report artifact, mapped to the artifact name.
+
+    Read from the pipeline manifest (``qa_gate_stages``). The gate is
+    declarative on purpose: a pipeline opts in, and the checkpoint writer
+    enforces it. It reads the report's verdict and blocker list only - the
+    repository never judges content quality itself.
+    """
+    value = _manifest_policy(
+        pipeline_type, "qa_gate_stages", {}, label="qa gate")
+    if not isinstance(value, dict):
+        return {}
+    return {str(stage): str(name) for stage, name in value.items()
+            if isinstance(stage, str) and isinstance(name, str)}
+
+
 def _generation_block_gate(pipeline_type: Optional[str]) -> bool:
     """True when the pipeline declares the generation-block validator."""
     return _manifest_policy(
@@ -724,6 +740,35 @@ def write_checkpoint(
                 f"{len(report['blocking'])} unusable artifact(s). First: "
                 f"{first.get('asset') or first.get('path') or '?'} — "
                 f"{first.get('issue')} ({first.get('evidence') or 'no evidence'})"
+            )
+
+    # --- QA gate (CARD-QA-03) ---
+    # A stage the manifest declares in qa_gate_stages cannot reach
+    # "completed" without a QA report whose verdict is "pass". The gate
+    # checks presence, verdict, and blocker consistency only; the judgement
+    # itself belongs to the independent reviewer.
+    qa_stages = _qa_gate_stages(pipeline_type)
+    if status == "completed" and stage in qa_stages:
+        required = qa_stages[stage]
+        report = artifacts.get(required)
+        if not isinstance(report, dict):
+            raise CheckpointValidationError(
+                f"QA GATE VIOLATION: stage {stage!r} requires a QA report "
+                f"({required}) before it can be completed. Run the QA round "
+                f"described in skills/meta/qa-gate.md and attach the report "
+                f"as the {required!r} artifact."
+            )
+        verdict = report.get("verdict")
+        blockers = report.get("blockers") or []
+        if verdict != "pass" or blockers:
+            first = blockers[0] if blockers else {}
+            detail = (first.get("issue") if isinstance(first, dict) else str(first))
+            raise CheckpointValidationError(
+                f"QA GATE VIOLATION: stage {stage!r} QA verdict is "
+                f"{verdict!r} with {len(blockers)} blocker(s). First: {detail}. "
+                f"Fix the blockers and re-run the QA round (a fresh, "
+                f"independent report is required - the author cannot certify "
+                f"their own work)."
             )
 
     # --- Generation block gate (short-drama v2.7 GATE-05) ---

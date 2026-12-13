@@ -165,7 +165,8 @@ class TestCheckpointIntegration:
             write_checkpoint(
                 tmp_path, "proj", "script", "completed",
                 artifacts={"script": {"version": "1.0", "title": "t",
-                                      "total_duration_seconds": 1, "sections": []}},
+                                      "total_duration_seconds": 1, "sections": []},
+                           "qa_report_script": passing_qa_report("script")},
                 pipeline_type="animated-explainer",
                 human_approved=True,
             )
@@ -185,3 +186,23 @@ class TestManifestRequiredAtCompletion:
         empty = tmp_path / "proj"
         empty.mkdir()
         assert artifact_gate.validate(empty)["blocking"] == []
+
+
+def passing_qa_report(stage: str = "script") -> dict:
+    """A minimal QA report that passes the independent-QA gate.
+
+    The QA gate (skills/meta/qa-gate.md) blocks a stage whose pipeline
+    declares `qa_gate_stages` unless a QA report with verdict "pass" is
+    attached. Tests that are not about the gate still have to satisfy it.
+    """
+    return {
+        "version": "1.0",
+        "stage": stage,
+        "reviewer": "mechanical-sweep" if stage == "compose" else "independent-agent:codex",
+        "dispatch_id": None if stage == "compose" else "ctx_test_fixture",
+        "verdict": "pass",
+        "scores": {"画面": 5, "音画对位": 5},
+        "blockers": [],
+        "suggestions": [],
+        "unverifiable_items": [{"item": "音色与共鸣", "reason": "需人工判断", "owner": "user"}],
+    }

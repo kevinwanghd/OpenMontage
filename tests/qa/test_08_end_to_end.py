@@ -27,6 +27,21 @@ from lib.checkpoint import (
     STAGES,
     CANONICAL_STAGE_ARTIFACTS,
 )
+
+
+def passing_qa_report(stage: str = "script") -> dict:
+    """Minimal QA report satisfying the independent-QA gate (skills/meta/qa-gate.md)."""
+    return {
+        "version": "1.0",
+        "stage": stage,
+        "reviewer": "mechanical-sweep" if stage == "compose" else "independent-agent:codex",
+        "dispatch_id": None if stage == "compose" else "ctx_e2e_fixture",
+        "verdict": "pass",
+        "scores": {"画面": 5, "音画对位": 5},
+        "blockers": [],
+        "suggestions": [],
+        "unverifiable_items": [{"item": "音色与共鸣", "reason": "需人工判断", "owner": "user"}],
+    }
 from tools.cost_tracker import CostTracker, BudgetMode
 from schemas.artifacts import validate_artifact, list_schemas
 from styles.playbook_loader import load_playbook, validate_accessibility
@@ -284,7 +299,7 @@ except Exception as e:
 
 write_checkpoint(
     PIPELINE_DIR, PROJECT_ID, "script", "completed", human_approved=True,
-    artifacts={"script": script},
+    artifacts={"script": script, "qa_report_script": passing_qa_report("script")},
     pipeline_type="animated-explainer",
 )
 check("Completed stages", get_completed_stages(PIPELINE_DIR, PROJECT_ID) == ["research", "proposal", "script"])  # research, proposal and script in pipeline order
@@ -574,7 +589,8 @@ except Exception as e:
 
 write_checkpoint(
     PIPELINE_DIR, PROJECT_ID, "compose", "completed",
-    artifacts={"render_report": render_report},
+    artifacts={"render_report": render_report,
+               "qa_report_compose": passing_qa_report("compose")},
     pipeline_type="animated-explainer",
     cost_snapshot=tracker.cost_snapshot(),
 )

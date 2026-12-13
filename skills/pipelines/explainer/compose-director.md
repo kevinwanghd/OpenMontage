@@ -443,3 +443,23 @@ Validate the render_report against the schema and persist via checkpoint.
 - **Subtitle encoding**: Burn subtitles into the video (hardcoded) for maximum compatibility. Don't rely on soft subtitles for social media.
 - **Single-pass encode**: Two-pass encoding produces better quality at the same file size. Worth the extra render time.
 - **Ignoring media profile**: YouTube and TikTok have very different requirements. Always check the target profile.
+
+
+### QA-2 · 机械抽帧清单扫描（成片轮，阻塞）
+
+Before the render is presented to the human, run the mechanical sweep:
+
+```bash
+python tools/qa/frame_sweep.py <render> \
+    --segments <artifacts/segments_*.json> --cues <artifacts/cue_map_*.json> \
+    --out <artifacts/qa_sweep_<name>.json>
+```
+
+It checks black frames, blank background cards, scene-boundary glitches, whether every
+cue actually fired, audio/segment drift, and the technical parameters. Attach its result
+as the `qa_report_compose` artifact (`reviewer: "mechanical-sweep"`).
+
+A blocker means the render is **not** deliverable. The sweep itself can produce false
+alarms (a stale temp file or a wrong normalisation will do it) — when it reports a
+blocker, re-verify by hand before touching the video.
+See `skills/meta/qa-gate.md`.

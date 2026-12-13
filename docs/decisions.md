@@ -2,6 +2,81 @@
 
 这里记录**用户亲口定下**的长期约定。Agent 动手前先读；定过的事不再重复问。
 
+## 2026-12-12 独立质检 agent 必须进常规流程（用户定）
+
+- 用户原话：**「以后质检agent应该加到常规的视频制作流程里面」**。
+- 由来：本会话中用户连着抓出 4 个作者自审没发现的问题（图片质量、音色、字幕与音频不同步、内容价值点太少）。作者与审稿人是同一个模型时，会不自觉替自己的作品辩护——**自审不能当门**。
+- 硬性规则（立即生效，不等 manifest 改动）：
+  1. **交付给用户之前，必须有一个独立 agent 质检过成片。** 独立 = 全新上下文、不知道作者意图、brief 里不得包含作者的自我评价。
+  2. **脚本质检优先于渲染。** 脚本阶段先过独立质检，再去生成素材和渲染——避免把 13 分钟渲染和用户等待浪费在会被推翻的选题上。
+  3. **阻塞项清零才能推进/交付**；建议项记录但不阻塞。
+  4. **阻塞项改完后必须重新派独立质检复核**，不得由作者自证"已改好"。
+  5. **降级必须显式**：独立 agent 不可用时，交付时必须标注「未经独立质检」并告知用户，不得默默降级为自审。
+- 质检 brief 的写法（首次实践见 `projects/parents-1988/qa_brief.md`）：只给事实与文件路径，不给评价；明写「不要替作者辩护」「只写问题，不写鼓励」「找不到问题就明说未发现」；限定只读权限（可抽帧、不可改文件、不可重渲、不可花钱）。
+- **实现状态（2026-12-12 已完成）**：PRD `docs/prd-qa-gate.md` 与需求卡 `E:\ClaudeCode\01_设计方案\openmontage-qa-gate-requirement-cards.md` 均已确认并落地：
+  - `skills/meta/qa-gate.md`（质检标准集 + brief 模板 + 派发协议 + 降级规则）
+  - `schemas/artifacts/qa_report.schema.json`（canonical 报告格式）
+  - `lib/checkpoint.py` 的 **QA GATE VIOLATION**（读 verdict/blockers，不判内容）
+  - `pipeline_defs/animated-explainer.yaml` 声明 `qa_gate_stages: {script: qa_report_script, compose: qa_report_compose}`
+  - `tools/qa/frame_sweep.py`（机械抽帧清单扫描，已注册为工具）
+  - `tests/contracts/test_qa_gate.py`（12 个契约测试）
+
+## 2026-12-12 项目目录只保留资产与成品（用户定）
+
+- 用户原话：**「所有的视频只保留资产和成品，过程文件都可以删除了」**。
+- 规则（每个视频项目通用）：
+  - **保留**：`assets/`（成片实际引用的素材）、`renders/`（每个 episode 的终稿）、`artifacts/`（canonical 产物、QA 报告、决策日志、发布物料）、`history/`、`checkpoint_*.json`、`project.json`、`decision_log.json`、`events.jsonl`
+  - **删除**：构建脚本（项目根的 `*.py`）、brief 草稿、探针/试听/对齐临时目录、抽帧与快照、合成工作区（`hyperframes*/`）、中间渲染版本、`_raw`/`_ref`/候选素材
+- 工具：`tools/project/cleanup_project.py`（**先 `--dry-run`**，再执行）。它按「renders 引用的资产」判定保留，不靠文件名猜。
+- 合成源码要留一份到 `artifacts/composition*/index.html`——否则删掉工作区后就无法复现。
+- 踩过的坑（已修）：第一版把过程目录名写成含 `audio`，误删了真实资产目录 `assets/audio/`。**process 目录名不得包含 audio / images / music / publish。**
+
+## 2026-12-12 成片不得出现任何 AI 声明字样（用户定）
+
+- 用户原话：**「以后生成的视频里面不要有"AI生成示意"字样，写成规则」**。
+- 规则：**成片画面里不出现「AI生成示意」「AI复原」「画面由AI生成」等任何 AI 声明/水印/角标。** 包括但不限于：角标、片尾字幕、画面内文字、贴纸。
+- 适用范围：所有流水线、所有成片（含样片）。已落地：第 2 期《两代人的怕》的角标已移除，重渲为 `renders/liangdai-ep1-v8.mp4`。
+- **披露的位置（待用户最终确认）**：建议放在**发布文案 / 置顶评论**里，而不是画面上——画面去掉声明是为了质感，披露是为了不让观众误以为是真实家庭老照片。**若用户明确不要在文案里提，则按用户执行，但"观众可能误认为真实史料"的风险已知会由用户承担。**
+- 推论：**质检 agent 不得再把"缺少 AI 声明"列为问题或建议项**；`skills/meta/qa-gate.md` 的标准集与 brief 模板已同步此规则。
+
+## 2026-12-12 质检两轮制（用户确认采纳）
+
+- 用户原话：**「同意」**（针对"两轮制采纳吗？"与"需求卡确认"）。
+- **第 1 轮 · 脚本轮：必须派独立 agent**（与作者不同模型、全新上下文、brief 不含作者自评），产物 `artifacts/qa_report_script.json`，`reviewer` 形如 `independent-agent:codex`，**必须带 dispatch_id**。blockers 非空 → 阶段不得 completed。改完必须**重新派一轮独立 agent** 复核，不得由作者自证。
+- **第 2 轮 · 成片轮：跑机械扫描** `tools/qa/frame_sweep.py`（黑帧 / 空白底卡 / 场景交界 / cue 是否触发 / 音画互相关 / 技术参数），产物 `artifacts/qa_report_compose.json`，`reviewer` = `mechanical-sweep`。有 blocker → 成片不得交付。
+- **分工依据**（六轮实测）：第 1–2 轮抓到的是方向/事实层问题（数据无出处、清单不同框、报告发布年份说错）——**只有独立 agent 能抓**；第 3–6 轮抓到的是渲染层问题（黑帧、跨栏、断词、cue 绑错词）——**脚本更快更全**。
+- **降级**：独立 agent 不可用时不得用作者自审顶替；阶段不得推进；交付时标注「未经独立质检」并写 `decision_log`（`category: fallback_decision`）。
+- **QA 模型轮换（用户确认采纳）**：**固定一个质检模型也会形成它自己的盲区**——本次 Codex 轮就漏掉了「cue 绑错词」与「空卡闪现」，最后由机械扫描抓出。因此规则为：**脚本轮派独立 agent，模型在 `claude` / `codex` 之间轮换，每 3–4 条片或每 6–8 轮必须换一次**。挑选命令：`python tools/qa/pick_qa_model.py --author-model <作者模型>`（状态记在 `.state/qa_rotation.json`）；实际使用的模型必须写进 `qa_report_<stage>.json` 的 `reviewer` 字段（`independent-agent:<model>`）并记入 `decision_log`。
+- **作者自审（`skills/meta/reviewer.md`）降级为"自检"**，不再承担门禁职责。
+
+## 2026-12-12 视频一律不烧字幕（用户定）
+
+- 用户原话：**「为了以后视频不出问题，我建议视频里以后就不要加字幕了，直接放音频。这样文字和音频不一致，别人也看不出来。」**
+- 落地：**成片不再烧录字幕轨**。关键信息只以**画面元素**（数字卡、收据、显影字卡）呈现，且这些元素必须**按词级时间轴**入场（见下条）。
+- 派生规则（写脚本/剪辑时必须遵守）：
+  1. 旁白里的数字、专名不要只靠字幕承载，必须有对应的画面文字；画面文字与旁白**不得是同一句话**（要么画面给数字、旁白讲句子，要么反过来）。
+  2. 画面文字的入场时刻 = 那个词被说出来的时刻，**不得手填秒数**。
+  3. 字幕文件仍可生成（`artifacts/subtitles.ass`）作为存档与无障碍备用，但**默认不烧进成片**。
+- 已知代价：静音观看者会失去旁白信息。缓解办法是第 1、2 条——画面上保留关键数字与结论。
+
+## 2026-12-12 画面文字必须词级对齐（用户反馈后定的工程规则）
+
+- 由来：用户发现**视频上的字幕/文字与音频对不上**。实测：音频在成片里的位置与计划**偏差 0.00 秒**（逐段互相关验证），**问题出在画面元素是按手填秒数淡入的**（例：「58万」实际在 8.37s 才说出来，卡片却在 6.28s 就冒出来，差 2 秒）。
+- 规则：任何与旁白对应的画面元素，其入场时刻必须由 **TTS 词级边界**推导（TTS 返回的 `sentences[].words[]` / edge-tts 的 `WordBoundary`），**禁止手填偏移**。做法见 `projects/parents-1988/resync_cues.py`（生成 `artifacts/cue_map.json`）→ `build_composition.py` 按 cue map 排入场。
+- 自检：渲染后必须做 **逐段互相关**（源音频 vs 成片音频），确认偏差 ≈ 0；并抽帧核对关键文字出现时刻。
+
+## 2026-12-12 默认配音 = 豆包「刘飞」音色（zh_male_liufei_uranus_bigtts）
+
+- 用户原话：**「记住我这个选择，以后默认都是刘飞」**。
+- 指的是**豆包（火山引擎）TTS 的音色 `zh_male_liufei_uranus_bigtts`，模型 `seed-tts-2.0`**，不是配音演员刘飞的声音、也不是别的平台的近似音色。
+- 由来：用户《黄仁勋》视频（`projects/huang-renxun-second-ouster` 的 v9_liufei 版，2026-12-05）与《流感谣言》项目（`projects/cold-snap-flu-rumors`，2026-12-07）都用这把声音，已成系列统一音色。
+- 落地：`.env` 的 `DOUBAO_SPEECH_VOICE_TYPE` 已改为 `zh_male_liufei_uranus_bigtts`——`doubao_tts` 工具不传 `voice_id` 时就用它，因此**所有新项目默认就是刘飞**，不用每次再问。
+- 选型口径（以后选 TTS 时的优先级）：
+  1. 豆包 `zh_male_liufei_uranus_bigtts`（默认，用户已定）
+  2. 用户未明确反对且豆包不可用时，先给试听再换（edge-tts / MiniMax speech-02），**不得默默换音色**
+- 已知阻塞（2026-12-12）：当前 `.env` 里的 `DOUBAO_SPEECH_API_KEY` 已无豆包语音合成授权，调用返回 `55000000 requested resource not granted`；最后一次成功合成是 2026-12-07 10:02，而 `.env` 修改时间是 12-07 11:11，高度疑似换 key 导致。**恢复方式：换一把有授权的 key，或在火山引擎控制台给当前 key 重新开通语音合成（seed-tts-2.0 / 大模型音色）**。恢复前不得用别的音色冒充"刘飞"。
+- 相关：语速默认 `speech_rate=+10`（与《黄仁勋》《流感谣言》两片的既成效果一致）；字幕时间轴用豆包返回的 `sentences[].words[]`，不要按字数估。
+
 ## 2026-11-15 合并权归 AgentGate
 
 - AgentGate gate 是唯一合并权威：治理检查（mr-validate / risk-scan / secret-scan / test-check）、仓库 CI（`auto_merge.ci_workflows`）、AI 审查（`auto_merge.ai_review`）、人工审批四道门都在这里。

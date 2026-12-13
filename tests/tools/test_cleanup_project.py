@@ -1,0 +1,72 @@
+"""tools/project/cleanup_project.py —— 项目目录清理。"""
+from __future__ import annotations
+
+from pathlib import Path
+
+from tools.project.cleanup_project import plan, referenced_assets
+
+
+def _make_project(tmp_path: Path) -> Path:
+    project = tmp_path / "proj"
+    (project / "renders").mkdir(parents=True)
+    (project / "assets" / "images").mkdir(parents=True)
+    (project / "assets" / "audio").mkdir(parents=True)
+    (project / "assets" / "probe").mkdir(parents=True)
+    (project / "artifacts").mkdir()
+    (project / "renders" / "ep1-v1.mp4").write_bytes(b"x" * 100)
+    (project / "renders" / "ep1-v2.mp4").write_bytes(b"x" * 100)
+    (project / "assets" / "images" / "used.jpg").write_bytes(b"x")
+    (project / "assets" / "images" / "used_raw.jpg").write_bytes(b"x")
+    (project / "assets" / "audio" / "vo.mp3").write_bytes(b"x")
+    (project / "assets" / "probe" / "scratch.jpg").write_bytes(b"x")
+    (project / "build_thing.py").write_text("x", encoding="utf-8")
+    (project / "checkpoint_script.json").write_text("{}", encoding="utf-8")
+    (project / "project.json").write_text("{}", encoding="utf-8")
+    (project / "artifacts" / "asset_manifest.json").write_text(
+        '{"assets": [{"path": "assets/images/used.jpg", "type": "image"},'
+        ' {"path": "assets/audio/vo.mp3", "type": "narration"}]}', encoding="utf-8")
+    return project
+
+
+def test_plan_keeps_manifest_assets_and_drops_raw(tmp_path):
+    project = _make_project(tmp_path)
+    result = plan(project, keep_renders=["ep1-v2.mp4"])
+    kept = {p.relative_to(project).as_posix() for p in result["keep"]}
+    dropped = {p.relative_to(project).as_posix() for p in result["drop_files"]}
+    assert "assets/images/used.jpg" in kept
+    assert "assets/audio/vo.mp3" in kept
+    assert "assets/images/used_raw.jpg" in dropped
+    assert "assets/probe/scratch.jpg" in dropped
+    assert "build_thing.py" in dropped
+
+
+def test_plan_keeps_only_requested_renders(tmp_path):
+    project = _make_project(tmp_path)
+    result = plan(project, keep_renders=["ep1-v2.mp4"])
+    kept = {p.name for p in result["keep"] if p.suffix == ".mp4"}
+    dropped = {p.name for p in result["drop_files"] if p.suffix == ".mp4"}
+    assert "ep1-v2.mp4" in kept
+    assert "ep1-v1.mp4" in dropped
+
+
+def test_plan_without_explicit_keeps_latest_per_episode(tmp_path):
+    project = _make_project(tmp_path)
+    result = plan(project, keep_renders=[])
+    kept = {p.name for p in result["keep"] if p.suffix == ".mp4"}
+    assert "ep1-v2.mp4" in kept
+    assert "ep1-v1.mp4" not in kept
+
+
+def test_checkpoints_and_marker_are_never_dropped(tmp_path):
+    project = _make_project(tmp_path)
+    result = plan(project, keep_renders=[])
+    kept = {p.relative_to(project).as_posix() for p in result["keep"]}
+    assert "checkpoint_script.json" in kept
+    assert "project.json" in kept
+
+
+def test_referenced_assets_reads_manifest(tmp_path):
+    project = _make_project(tmp_path)
+    used = referenced_assets(project, [])
+    assert "images/used.jpg" in used
+    assert "audio/vo.mp3" in used

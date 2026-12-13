@@ -266,3 +266,20 @@ This stage gates on human approval (`human_approval_default: true`). After revie
 checkpoint with `status="awaiting_human"`, present the summary (the Backlot board renders
 the artifact), and **END YOUR TURN**. Do not start the next stage in the same response.
 Approval is per-gate — an earlier "go ahead" does not cover this gate.
+
+### QA-1 · 独立质检（脚本轮，阻塞）
+
+Before this stage can be written as `completed`, it needs an **independent QA agent**
+verdict attached as `qa_report_script` (see `skills/meta/qa-gate.md`):
+
+- Dispatch a QA worker with a brief built from the template in `skills/meta/qa-gate.md`.
+  The brief must carry **only facts and paths** — never your own assessment.
+- The QA agent must run on a **different model** than the author.
+- Its report is attached as the `qa_report_script` artifact. Blockers must be zero.
+- After fixes, dispatch a **fresh** QA round (a new dispatch id). You cannot certify
+  your own work; the agent's first report cannot be reused as the re-check.
+- If the QA agent is unavailable, you may **not** substitute your own review. Stop,
+  report the downgrade, and let the human decide (`decision_log` →
+  `category: fallback_decision`).
+
+`lib/checkpoint.py` raises `QA GATE VIOLATION` when the report is missing or not a pass.
