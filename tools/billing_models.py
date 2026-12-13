@@ -22,6 +22,7 @@ BILLING_MODELS: dict[str, str] = {
     'audio_energy': 'local',
     'audio_enhance': 'local',
     'audio_mixer': 'local',
+    'frame_sweep': 'local',
     'audio_probe': 'local',
     'auto_reframe': 'local',
     'azure_stt': 'metered',

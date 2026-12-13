@@ -365,7 +365,9 @@
     },
     "artifact_gate_stages": {
       "type": "array",
-      "items": {"type": "string"},
+      "items": {
+        "type": "string"
+      },
       "default": [],
       "description": "v2.8 GATE-D1: stages whose 'completed' checkpoint validates asset_manifest provenance. Empty means the gate is off for this pipeline."
     },
@@ -373,6 +375,14 @@
       "type": "boolean",
       "default": false,
       "description": "v2.8 GATE-D1: when true, writing scene_plan as 'completed' validates generation_block_seconds and edit_beats. Plans that declare neither stay exempt."
+    },
+    "qa_gate_stages": {
+      "type": "object",
+      "description": "Stages that require a QA report artifact to advance. Maps stage -> canonical artifact name (e.g. {script: qa_report_script}). The gate reads the verdict only; it never judges content.",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
     }
   },
   "additionalProperties": false

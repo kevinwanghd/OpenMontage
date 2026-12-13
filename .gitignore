@@ -112,3 +112,12 @@ venv/
 
 # Local Wan / diffusers GPU environment
 .venv-wan/
+
+# governance: AI 使用 / 测试运行证据 (会话产物, 不入库)
+.governance/*.jsonl
+
+# governance: AI 使用 / 测试运行证据 (会话产物, 不入库)
+.governance/sessions/
+
+# governance: AI 使用 / 测试运行证据 (会话产物, 不入库)
+.governance/reports/

@@ -166,6 +166,21 @@ def _materialise(project_dir: Path, manifest: dict) -> None:
         path.write_bytes(f"{asset['id']}-v1".encode())
 
 
+def _qa_report(stage: str = "script") -> dict:
+    """A QA report that satisfies the independent-QA gate (skills/meta/qa-gate.md)."""
+    return {
+        "version": "1.0",
+        "stage": stage,
+        "reviewer": "mechanical-sweep" if stage == "compose" else "independent-agent:codex",
+        "dispatch_id": None if stage == "compose" else "ctx_scene_invalidation_fixture",
+        "verdict": "pass",
+        "scores": {"画面": 5, "音画对位": 5},
+        "blockers": [],
+        "suggestions": [],
+        "unverifiable_items": [{"item": "音色与共鸣", "reason": "需人工判断", "owner": "user"}],
+    }
+
+
 def _project(tmp_path: Path, pipeline_type: str = "animated-explainer") -> Path:
     init_project(PROJECT, title="t22 demo", pipeline_type=pipeline_type,
                  pipeline_dir=tmp_path)
@@ -342,6 +357,9 @@ def _write_stage_checkpoints(project_dir: Path, projects_dir: Path) -> None:
         ("scene_plan", {"scene_plan": _plan()}),
     ]
     for stage, artifacts in stages:
+        # script 阶段现在受独立质检门约束（见 skills/meta/qa-gate.md），补一份通过的 QA 报告
+        if stage == "script":
+            artifacts = {**artifacts, "qa_report_script": _qa_report("script")}
         write_checkpoint(
             projects_dir, PROJECT, stage, "completed", artifacts,
             pipeline_type="animated-explainer", human_approved=True,

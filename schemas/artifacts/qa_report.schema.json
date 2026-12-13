@@ -1,0 +1,139 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "openmontage/artifacts/qa_report",
+  "title": "QA Report",
+  "description": "Independent quality-assurance verdict for one pipeline stage. Produced by an independent QA agent (script/content rounds) or by the mechanical frame sweep (render round). The gate in lib/checkpoint.py reads only the verdict, the blockers, and the reviewer identity - it never judges content quality itself.",
+  "type": "object",
+  "required": [
+    "version",
+    "stage",
+    "reviewer",
+    "verdict",
+    "scores",
+    "blockers",
+    "unverifiable_items"
+  ],
+  "properties": {
+    "version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "stage": {
+      "type": "string",
+      "description": "Pipeline stage the report covers (e.g. script, compose).",
+      "minLength": 1
+    },
+    "reviewer": {
+      "type": "string",
+      "description": "Who produced the report. 'independent-agent:<model>' for a QA agent, 'mechanical-sweep' for the frame sweep.",
+      "minLength": 1
+    },
+    "dispatch_id": {
+      "type": ["string", "null"],
+      "description": "Orca dispatch id of the QA worker. Required for independent-agent reviews; null for mechanical sweeps."
+    },
+    "verdict": {
+      "type": "string",
+      "enum": ["pass", "revise", "fail"],
+      "description": "pass = no blockers; revise = blockers exist but are fixable; fail = not usable as-is."
+    },
+    "scores": {
+      "type": "object",
+      "description": "Per-dimension scores 0-5. Dimensions are stage dependent; the listed keys are the canonical set for video scripts and renders.",
+      "additionalProperties": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 5
+      }
+    },
+    "blockers": {
+      "type": "array",
+      "description": "Problems that must be fixed before the stage can advance or be delivered.",
+      "items": {
+        "type": "object",
+        "required": ["issue", "evidence", "fix"],
+        "properties": {
+          "issue": {"type": "string", "minLength": 1},
+          "evidence": {
+            "type": "string",
+            "description": "Where the problem is: file path, timestamp, frame, quote."
+          },
+          "fix": {
+            "type": "string",
+            "description": "Concrete corrective action (exact replacement text or step)."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "suggestions": {
+      "type": "array",
+      "description": "Non-blocking improvements.",
+      "items": {
+        "type": "object",
+        "required": ["issue"],
+        "properties": {
+          "issue": {"type": "string", "minLength": 1},
+          "proposed_change": {"type": "string"}
+        },
+        "additionalProperties": false
+      }
+    },
+    "unverifiable_items": {
+      "type": "array",
+      "description": "Things the reviewer could not judge (e.g. whether a voice sounds good, whether the topic resonates). These are explicitly handed to the human.",
+      "items": {
+        "type": "object",
+        "required": ["item", "reason"],
+        "properties": {
+          "item": {"type": "string", "minLength": 1},
+          "reason": {"type": "string", "minLength": 1},
+          "owner": {"type": "string"}
+        },
+        "additionalProperties": false
+      }
+    },
+    "round": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Which QA round this is for the stage."
+    },
+    "previous_report": {
+      "type": ["string", "null"],
+      "description": "Path of the previous round's report, when re-checking after fixes."
+    },
+    "notes": {"type": "string"}
+  },
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "$comment": "A report with blockers cannot claim to pass - the verdict must match the blocker list.",
+      "if": {
+        "properties": {
+          "blockers": {"type": "array", "minItems": 1}
+        },
+        "required": ["blockers"]
+      },
+      "then": {
+        "properties": {
+          "verdict": {"enum": ["revise", "fail"]}
+        }
+      }
+    },
+    {
+      "$comment": "An independent-agent review must carry its dispatch id so a re-check can prove independence.",
+      "if": {
+        "properties": {
+          "reviewer": {"type": "string", "pattern": "^independent-agent:"}
+        },
+        "required": ["reviewer"]
+      },
+      "then": {
+        "required": ["dispatch_id"],
+        "properties": {
+          "dispatch_id": {"type": "string", "minLength": 1}
+        }
+      }
+    }
+  ]
+}
