@@ -70,3 +70,60 @@ def test_referenced_assets_reads_manifest(tmp_path):
     used = referenced_assets(project, [])
     assert "images/used.jpg" in used
     assert "audio/vo.mp3" in used
+
+
+def test_source_dirs_are_moved_not_deleted(tmp_path):
+    """回归：应移入 artifacts/_source/ 的目录不得同时出现在 drop_dirs。
+
+    踩过的坑：plan() 曾把 move_dirs 留在 drop_dirs 里，apply_plan 先 rmtree 删掉、
+    再"移动"时文件已不存在——唯一副本被静默删除（PR #155 AI 审查阻断项）。
+    """
+    project = tmp_path / "proj2"
+    (project / "renders").mkdir(parents=True)
+    (project / "renders" / "a.mp4").write_bytes(b"x")
+    (project / "public").mkdir()
+    (project / "index.tsx").write_text("x")
+    (project / "project.json").write_text("{}")
+
+    result = plan(project, keep_renders=["a.mp4"])
+    moved = {d.name for d in result["move_dirs"]}
+    dropped = {d.name for d in result["drop_dirs"]}
+    assert "public" in moved
+    assert "public" not in dropped, "要移走的目录不能留在删除列表里"
+
+    from tools.project.cleanup_project import apply_plan
+    apply_plan(project, result, dry_run=False)
+    assert (project / "artifacts" / "_source" / "public").is_dir(), "目录必须被移入 _source，而不是删掉"
+    assert not (project / "public").exists()
+
+
+def test_moved_files_keep_their_structure_and_do_not_overwrite(tmp_path):
+    """回归：不同子目录下的同名文件，移入 _source 后不得互相覆盖。
+
+    踩过的坑：apply_plan 曾用 path.name 作为目标文件名，两个 subs.ass 会互相覆盖
+    （PR #155 AI 审查阻断项）。本用例需要一个 asset_manifest —— 没有 manifest 时
+    工具保守保留全部素材，根本不会走到"移动"分支。
+    """
+    project = tmp_path / "proj3"
+    (project / "renders").mkdir(parents=True)
+    (project / "renders" / "a.mp4").write_bytes(b"x")
+    (project / "assets" / "one").mkdir(parents=True)
+    (project / "assets" / "one" / "subs.ass").write_text("first")
+    (project / "assets" / "two").mkdir(parents=True)
+    (project / "assets" / "two" / "subs.ass").write_text("second")
+    (project / "assets" / "images").mkdir(parents=True)
+    (project / "assets" / "images" / "used.jpg").write_bytes(b"x")
+    (project / "artifacts").mkdir()
+    (project / "artifacts" / "asset_manifest.json").write_text(
+        '{"assets": [{"path": "assets/images/used.jpg", "type": "image"}]}', encoding="utf-8")
+    (project / "project.json").write_text("{}")
+
+    from tools.project.cleanup_project import apply_plan
+    result = plan(project, keep_renders=["a.mp4"])
+    moved = {p.relative_to(project).as_posix() for p in result["move_files"]}
+    assert moved == {"assets/one/subs.ass", "assets/two/subs.ass"}, f"两个 .ass 都该被移走：{moved}"
+    apply_plan(project, result, dry_run=False)
+
+    source = project / "artifacts" / "_source"
+    texts = {p.read_text() for p in source.rglob("subs.ass")}
+    assert texts == {"first", "second"}, f"同名文件必须都在，内容不能丢：{texts}"
