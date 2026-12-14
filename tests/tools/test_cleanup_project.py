@@ -70,3 +70,28 @@ def test_referenced_assets_reads_manifest(tmp_path):
     used = referenced_assets(project, [])
     assert "images/used.jpg" in used
     assert "audio/vo.mp3" in used
+
+
+def test_source_dirs_are_moved_not_deleted(tmp_path):
+    """回归：应移入 artifacts/_source/ 的目录不得同时出现在 drop_dirs。
+
+    踩过的坑：plan() 曾把 move_dirs 留在 drop_dirs 里，apply_plan 先 rmtree 删掉、
+    再"移动"时文件已不存在——唯一副本被静默删除（PR #155 AI 审查阻断项）。
+    """
+    project = tmp_path / "proj2"
+    (project / "renders").mkdir(parents=True)
+    (project / "renders" / "a.mp4").write_bytes(b"x")
+    (project / "public").mkdir()
+    (project / "index.tsx").write_text("x")
+    (project / "project.json").write_text("{}")
+
+    result = plan(project, keep_renders=["a.mp4"])
+    moved = {d.name for d in result["move_dirs"]}
+    dropped = {d.name for d in result["drop_dirs"]}
+    assert "public" in moved
+    assert "public" not in dropped, "要移走的目录不能留在删除列表里"
+
+    from tools.project.cleanup_project import apply_plan
+    apply_plan(project, result, dry_run=False)
+    assert (project / "artifacts" / "_source" / "public").is_dir(), "目录必须被移入 _source，而不是删掉"
+    assert not (project / "public").exists()

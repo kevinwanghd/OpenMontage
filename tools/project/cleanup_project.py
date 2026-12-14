@@ -31,14 +31,30 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 KEEP_TOP_FILES = {
     "project.json", "decision_log.json", "events.jsonl",
+    # 审计链与可复现来源：丢了就再也回不来，清理时必须留下
+    "decision_log.jsonl", "art-direction.md", "README.md", "index.tsx",
+    "STORYBOARD.md", "SCRIPT.md", "DESIGN.md",
 }
-KEEP_TOP_SUFFIX = ("checkpoint_*.json",)
+KEEP_TOP_SUFFIX = ("checkpoint_*.json", "*.md")
 KEEP_ASSET_DIRS = {"publish"}
 # 只列"确实是过程目录"的名字。**不要**把 audio / images / music / publish 放进来——
 # 那是真实资产目录名，误伤会删掉成片的源素材（踩过一次）。
 PROCESS_DIR_NAMES = {
     "probe", "audition", "piper", "align", "frames", "snapshots", ".hyperframes",
 }
+
+# 纯过程产物：直接删
+THROWAWAY_DIRS = {
+    "probe", "probes", "frames", "snapshots", "review_frames", ".final_review_frames",
+    "tmp", "thumbnails", "rejected_take1", "__pycache__", ".pytest_cache", "node_modules",
+    ".hyperframes", "align", "audition", "piper",
+}
+# 源码/设计/审计类：**移进 artifacts/_source/**，不删
+SOURCE_DIR_NAMES = {"public", "scripts", "compositions", "components", "hyperframes",
+                    "src", "assets_src", "ep01", "ep02", "ep03", "ep04"}
+SOURCE_FILE_PATTERNS = ("index.tsx", "art-direction.md", "readme.md", "storyboard.md",
+                        "script.md", "design.md", "decision_log.jsonl", ".ass", ".srt",
+                        "assemble", "prompts")
 
 
 def referenced_assets(project: Path, renders: list[Path]) -> set[str]:
@@ -92,6 +108,9 @@ def plan(project: Path, keep_renders: list[str]) -> dict:
         (keep_files if path.name in keep_set else drop_files).append(path)
 
     used = referenced_assets(project, renders)
+    # 没有 asset_manifest 的老项目无法判定"哪些素材被用到"——保守起见全部保留，
+    # 否则会把整个 assets/ 误删（这是第一版差点发生的事）。
+    has_manifest = any(project.glob("artifacts/*asset_manifest*.json"))
     assets = project / "assets"
     for entry in sorted(assets.rglob("*")):
         if entry.is_dir():
@@ -104,17 +123,57 @@ def plan(project: Path, keep_renders: list[str]) -> dict:
         } or entry.stem.endswith("_raw") or "_raw" in entry.stem or entry.stem.endswith("_ref") \
                 or entry.stem.endswith("_crop") or entry.stem.endswith("_raw0") or entry.stem.endswith("_raw1"):
             drop_files.append(entry)
-        elif rel in used or entry.parent.name in KEEP_ASSET_DIRS:
+        elif entry.parent.name in KEEP_ASSET_DIRS:
+            keep_files.append(entry)
+        elif not has_manifest:
+            keep_files.append(entry)          # 无 manifest → 不动素材
+        elif rel in used:
             keep_files.append(entry)
         else:
             drop_files.append(entry)
 
-    return {"keep": keep_files, "drop_files": drop_files, "drop_dirs": drop_dirs}
+    # 分类：可丢的 vs 要移走的
+    move_files, move_dirs = [], []
+    for path in drop_files:
+        name = path.name.lower()
+        if any(pat in name for pat in SOURCE_FILE_PATTERNS):
+            move_files.append(path)
+        else:
+            drop_files_dup = None
+    drop_files_final = [p for p in drop_files if p not in move_files]
+    for directory in drop_dirs:
+        if directory.name.lower() in SOURCE_DIR_NAMES:
+            move_dirs.append(directory)
+    # 关键：要移走的目录必须从 drop_dirs 里剔除。
+    # 否则 apply_plan 会先 shutil.rmtree() 把它删掉，随后的"移入 _source"就无从谈起——
+    # 这正是 AI 审查（PR #155）抓到的阻断问题。
+    drop_dirs_final = [d for d in drop_dirs if d not in move_dirs]
+    return {"keep": keep_files, "drop_files": drop_files_final, "drop_dirs": drop_dirs_final,
+            "move_files": move_files, "move_dirs": move_dirs}
 
 
 def fnmatch(name: str, pattern: str) -> bool:
     import fnmatch as _fn
     return _fn.fnmatch(name, pattern)
+
+
+def record_deleted(project: Path, plan_result: dict) -> None:
+    """删之前先把"删了什么"记进 artifacts，删除不可逆，留个账。"""
+    entries = []
+    for path in plan_result["drop_files"]:
+        try:
+            stat = path.stat()
+            entries.append({"path": path.relative_to(project).as_posix(), "bytes": stat.st_size})
+        except OSError:
+            entries.append({"path": path.relative_to(project).as_posix(), "bytes": None})
+    for directory in plan_result["drop_dirs"]:
+        entries.append({"path": directory.relative_to(project).as_posix() + "/", "bytes": None})
+    if not entries:
+        return
+    target = project / "artifacts" / "deleted_manifest.json"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps({"version": "1.0", "deleted": entries}, ensure_ascii=False, indent=2),
+                       encoding="utf-8")
 
 
 def apply_plan(project: Path, plan_result: dict, dry_run: bool) -> None:
@@ -126,6 +185,19 @@ def apply_plan(project: Path, plan_result: dict, dry_run: bool) -> None:
         if directory.exists() and directory.is_dir():
             if not dry_run:
                 shutil.rmtree(directory)
+    # 源码/设计/审计类：移进 artifacts/_source/，保住根目录干净但不丢东西
+    archive = project / "artifacts" / "_source"
+    for path in plan_result.get("move_files", []):
+        if path.exists() and not dry_run:
+            archive.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(path), str(archive / path.name))
+    for directory in plan_result.get("move_dirs", []):
+        if directory.exists() and directory.is_dir() and not dry_run:
+            archive.mkdir(parents=True, exist_ok=True)
+            target = archive / directory.name
+            if target.exists():
+                shutil.rmtree(target)
+            shutil.move(str(directory), str(target))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -159,9 +231,14 @@ def main(argv: list[str] | None = None) -> int:
             print("  -", path.relative_to(project).as_posix())
         for directory in plan_result["drop_dirs"]:
             print("  - ", directory.relative_to(project).as_posix(), "/")
+        for path in plan_result.get("move_files", []):
+            print("  ~ 移入 artifacts/_source:", path.relative_to(project).as_posix())
+        for directory in plan_result.get("move_dirs", []):
+            print("  ~ 移入 artifacts/_source:", directory.relative_to(project).as_posix(), "/")
         if len(plan_result["drop_files"]) > 40:
             print(f"  ... 还有 {len(plan_result['drop_files']) - 40} 个文件")
     else:
+        record_deleted(project, plan_result)
         apply_plan(project, plan_result, dry_run=False)
         print("已清理")
     return 0
