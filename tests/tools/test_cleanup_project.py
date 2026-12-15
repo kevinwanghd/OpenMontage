@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from tools.project.cleanup_project import plan, referenced_assets
 
 
@@ -95,3 +97,47 @@ def test_source_dirs_are_moved_not_deleted(tmp_path):
     apply_plan(project, result, dry_run=False)
     assert (project / "artifacts" / "_source" / "public").is_dir(), "目录必须被移入 _source，而不是删掉"
     assert not (project / "public").exists()
+
+
+def test_same_named_move_files_keep_every_copy(tmp_path):
+    """回归：不同子目录的同名文件归档时不得互相覆盖（PR #155 AI 审查阻断项）。"""
+    project = tmp_path / "proj3"
+    (project / "renders").mkdir(parents=True)
+    (project / "renders" / "a.mp4").write_bytes(b"x")
+    (project / "artifacts").mkdir()
+    (project / "assets" / "en").mkdir(parents=True)
+    (project / "assets" / "zh").mkdir(parents=True)
+    (project / "assets" / "en" / "ep01.srt").write_text("EN", encoding="utf-8")
+    (project / "assets" / "zh" / "ep01.srt").write_text("ZH", encoding="utf-8")
+    (project / "artifacts" / "asset_manifest.json").write_text('{"assets": []}', encoding="utf-8")
+    (project / "project.json").write_text("{}", encoding="utf-8")
+
+    from tools.project.cleanup_project import apply_plan
+    result = plan(project, keep_renders=["a.mp4"])
+    assert len(result["move_files"]) == 2
+    apply_plan(project, result, dry_run=False)
+
+    archived = project / "artifacts" / "_source" / "assets"
+    assert (archived / "en" / "ep01.srt").read_text(encoding="utf-8") == "EN"
+    assert (archived / "zh" / "ep01.srt").read_text(encoding="utf-8") == "ZH"
+    assert not (project / "assets" / "en" / "ep01.srt").exists()
+
+
+def test_existing_archive_is_never_overwritten(tmp_path):
+    """回归：目标已存在时拒绝执行，宁可停下也不覆盖旧归档（PR #155 AI 审查阻断项）。"""
+    from tools.project.cleanup_project import apply_plan
+
+    project = tmp_path / "proj4"
+    (project / "renders").mkdir(parents=True)
+    (project / "renders" / "a.mp4").write_bytes(b"x")
+    (project / "artifacts" / "_source").mkdir(parents=True)
+    (project / "assemble.sh").write_text("NEW", encoding="utf-8")
+    (project / "artifacts" / "_source" / "assemble.sh").write_text("OLD", encoding="utf-8")
+    (project / "project.json").write_text("{}", encoding="utf-8")
+
+    result = plan(project, keep_renders=["a.mp4"])
+    assert project / "assemble.sh" in result["move_files"]
+    with pytest.raises(RuntimeError, match="冲突"):
+        apply_plan(project, result, dry_run=False)
+    assert (project / "assemble.sh").read_text(encoding="utf-8") == "NEW"
+    assert (project / "artifacts" / "_source" / "assemble.sh").read_text(encoding="utf-8") == "OLD"

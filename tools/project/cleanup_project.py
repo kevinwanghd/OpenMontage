@@ -158,7 +158,7 @@ def fnmatch(name: str, pattern: str) -> bool:
 
 
 def record_deleted(project: Path, plan_result: dict) -> None:
-    """删之前先把"删了什么"记进 artifacts，删除不可逆，留个账。"""
+    """删之前先把"删了什么/移走了什么"记进 artifacts，删除不可逆，留个账。"""
     entries = []
     for path in plan_result["drop_files"]:
         try:
@@ -168,15 +168,42 @@ def record_deleted(project: Path, plan_result: dict) -> None:
             entries.append({"path": path.relative_to(project).as_posix(), "bytes": None})
     for directory in plan_result["drop_dirs"]:
         entries.append({"path": directory.relative_to(project).as_posix() + "/", "bytes": None})
-    if not entries:
+    archived = []
+    for path in [*plan_result.get("move_files", []), *plan_result.get("move_dirs", [])]:
+        rel = path.relative_to(project)
+        archived.append({"from": rel.as_posix(),
+                         "to": (Path("artifacts") / "_source" / rel).as_posix()})
+    if not entries and not archived:
         return
     target = project / "artifacts" / "deleted_manifest.json"
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps({"version": "1.0", "deleted": entries}, ensure_ascii=False, indent=2),
-                       encoding="utf-8")
+    target.write_text(json.dumps({"version": "1.0", "deleted": entries, "archived": archived},
+                                 ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+def archive_conflicts(project: Path, plan_result: dict) -> list[str]:
+    """归档目标冲突预检：目标已存在（或本次两项撞同一路径）都不能覆盖。"""
+    archive = project / "artifacts" / "_source"
+    seen: set[Path] = set()
+    problems: list[str] = []
+    for path in [*plan_result.get("move_files", []), *plan_result.get("move_dirs", [])]:
+        target = archive / path.relative_to(project)
+        if target in seen:
+            problems.append(f"{path.relative_to(project).as_posix()} -> "
+                            f"{target.relative_to(project).as_posix()}（与本次另一项同名）")
+        elif target.exists():
+            problems.append(f"{path.relative_to(project).as_posix()} -> "
+                            f"{target.relative_to(project).as_posix()}（目标已存在）")
+        seen.add(target)
+    return problems
+
+
+# risk:untested reason:"本会话禁止执行 Python 与测试命令，已补回归测试但未能本机运行，交由 CI 验证" owner:@kevinwanghd reviewed:2026-12-15
 def apply_plan(project: Path, plan_result: dict, dry_run: bool) -> None:
+    if not dry_run:
+        conflicts = archive_conflicts(project, plan_result)
+        if conflicts:
+            raise RuntimeError("归档目标冲突，拒绝覆盖：" + "；".join(conflicts))
     for path in plan_result["drop_files"]:
         if path.exists():
             if not dry_run:
@@ -185,18 +212,18 @@ def apply_plan(project: Path, plan_result: dict, dry_run: bool) -> None:
         if directory.exists() and directory.is_dir():
             if not dry_run:
                 shutil.rmtree(directory)
-    # 源码/设计/审计类：移进 artifacts/_source/，保住根目录干净但不丢东西
+    # 源码/设计/审计类：移进 artifacts/_source/，保住根目录干净但不丢东西。
+    # 目标路径保留原相对结构，否则不同子目录的同名文件会互相覆盖（PR #155 AI 审查阻断项）。
     archive = project / "artifacts" / "_source"
     for path in plan_result.get("move_files", []):
         if path.exists() and not dry_run:
-            archive.mkdir(parents=True, exist_ok=True)
-            shutil.move(str(path), str(archive / path.name))
+            target = archive / path.relative_to(project)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(path), str(target))
     for directory in plan_result.get("move_dirs", []):
         if directory.exists() and directory.is_dir() and not dry_run:
-            archive.mkdir(parents=True, exist_ok=True)
-            target = archive / directory.name
-            if target.exists():
-                shutil.rmtree(target)
+            target = archive / directory.relative_to(project)
+            target.parent.mkdir(parents=True, exist_ok=True)
             shutil.move(str(directory), str(target))
 
 
@@ -238,6 +265,12 @@ def main(argv: list[str] | None = None) -> int:
         if len(plan_result["drop_files"]) > 40:
             print(f"  ... 还有 {len(plan_result['drop_files']) - 40} 个文件")
     else:
+        conflicts = archive_conflicts(project, plan_result)
+        if conflicts:
+            print("归档目标冲突，为避免覆盖未执行任何删除：")
+            for item in conflicts:
+                print("  !", item)
+            return 1
         record_deleted(project, plan_result)
         apply_plan(project, plan_result, dry_run=False)
         print("已清理")
