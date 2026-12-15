@@ -1,6 +1,7 @@
 """tools/audio/procedural_sfx.py —— 程序化音效生成器。"""
 from __future__ import annotations
 
+import shutil
 import subprocess
 import wave
 from pathlib import Path
@@ -11,8 +12,9 @@ import pytest
 from tools.audio.procedural_sfx import RECIPES, _write, door, drip, tick
 
 # 干净环境可能没装 ffmpeg —— 本文件的 _rms() 依赖它，没有就跳过（PR #155 AI 审查阻断项）
+# 用 shutil.which 而不是 Unix 专有的 which 命令，保证 Windows 上也能收集测试。
 pytestmark = pytest.mark.skipif(
-    subprocess.run(["which", "ffmpeg"], capture_output=True).returncode != 0,
+    shutil.which("ffmpeg") is None,
     reason="ffmpeg 不可用")
 
 
