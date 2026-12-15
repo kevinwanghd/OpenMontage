@@ -27,9 +27,15 @@
 - 规则（每个视频项目通用）：
   - **保留**：`assets/`（成片实际引用的素材）、`renders/`（每个 episode 的终稿）、`artifacts/`（canonical 产物、QA 报告、决策日志、发布物料）、`history/`、`checkpoint_*.json`、`project.json`、`decision_log.json`、`events.jsonl`
   - **删除**：构建脚本（项目根的 `*.py`）、brief 草稿、探针/试听/对齐临时目录、抽帧与快照、合成工作区（`hyperframes*/`）、中间渲染版本、`_raw`/`_ref`/候选素材
+  - **必须保留**（丢了不可逆）：`project.json`、`decision_log.json` / `decision_log.jsonl`、`events.jsonl`、全部 `checkpoint_*.json`、项目级 `*.md`（`art-direction.md` / `README.md` / `STORYBOARD.md` / `SCRIPT.md` / `DESIGN.md`）、合成入口源码（`index.tsx`）、`artifacts/`（含 canonical 产物、QA 报告、`deleted_manifest.json` 删除记账）
+  - **唯一副本默认先移走，不删**（用户 2026-12-13 追加）：任何"只有这一份"的东西——源码（`index.tsx` / `public/` / `scripts/` / `hyperframes/` / 装配脚本）、设计文档、决策日志、导出成片（`renders/export/`）——清理时**先移入 `artifacts/_source/`**，只有确认是重复件或可再生产物才删。理由：删掉之后就再也重做不了那个项目（源码没了 = 片子只能看不能改）。
+  - **Agent 必须先判断再执行**：用户给的是规则，遇到"规则与唯一副本冲突"的情况，**先把冲突摆出来让用户裁定**，不得自行扩大删除范围；批量清理前必须逐项目 dry-run 并核对文件名，而不是跑完脚本再看结果。
 - 工具：`tools/project/cleanup_project.py`（**先 `--dry-run`**，再执行）。它按「renders 引用的资产」判定保留，不靠文件名猜。
 - 合成源码要留一份到 `artifacts/composition*/index.html`——否则删掉工作区后就无法复现。
-- 踩过的坑（已修）：第一版把过程目录名写成含 `audio`，误删了真实资产目录 `assets/audio/`。**process 目录名不得包含 audio / images / music / publish。**
+- 踩过的坑（已修）：
+  1. 第一版把过程目录名写成含 `audio`，误删了真实资产目录 `assets/audio/`。**process 目录名不得包含 audio / images / music / publish。**
+  2. 白名单没覆盖项目级审计/设计文件，清理老项目时删掉了 `decision_log.jsonl`、`art-direction.md`、`README.md`、`index.tsx` 等 17 个文件。`projects/` 从未入库，**删了不可恢复**。白名单已补齐（见上），且工具现在会在删除前把清单写进 `artifacts/deleted_manifest.json` 记账。
+  3. 没有 `asset_manifest.json` 的老项目无法判定"哪些素材被用到"→ 工具改为**保守保留全部素材**（否则会误删整个 assets/）。
 
 ## 2026-12-12 成片不得出现任何 AI 声明字样（用户定）
 
