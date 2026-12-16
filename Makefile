@@ -89,7 +89,7 @@ install-gpu: ensure-venv
 	$(PIP) install -r requirements-gpu.txt
 	$(PIP) install diffusers transformers accelerate
 
-# CI 分片：三个自包含子集，各自单跑；不依赖其它分片先跑（仓库整份检出）。
+# CI 分片：两个自包含子集，各自单跑；不依赖其它分片先跑（仓库整份检出）。
 check-test-shards:
 	$(BASE_PYTHON) scripts/check_test_shards.py
 

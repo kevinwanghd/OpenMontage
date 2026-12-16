@@ -101,7 +101,8 @@ jobs:
           # 会让 post 步骤报错；uv 自带缓存
 
       - name: Install ffmpeg
-        if: matrix.shard == 'pipeline'   # ffmpeg 只有 pipeline 分片用得上，另两片白装一次
+        # tools 并进 lite 后，tests/tools 里有用例真的调 ffmpeg/ffprobe；
+        # 缺了会 FileNotFoundError，不是 skip。两片都装。
         run: |
           sudo apt-get update && sudo apt-get install -y ffmpeg
           ffmpeg -version | head -1

@@ -23,9 +23,9 @@ spec.loader.exec_module(check_test_shards)
 class TestShardMapping:
 
     def test_known_directories_map_to_expected_shards(self):
-        assert check_test_shards.shard_of(Path("tools/test_x.py")) == "tools"
-        assert check_test_shards.shard_of(Path("contracts/test_x.py")) == "contracts"
-        assert check_test_shards.shard_of(Path("lib/test_x.py")) == "contracts"
+        assert check_test_shards.shard_of(Path("tools/test_x.py")) == "lite"
+        assert check_test_shards.shard_of(Path("contracts/test_x.py")) == "lite"
+        assert check_test_shards.shard_of(Path("lib/test_x.py")) == "lite"
         assert check_test_shards.shard_of(Path("qa/test_x.py")) == "pipeline"
         assert check_test_shards.shard_of(Path("backlot/test_x.py")) == "pipeline"
 
