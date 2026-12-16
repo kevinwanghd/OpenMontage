@@ -24,6 +24,7 @@ jobs:
     name: Lint
     # 固定镜像：预装工具（如 ffmpeg）随镜像更新漂移，锁版本才能复现
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
 
     steps:
       - name: Checkout repository
@@ -53,6 +54,7 @@ jobs:
   js-typecheck:
     name: Node typecheck (remotion-composer)
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -74,15 +76,18 @@ jobs:
         run: npm run typecheck
 
   validate:
+    # 2026-12-16：3 片并为 2 片（tests/tools + tests/contracts + tests/lib -> lite）。
+    # 分片数不影响总计算量，但每个 job 都单独按分钟向上取整；少一个 job 少一次取整。
     # 按目录分片，各分片跑在独立 runner 上（片内串行），墙钟≈最慢分片。
     # 分片只决定"跑哪些用例"：仓库仍整份检出，跨目录 import 照常可用；
     # 各分片的用例集合互不依赖对方"先跑过"（tests/qa 与 backlot 归同一片）。
     name: Validate Python (${{ matrix.shard }})
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     strategy:
-      fail-fast: false
+      fail-fast: true
       matrix:
-        shard: [tools, contracts, pipeline]
+        shard: [lite, pipeline]
 
     steps:
       - name: Checkout repository
@@ -96,6 +101,7 @@ jobs:
           # 会让 post 步骤报错；uv 自带缓存
 
       - name: Install ffmpeg
+        if: matrix.shard == 'pipeline'   # ffmpeg 只有 pipeline 分片用得上，另两片白装一次
         run: |
           sudo apt-get update && sudo apt-get install -y ffmpeg
           ffmpeg -version | head -1

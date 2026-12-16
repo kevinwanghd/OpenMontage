@@ -17,8 +17,9 @@ TESTS = ROOT / "tests"
 
 # 与 Makefile 的 test-shard-* 一一对应
 SHARDS = {
-    "tools": ["tools"],
-    "contracts": ["contracts", "lib"],
+    # 2026-12-16：tools + contracts + lib 并为 lite 分片（3 片 -> 2 片），
+    # 一个 job 一次向上取整，少一个 job 少一次取整损耗。
+    "lite": ["tools", "contracts", "lib"],
     "pipeline": ["backlot", "qa", "eval", "pipelines", "styles"],
 }
 # tests/ 根目录下的散装测试文件归 pipeline 分片

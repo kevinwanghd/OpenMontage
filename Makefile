@@ -93,11 +93,8 @@ install-gpu: ensure-venv
 check-test-shards:
 	$(BASE_PYTHON) scripts/check_test_shards.py
 
-test-shard-tools: ensure-venv
-	$(RUN_PYTHON) -m pytest tests/tools -q
-
-test-shard-contracts: ensure-venv
-	$(RUN_PYTHON) -m pytest tests/contracts tests/lib -q
+test-shard-lite: ensure-venv
+	$(RUN_PYTHON) -m pytest tests/tools tests/contracts tests/lib -q
 
 test-shard-pipeline: ensure-venv
 	$(RUN_PYTHON) -m pytest tests/ -q --ignore=tests/tools --ignore=tests/contracts --ignore=tests/lib
