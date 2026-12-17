@@ -23,7 +23,7 @@ tools: Read, Grep, Glob, Bash
 2. 读 `artifacts/characters/*.json`（每个角色的 canonical_description / age_range / tts.voice_id）
 3. 读 `artifacts/script.json`（台词原文、speaker_directions）
 4. 读 `artifacts/asset_manifest.json`（已批准资产）
-5. 建临时目录 `C:\Users\kevin\AppData\Local\Temp\review_<stage>\`，所有抽帧/音频分析输出放这里
+5. 建临时目录（系统临时目录下的 `review_<stage>/`），所有抽帧/音频分析输出放这里
 
 ## 审核清单（6 类 25 项）
 

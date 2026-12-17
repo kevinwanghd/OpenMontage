@@ -13,7 +13,7 @@
   4. **阻塞项改完后必须重新派独立质检复核**，不得由作者自证"已改好"。
   5. **降级必须显式**：独立 agent 不可用时，交付时必须标注「未经独立质检」并告知用户，不得默默降级为自审。
 - 质检 brief 的写法（首次实践见 `projects/parents-1988/qa_brief.md`）：只给事实与文件路径，不给评价；明写「不要替作者辩护」「只写问题，不写鼓励」「找不到问题就明说未发现」；限定只读权限（可抽帧、不可改文件、不可重渲、不可花钱）。
-- **实现状态（2026-12-12 已完成）**：PRD `docs/prd-qa-gate.md` 与需求卡 `E:\ClaudeCode\01_设计方案\openmontage-qa-gate-requirement-cards.md` 均已确认并落地：
+- **实现状态（2026-12-12 已完成）**：PRD `docs/prd-qa-gate.md` 与需求卡 `01_设计方案/openmontage-qa-gate-requirement-cards.md` 均已确认并落地：
   - `skills/meta/qa-gate.md`（质检标准集 + brief 模板 + 派发协议 + 降级规则）
   - `schemas/artifacts/qa_report.schema.json`（canonical 报告格式）
   - `lib/checkpoint.py` 的 **QA GATE VIOLATION**（读 verdict/blockers，不判内容）
@@ -117,7 +117,7 @@
 
 - **顺序不可颠倒**：PRD（含全部澄清）→ **用户确认 PRD** → 拆需求卡 → **用户确认卡** → 代码 → 测试验收 → PR。任何流程改动先同步到 PRD；两道用户确认门都不可跳过，**未确认卡不得进入开发**。不允许先写代码再补文档，也不允许把设计只留在对话里。
 - **什么算流程改动**（命中任一项即是）：阶段产出物 / 门的判定条件 / 审核点 / 角色分工 / 决策与审计记录格式 / 降级路径。
-- **PRD 源头**：`E:\ClaudeCode\01_设计方案\`（短剧平台 = `short-drama-platform-v2.5-director-layer.md`，需求卡 = `short-drama-v2.5-requirement-cards.md`）。仓库内文档是派生物，不是源头。
+- **PRD 源头**：`01_设计方案/`（短剧平台 = `short-drama-platform-v2.5-director-layer.md`，需求卡 = `short-drama-v2.5-requirement-cards.md`）。仓库内文档是派生物，不是源头。
 - **例外**：纯 bug 修复（不改流程语义）可直接修；但若修复暴露了流程缺口，缺口本身仍须回写 PRD 后再拆卡。
 - 由来：2026-11-16 讨论"教训进化机制"时用户定下——设计不落 PRD 就会随会话蒸发，下一次又从零争论。
 
@@ -201,7 +201,7 @@
 - **对外表述**：I-A 达成前只能说「机制验收通过、指标未验收」，**不得说「Part I 完成」**。
 - **回退**：本条是对「实现即验收」习惯的修正，不是新增门禁；若用户另行拍板放宽，改 PRD §1.4 即可，不改代码。
 - 由来：2026-12-11 全量验收发现 PRD 状态行长期写「唯一未验收项 = T14」，而实测有 5 项与已确认决策冲突、4 张卡验收项缺失、3 个指标未达标。根因是把「代码已合入」当成了「已验收」。用户拍板拆两状态（选项 A）。
-- 依据：`E:\ClaudeCode\01_设计方案\openmontage-throughput-100x-prd.md` v1.20 §1.4；验收报告 `openmontage-throughput-100x-part1-acceptance.md`；需求卡 CARD-T18。
+- 依据：`01_设计方案/openmontage-throughput-100x-prd.md` v1.20 §1.4；验收报告 `openmontage-throughput-100x-part1-acceptance.md`；需求卡 CARD-T18。
 
 ## 2026-12-11 Part I 不做 UI：操作面 = CLI + 报告
 
@@ -212,4 +212,4 @@
 - **将来要做操作面**：**单独立 PRD → 先出高保真设计稿 → 用户确认 → 才拆 UI 卡**；不得在现有卡内顺手加界面。
 - **回退**：若用户改为要做界面，按上一条走新 PRD + 设计稿门；本条不限制任何已存在的 UI。
 - 由来：2026-12-11 用户追问「Part I 是否有 UI 开发、为何没看到保真设计稿」。核实后确认 Part I 本就无 UI 交付物、UI 门空转、唯一那份设计稿已过期。用户拍板按选项 A 继续（不做界面）。
-- 依据：`E:\ClaudeCode\01_设计方案\openmontage-throughput-100x-prd.md` v1.20 §1.5 / §12；需求卡 v1.2「界面形态（Part I 全卡）」。
+- 依据：`01_设计方案/openmontage-throughput-100x-prd.md` v1.20 §1.5 / §12；需求卡 v1.2「界面形态（Part I 全卡）」。
