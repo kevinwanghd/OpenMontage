@@ -88,10 +88,15 @@ end the turn; approve one keyframe per shot before `shot_gen`.
 
 1. For each shot, assemble the prompt from the shot language plus the
    character's registered reference.
-2. Generate a small sample first, review it, then batch the rest.
-3. Compare each candidate against the cast key image and the shot card.
-4. Record rejected candidates in the rejection library with the reason code.
-5. Checkpoint with only approved keyframes marked accepted.
+2. **Opening first (v2.9 OPEN-03, flow suggestion only):** produce the keyframes
+   for the 0-10s shots first and show them at the director gate before spending
+   on the rest of the episode. If the opening does not read, the remaining
+   shots inherit the problem. This changes the order of work, not the stage
+   structure — there is no separate opening sub-stage in P0.
+3. Generate a small sample first, review it, then batch the rest.
+4. Compare each candidate against the cast key image and the shot card.
+5. Record rejected candidates in the rejection library with the reason code.
+6. Checkpoint with only approved keyframes marked accepted.
 
 ## Self-Evaluate
 

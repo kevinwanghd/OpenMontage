@@ -56,6 +56,8 @@ SUPPLEMENTARY_ARTIFACTS = {
     "final_review",         # Required by compose stage before presenting to user
     "video_analysis_brief", # Reference-video grounding artifact carried alongside stages
     "director_brief",       # v2.5 DIR-01: produced at the brief stage, injected downstream
+    "reference_breakdown",  # v2.9 OPEN-01: benchmark breakdown produced at the idea stage
+    "performance_review",   # v2.9 OPEN-04: post-publish review, never a stage artifact
 }
 
 
@@ -353,6 +355,19 @@ def _review_blocking(pipeline_type: Optional[str]) -> bool:
     """True when the pipeline manifest declares blocking reviewer semantics."""
     return _manifest_policy(
         pipeline_type, "review_blocking", False, label="reviewer") is True
+
+
+def _reference_breakdown_gate(pipeline_type: Optional[str]) -> bool:
+    """True when the manifest declares the reference-breakdown gate (v2.9 OPEN-02).
+
+    Read through :func:`_manifest_policy`, so the failure convention is the one
+    the other declarative gates already use: an unknown pipeline name fails
+    closed, a corrupt manifest degrades to "not triggered" with a warning, and a
+    manifest that simply does not declare the field never triggers the gate.
+    """
+    return _manifest_policy(
+        pipeline_type, "reference_breakdown_gate", False,
+        label="reference breakdown gate") is True
 
 
 def _artifact_gate_stages(pipeline_type: Optional[str]) -> frozenset[str]:
@@ -741,6 +756,36 @@ def write_checkpoint(
                 f"{first.get('asset') or first.get('path') or '?'} — "
                 f"{first.get('issue')} ({first.get('evidence') or 'no evidence'})"
             )
+
+    # --- Reference breakdown gate (short-drama v2.9 OPEN-02) ---
+    # An episode adapted from a benchmark must carry the breakdown card that
+    # says what was borrowed, what was kept and which single variable changed.
+    # It is conditional on purpose: an original episode with no
+    # brief.reference_material is not asked for one. Write-time only — old
+    # checkpoints are never re-judged, so reading them stays compatible.
+    if (
+        stage == "idea"
+        and status in {"completed", "awaiting_human"}
+        and isinstance(artifacts, dict)
+        and _reference_breakdown_gate(pipeline_type)
+    ):
+        brief = artifacts.get("brief")
+        reference_material = (
+            brief.get("reference_material") if isinstance(brief, dict) else None
+        )
+        if isinstance(reference_material, list) and reference_material:
+            if "reference_breakdown" not in artifacts:
+                raise CheckpointValidationError(
+                    "REFERENCE BREAKDOWN GATE: stage 'idea' declares "
+                    f"reference_material ({len(reference_material)} entr"
+                    f"{'y' if len(reference_material) == 1 else 'ies'}) but the "
+                    "checkpoint carries no 'reference_breakdown' artifact. "
+                    "Produce projects/<project-id>/artifacts/"
+                    "reference_breakdown.json (schemas/artifacts/"
+                    "reference_breakdown.schema.json) and attach it to the idea "
+                    "checkpoint, or clear brief.reference_material for an "
+                    "original episode."
+                )
 
     # --- QA gate (CARD-QA-03) ---
     # A stage the manifest declares in qa_gate_stages cannot reach

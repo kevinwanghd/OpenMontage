@@ -56,6 +56,20 @@ with `duration_s`, `segments`, and `beats`. Use the four-part 120-second shape:
 Mark at least five `hook_candidate` beats and one reversal position. The density
 is machine-checkable, so do not hand-wave it.
 
+## Expectation Contract (v2.9 OPEN-03)
+
+The beat map owns the expectation the opening sets up, not just its conflict.
+
+- **0-10s must establish the expectation**: a hardship, a request made by line
+  *or* by action, and an obstacle or refusal. If any of the three is missing,
+  the viewer has seen a conflict but has nobody to worry about.
+- **Every `hook_candidate` names what expectation it raises or raises the
+  stakes on.** A hook that only adds noise is not a hook; write the expectation
+  next to the candidate.
+- The expectation the opening raises must be the same outcome
+  `director_brief.dramatic_question` (and, when a benchmark was broken down,
+  `reference_breakdown.emotional_expectancy`) asks about.
+
 ## Slots
 
 No capability slot is resolved here. The beat map is a document; it spends
@@ -81,12 +95,15 @@ the timeline, the hook candidates, and the reversal. Stop and end the turn.
 
 1. Lay out all beats with start/end seconds; no gaps, no overlaps.
 2. Verify every 15-second window contains at least one beat.
-3. Mark hook candidates and the reversal.
-4. Confirm the last beat obeys the approved duration.
-5. Checkpoint and ask for approval.
+3. Verify 0-10s carries hardship + request + obstacle/refusal, and that each
+   hook candidate names the expectation it raises.
+4. Mark hook candidates and the reversal.
+5. Confirm the last beat obeys the approved duration.
+6. Checkpoint and ask for approval.
 
 ## Self-Evaluate
 
 Could a viewer describe what happened after 15 seconds? Does each beat change
 the situation rather than restate it? Is the climax placed late enough to
-justify watching? If not, revise the map, not the script.
+justify watching? After 10 seconds, does the viewer know who to worry about and
+what they are waiting for? If not, revise the map, not the script.

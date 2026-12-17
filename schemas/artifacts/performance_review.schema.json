@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "openmontage/artifacts/performance_review",
+  "title": "Performance Review",
+  "description": "Post-publish review of one episode, entered manually from the creator centre (v2.9 OPEN-04). Metrics are read in three separate buckets - opening (2s bounce + 5s completion), body (full completion), follow (followers gained) - and no threshold is applied: a single non-controlled change cannot be attributed to a number. derived.followers_per_10k_views is computed by lib/performance_review.py, never by a model.",
+  "type": "object",
+  "required": [
+    "version",
+    "project_id",
+    "episode_id",
+    "platform",
+    "published_at",
+    "captured_at",
+    "source",
+    "duration_seconds",
+    "metrics",
+    "derived",
+    "judgment"
+  ],
+  "properties": {
+    "version": { "type": "string", "const": "1.0" },
+    "project_id": { "type": "string", "minLength": 1 },
+    "episode_id": { "type": "string", "minLength": 1 },
+    "platform": { "type": "string", "minLength": 1 },
+    "published_at": {
+      "type": "string",
+      "minLength": 1,
+      "description": "When the episode went live on the platform."
+    },
+    "captured_at": {
+      "type": "string",
+      "minLength": 1,
+      "description": "When these numbers were read out of the creator centre."
+    },
+    "source": {
+      "type": "string",
+      "enum": ["creator-center-export", "manual-entry"],
+      "description": "How the numbers reached this artifact. No platform API or scraper is used."
+    },
+    "duration_seconds": { "type": "number", "exclusiveMinimum": 0 },
+    "metrics": {
+      "type": "object",
+      "required": [
+        "views",
+        "two_sec_bounce_rate",
+        "five_sec_completion_rate",
+        "full_completion_rate",
+        "followers_gained"
+      ],
+      "properties": {
+        "views": { "type": "number", "minimum": 0 },
+        "two_sec_bounce_rate": { "type": "number", "minimum": 0, "maximum": 1 },
+        "five_sec_completion_rate": { "type": "number", "minimum": 0, "maximum": 1 },
+        "full_completion_rate": { "type": "number", "minimum": 0, "maximum": 1 },
+        "followers_gained": { "type": "integer", "minimum": 0 },
+        "likes": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "derived": {
+      "type": "object",
+      "required": ["followers_per_10k_views"],
+      "properties": {
+        "followers_per_10k_views": {
+          "type": ["number", "null"],
+          "description": "followers_gained / (views / 10000), rounded to 1 decimal. Computed by code."
+        }
+      },
+      "additionalProperties": false
+    },
+    "judgment": {
+      "type": "object",
+      "required": ["opening", "body", "follow", "next_variable", "limitations"],
+      "properties": {
+        "opening": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Read of the opening bucket: 2s bounce + 5s completion."
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Read of the body bucket: full completion rate."
+        },
+        "follow": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Read of the follow bucket: followers gained, counted on its own."
+        },
+        "next_variable": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The single variable the next episode changes, and what it keeps."
+        },
+        "limitations": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 },
+          "description": "Confounders (duration, publish time, story, sample window). Required: a single change must not be reported as a cause."
+        }
+      },
+      "additionalProperties": false
+    },
+    "linked_breakdown": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Path of the reference_breakdown this episode was adapted from."
+    }
+  },
+  "additionalProperties": false
+}

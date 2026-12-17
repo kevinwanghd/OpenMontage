@@ -1,0 +1,14 @@
+# 创作变量库 / Creative-variable library (v2.9 OPEN-05).
+#
+# Written only from a schema-valid `reference_breakdown` by
+#   python -m lib.shortdrama_library record-breakdown --project-id <id> --breakdown <path>
+# and read back with
+#   python -m lib.shortdrama_library query --node "<node>" --variable "<variable>"
+#
+# One entry per variable an episode changed: which node it belongs to, what it
+# was changed from and to, and the knock-on edits the change forced. Entries
+# record what was TRIED; whether it worked is recorded in experiments.yaml, and
+# `query_library` marks each record with `has_published_data` so tried-and-
+# measured stays separate from tried-and-unmeasured.
+version: "1.0"
+entries: []

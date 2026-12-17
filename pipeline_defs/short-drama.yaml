@@ -22,6 +22,9 @@ artifact_gate_stages:
   - shot_gen
   - assembly
 generation_block_gate: true
+# v2.9 OPEN-02: an idea checkpoint that carries brief.reference_material must
+# also carry the reference_breakdown card. Original episodes are unaffected.
+reference_breakdown_gate: true
 
 extensions:
   custom_scripts: true
@@ -75,6 +78,9 @@ stages:
       # predate it remain valid. No data migration is required; new runs must
       # produce it (success_criteria below).
       - director_brief
+      # Supplementary artifact (v2.9 OPEN-01): required by the
+      # reference_breakdown_gate whenever brief.reference_material is non-empty.
+      - reference_breakdown
     tools_available: []
     checkpoint_required: true
     human_approval_default: true
@@ -83,6 +89,7 @@ stages:
       - One-sentence selling proposition is explicit
       - Target audience, language, platform, and target duration are explicit
       - Series continuity fields (series_id, episode_number) are recorded when this episode is not standalone
+      - "Can name who the audience worries about and what outcome they are waiting for; `director_brief.dramatic_question` states the same outcome"
     success_criteria:
       - Schema-valid brief
       - Hook, core_message, tone, style, target_platform, and target_duration_seconds are all filled
@@ -102,6 +109,7 @@ stages:
       - At least one beat or hook candidate every 15 seconds
       - Conflict escalation curve and reversal positions are marked
       - Machine-checkable hook density is satisfiable from the beat list alone
+      - "0–10s establishes the expectation (hardship + request by line or action + obstacle/refusal); every hook_candidate names what expectation it raises"
     success_criteria:
       - Schema-valid beat_map
       - Every 15-second window contains at least one beat
@@ -261,6 +269,7 @@ stages:
       - Subtitle line breaks follow spoken phrasing and stay inside the safe area
       - Loudness measures -14 LUFS (+/-1 LU) and true peak <= -1 dBTP
       - render_runtime is carried unchanged from proposal
+      - "The first 5/10 seconds keep the expectation intact through the cut"
     success_criteria:
       - Schema-valid edit_decisions
       - Loudness measurement passes
