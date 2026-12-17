@@ -107,11 +107,16 @@ duration. Stop and end the turn.
    any degradation and get approval.
 3. Generate one sample shot first. Run the Review Gate below
    (`shortdrama-reviewer` agent) end to end.
-4. Batch the remaining shots only after the sample's reviewer verdict is
+4. **Opening first (v2.9 OPEN-03, flow suggestion only):** before batching the
+   whole episode, generate the 0-10s clips and show them at the director gate.
+   A weak opening costs the whole episode, and this is the cheapest moment to
+   find out. This reorders the work inside `shot_gen`; it adds no sub-stage in
+   P0.
+5. Batch the remaining shots only after the sample's reviewer verdict is
    PASS; run the reviewer on every batched clip too, regenerating any REJECT.
-5. Record every submission in the ledger before polling, so a crash is
+6. Record every submission in the ledger before polling, so a crash is
    recoverable.
-6. Update the asset manifest with accepted clips and checkpoint.
+7. Update the asset manifest with accepted clips and checkpoint.
 
 ## Review Gate (Binding)
 

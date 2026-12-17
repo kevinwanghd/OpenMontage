@@ -86,6 +86,16 @@ workflow views, not runtime switches: the director runs all three phases
 whether or not any evaluator has registered those keys. Skipping a phase
 because its condition was absent is a bug, not a valid degraded path.
 
+## Expectation Check (v2.9 OPEN-03)
+
+A cut can lose the expectation the opening built without losing a single shot.
+
+- Re-read the first 5 seconds, then the first 10 seconds: does the audience
+  still know who to worry about and what outcome they are waiting for?
+- If the expectation was dropped in the cut (the request is trimmed, the
+  refusal now lands after the re-hook, the setup plays as filler), send the
+  assembly back and re-cut. Do not ship it and hope the later turn explains it.
+
 ## Gates
 
 Checkpoint required, `human_approval_default: true` (review point 8). Present
@@ -112,18 +122,21 @@ the cut list, the loudness measurement, and subtitle samples. Stop.
 ## Process
 
 1. Lock the cut list against the approved beat map.
-2. Synthesize dialogue through `slot:tts_voice`; review pronunciation and
+2. Check the first 5/10 seconds against the expectation contract above; re-cut
+   before sound design if the expectation did not survive.
+3. Synthesize dialogue through `slot:tts_voice`; review pronunciation and
    dialect.
-3. Place subtitles, verify line breaks and safe area, then measure loudness.
-4. Select music from `music_library/` (the user's local royalty-free library,
+4. Place subtitles, verify line breaks and safe area, then measure loudness.
+5. Select music from `music_library/` (the user's local royalty-free library,
    recorded in `music_library/licenses.json`), then duck it under dialogue. If no
    library track fits the emotional curve, stop and ask — never substitute an
    unlicensed or scraped track.
-5. Write `edit_decisions` and self-evaluate against the schema.
-6. Checkpoint and ask for approval.
+6. Write `edit_decisions` and self-evaluate against the schema.
+7. Checkpoint and ask for approval.
 
 ## Self-Evaluate
 
-Does the episode hold attention for its whole duration? Is every spoken word
-audible and readable? Are subtitles inside the safe area? Does the audio hit the
-platform loudness target? If not, fix it before delivery.
+Does the episode hold attention for its whole duration? Do the first 10 seconds
+still carry the expectation the brief promised? Is every spoken word audible and
+readable? Are subtitles inside the safe area? Does the audio hit the platform
+loudness target? If not, fix it before delivery.

@@ -1,0 +1,18 @@
+# 爆款结构库 / Hit-structure library (v2.9 OPEN-05).
+#
+# Written only from a schema-valid `reference_breakdown` by
+#   python -m lib.shortdrama_library record-breakdown --project-id <id> --breakdown <path>
+# and read back with
+#   python -m lib.shortdrama_library query --structure-name "<name>"
+#
+# An entry keeps the ABSTRACT structure only: node ids/labels and the
+# audience state at each node, plus one `emotional_expectancy` sample and the
+# benchmark's source reference. The benchmark's concrete plot text
+# (nodes[].what_happens) is deliberately NOT stored — the originality policy
+# borrows the idea layer only (data/tropes/english_tropes.yaml).
+#
+# `query_library` annotates every record with `has_published_data`, so a
+# structure that a published episode actually ran stays separate from one that
+# is still an untested guess.
+version: "1.0"
+entries: []

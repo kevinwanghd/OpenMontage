@@ -1,0 +1,17 @@
+# 改编实验库 / Adaptation-experiment library (v2.9 OPEN-05).
+#
+# Written only from a schema-valid `performance_review` (plus the matching
+# `reference_breakdown`, when there is one) by
+#   python -m lib.shortdrama_library record-experiment --project-id <id> \
+#       --review <path> --breakdown <path>
+# and read back with
+#   python -m lib.shortdrama_library query --structure-name "<name>"
+#
+# Both outcomes are kept: an experiment that flopped is as useful as one that
+# worked, so nothing is ever filtered or deleted by result. Re-recording the
+# same project + episode updates that entry in place and keeps any field the
+# new payload does not carry. Every entry carries its metrics, its derived
+# value, the judgment written at the time, and `limitations` — a single
+# non-controlled change must never be read as a cause.
+version: "1.0"
+entries: []
