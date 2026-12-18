@@ -88,6 +88,7 @@ COST_REPORTING: dict[str, str] = {
     'ltx_video_modal': 'provider',
     'minimax_fal_video': 'provider',
     'minimax_image': 'provider',
+    'minimax_tts': 'provider',
     'minimax_video': 'provider',
     'music_gen': 'provider',
     'openai_image': 'provider',

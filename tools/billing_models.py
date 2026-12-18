@@ -119,6 +119,7 @@ BILLING_MODELS: dict[str, str] = {
     'math_animate': 'local',
     'minimax_fal_video': 'metered',
     'minimax_image': 'metered',
+    'minimax_tts': 'metered',
     'minimax_video': 'metered',
     'mistral_stt': 'metered',
     'mistral_tts': 'metered',
