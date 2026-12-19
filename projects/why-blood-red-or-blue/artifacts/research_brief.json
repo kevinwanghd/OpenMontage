@@ -1,0 +1,334 @@
+{
+  "version": "1.0",
+  "topic": "地球上为什么有的生物是红血，有的是蓝血？（从生物进化角度；6–10 岁儿童科普，同系列续集）",
+  "research_date": "2026-12-18",
+  "landscape": {
+    "existing_content": [
+      {
+        "title": "Hemocyanin — Wikipedia",
+        "url": "https://en.wikipedia.org/wiki/Hemocyanin",
+        "source": "wikipedia",
+        "angle": "encyclopedic overview",
+        "what_it_covers": "血蓝蛋白的结构、铜活性中心、氧合后呈蓝色、在软体动物与节肢动物中的分布、与血红蛋白效率对比",
+        "what_it_misses": "成人百科语言，未用孩子能懂的比喻组织成故事，也未回答进化为什么保留两种携氧方案"
+      },
+      {
+        "title": "Hemoglobin — Wikipedia",
+        "url": "https://en.wikipedia.org/wiki/Hemoglobin",
+        "source": "wikipedia",
+        "angle": "biochemistry overview",
+        "what_it_covers": "血红蛋白含铁血红素、红色、红细胞内携氧、脊椎动物与部分无脊椎动物分布、协作结合与演化",
+        "what_it_misses": "不会从儿童视角对比蓝血，也没有跨物种的进化取舍叙事"
+      },
+      {
+        "title": "Respiratory pigment — Wikipedia",
+        "url": "https://en.wikipedia.org/wiki/Respiratory_pigment",
+        "source": "wikipedia",
+        "angle": "comparative physiology overview",
+        "what_it_covers": "血红蛋白/血蓝蛋白/红血绿蛋白/血绿蛋白/蚯蚓血红蛋白等类型、金属与颜色、分布；血蓝蛋白可能在节肢与软体动物中分别起源",
+        "what_it_misses": "偏学术的分类表，缺乏面向 6–10 岁的因果链与画面感"
+      },
+      {
+        "title": "Horseshoe crab — Wikipedia",
+        "url": "https://en.wikipedia.org/wiki/Horseshoe_crab",
+        "source": "wikipedia",
+        "angle": "species encyclopedia + biomedical use",
+        "what_it_covers": "鲎的血液含铜基血蓝蛋白、呈亮蓝色；变形细胞用于内毒素检测 LAL；采血与保护争议",
+        "what_it_misses": "重点在生物医学，不解释为什么红色与蓝色两种携氧蛋白会在不同动物中并存"
+      },
+      {
+        "title": "Antarctic icefish — Wikipedia",
+        "url": "https://en.wikipedia.org/wiki/Antarctic_icefish",
+        "source": "wikipedia",
+        "angle": "species profile + cold adaptation",
+        "what_it_covers": "南极冰鱼丢失血红蛋白基因，血氧携带能力不到其他鱼类 10%，靠大心脏与扩张血管补偿；寒冷海水中氧溶解度高",
+        "what_it_misses": "只讲一种鱼的退化和补偿，未把它放进红血/蓝血/无血红蛋白的全局进化选择题"
+      },
+      {
+        "title": "Hemolymph — Wikipedia",
+        "url": "https://en.wikipedia.org/wiki/Hemolymph",
+        "source": "wikipedia",
+        "angle": "circulatory physiology overview",
+        "what_it_covers": "节肢动物开管循环中的血淋巴、血蓝蛋白氧合后由灰变蓝绿、部分昆虫不靠血淋巴运氧（气管系统）",
+        "what_it_misses": "面向成人、术语密集，缺少儿童可迁移的类比"
+      }
+    ],
+    "saturated_angles": [
+      "「章鱼有蓝色血因为含铜」一句话冷知识卡片",
+      "把蓝血动物简单列清单（章鱼、鲎、虾蟹）而不讲为什么",
+      "「红色血是更高级的进化」这类阶梯式误解"
+    ],
+    "underserved_gaps": [
+      "用铁/铜「两套携氧工具」的对比，把红血与蓝血的化学原因讲成 6–10 岁能懂的比喻",
+      "回答进化问题：为什么不是所有动物都用同一种携氧蛋白——效率、寒冷/低氧环境、祖先与身体结构造成的不同取舍",
+      "用鲎（蓝血）、章鱼（蓝血）、南极冰鱼（无血红蛋白）等真实例子说明自然选择不是「越高级越好」而是「在环境里够用/划算」"
+    ]
+  },
+  "trending": {
+    "recent_developments": [],
+    "active_discussions": [
+      {
+        "platform": "wikipedia/biomedical",
+        "topic_or_url": "https://en.wikipedia.org/wiki/Horseshoe_crab",
+        "sentiment": "鲎血用于检测内毒素与采血保护/合成替代 rFC 的讨论持续存在",
+        "key_quotes": []
+      }
+    ],
+    "timeliness_window": "evergreen"
+  },
+  "data_points": [
+    {
+      "claim": "血红蛋白是一种含铁血红素蛋白：每个血红素中心的亚铁离子（Fe²⁺）可结合一分子氧气，成年血红蛋白四聚体最多携带 4 个氧分子；它让血液呈红色，存在于几乎所有脊椎动物以及许多无脊椎动物、植物、真菌和细菌中。",
+      "source_url": "https://en.wikipedia.org/wiki/Hemoglobin",
+      "source_name": "Wikipedia — Hemoglobin",
+      "credibility": "secondary_source",
+      "surprise_factor": "notable",
+      "usable_as": "script_anchor"
+    },
+    {
+      "claim": "血蓝蛋白（hemocyanin）用铜而不是铁携氧：每个结合位点含两个铜原子、可结合一分子氧气；未结合氧气时接近无色，结合氧气后呈蓝色；它直接溶解在血淋巴中，而不是装在红细胞里。",
+      "source_url": "https://en.wikipedia.org/wiki/Hemocyanin",
+      "source_name": "Wikipedia — Hemocyanin",
+      "credibility": "secondary_source",
+      "surprise_factor": "counterintuitive",
+      "usable_as": "hook / stat_card"
+    },
+    {
+      "claim": "血蓝蛋白见于软体动物（章鱼、乌贼等）和节肢动物（虾、蟹、鲎、部分蜘蛛与蝎子等）；它可能在节肢动物和软体动物中分别起源，其超家族还与铜基酪氨酸酶（参与免疫、伤口修复与表皮形成）有关。",
+      "source_url": "https://en.wikipedia.org/wiki/Respiratory_pigment",
+      "source_name": "Wikipedia — Respiratory pigment",
+      "credibility": "secondary_source",
+      "surprise_factor": "notable",
+      "usable_as": "script_anchor"
+    },
+    {
+      "claim": "多数血蓝蛋白结合氧气不具协作性，按同样多的血计，携氧效率大约只有血红蛋白的四分之一；鲎等部分节肢动物的血蓝蛋白有协作结合（希尔系数约 1.6–3.0，血红蛋白通常 2.8–3.0）；对虾蟹这类甲壳动物来说，生活在寒冷、低氧分压的水里时，血蓝蛋白的氧运输比血红蛋白更有效。",
+      "source_url": "https://en.wikipedia.org/wiki/Hemocyanin",
+      "source_name": "Wikipedia — Hemocyanin",
+      "credibility": "secondary_source",
+      "surprise_factor": "counterintuitive",
+      "usable_as": "script_anchor / stat_card"
+    },
+    {
+      "claim": "鲎的血液含铜基血蓝蛋白，呈亮蓝色；其变形细胞被用于检测细菌内毒素的 LAL 试剂。",
+      "source_url": "https://en.wikipedia.org/wiki/Horseshoe_crab",
+      "source_name": "Wikipedia — Horseshoe crab",
+      "credibility": "secondary_source",
+      "surprise_factor": "surprising",
+      "usable_as": "hook / script_anchor"
+    },
+    {
+      "claim": "南极冰鱼（Channichthyidae）是唯一已知成体缺失血红蛋白的脊椎动物类群：血几乎无色，氧溶解在血浆中运输，携氧能力不到有血红蛋白近亲的 10%–20%；它们生活在寒冷（约 -1.8 至 2°C）、垂直混合良好且溶氧丰富的南大洋，靠约 4 倍血容量、约 5 倍心输出量、更粗的血管和更大的心脏来补偿。血红蛋白丢失是否属于适应性进化仍有争议：Sidell & O'Brien（2006）认为其适应优势被泵送大量血液的代价抵消，更多工作视其为主观中性或非适应性的随机事件；Corliss 等（2019）则提出丢失血红蛋白有节省铁的适应价值。",
+      "source_url": "https://en.wikipedia.org/wiki/Channichthyidae",
+      "source_name": "Wikipedia — Channichthyidae",
+      "credibility": "secondary_source",
+      "surprise_factor": "counterintuitive",
+      "usable_as": "script_anchor"
+    },
+    {
+      "claim": "血液颜色不只红与蓝：部分海生多毛类环节动物含绿血蛋白（chlorocruorin，铁血红素类，稀溶液偏绿、浓溶液偏浅红）；螠虫、腕足动物等使用不带血红素的铁蛋白——蚯蚓血红蛋白（hemerythrin），无氧时近无色、结合氧后呈紫粉色。",
+      "source_url": "https://en.wikipedia.org/wiki/Respiratory_pigment",
+      "source_name": "Wikipedia — Respiratory pigment",
+      "credibility": "secondary_source",
+      "surprise_factor": "surprising",
+      "usable_as": "script_anchor"
+    },
+    {
+      "claim": "节肢动物用血淋巴（hemolymph）进行开管循环；血蓝蛋白结合氧气后使血淋巴从灰色变为蓝绿色；昆虫主要用气管系统直接运氧，血淋巴通常不负责携氧。",
+      "source_url": "https://en.wikipedia.org/wiki/Hemolymph",
+      "source_name": "Wikipedia — Hemolymph",
+      "credibility": "secondary_source",
+      "surprise_factor": "notable",
+      "usable_as": "script_anchor"
+    }
+  ],
+  "audience_insights": {
+    "common_questions": [
+      "为什么章鱼的血是蓝色的？",
+      "为什么大多数动物的血是红色的？",
+      "鲎的血为什么是蓝色的？",
+      "血是蓝色是不是因为海水/铜？",
+      "有没有没有红血也没有蓝血的动物？",
+      "红色血和蓝色血哪个更厉害？"
+    ],
+    "misconceptions": [
+      {
+        "myth": "蓝血是因为海水把血染蓝了，或者血里溶了蓝色颜料。",
+        "reality": "蓝色来自含铜的血蓝蛋白在结合氧气后的颜色变化：未结合氧时接近无色，结合氧后才呈蓝色。",
+        "source": "Wikipedia — Hemocyanin / Hemolymph"
+      },
+      {
+        "myth": "红色血是更高级的进化，蓝血是低等动物。",
+        "reality": "血红蛋白与血蓝蛋白是不同动物谱系从祖先继承下来的携氧工具，再被各自环境筛选：多数血蓝蛋白按同样多的血计携氧效率约为血红蛋白四分之一，但对虾蟹这类甲壳动物，在寒冷、低氧分压的水里血蓝蛋白比血红蛋白更管用；进化不是从低级到高级的阶梯，也不是动物自己挑选的。",
+        "source": "Wikipedia — Hemocyanin / Respiratory pigment"
+      },
+      {
+        "myth": "所有无脊椎动物都是蓝血。",
+        "reality": "无脊椎动物也有铁基血红蛋白（如部分环节动物、线虫等）或绿血蛋白、蚯蚓血红蛋白等；昆虫多靠气管呼吸，血液不一定负责携氧。",
+        "source": "Wikipedia — Respiratory pigment / Hemoglobin / Hemolymph"
+      },
+      {
+        "myth": "蓝血动物只有章鱼。",
+        "reality": "鲎、虾蟹等节肢动物以及章鱼、乌贼等软体动物都可使用血蓝蛋白；鲎血呈亮蓝色，常被用作无热原检测试剂。",
+        "source": "Wikipedia — Hemocyanin / Horseshoe crab"
+      }
+    ],
+    "knowledge_level": "6–10 岁孩子见过自己擦伤时的红血，可能从上一支《章鱼为什么有 3 颗心脏》知道章鱼血是蓝色的；他们能理解「铁」「铜」作为材料，但对蛋白质、携氧和自然选择没有系统概念，需要用运输工具/接力/工具选择等具体比喻。",
+    "pain_points": [
+      "「蓝色=海水的颜色」的直觉误导",
+      "把进化理解成从低级到高级的直线升级",
+      "记住动物名字和颜色，却说不出为什么不同环境会保留不同方案"
+    ]
+  },
+  "angles_discovered": [
+    {
+      "name": "铁与铜：两套携氧工具",
+      "hook": "同样是把氧气送到全身，为什么大多数动物用铁（红），章鱼和鲎却用铜（蓝）？",
+      "type": "evergreen",
+      "why_now": "用孩子熟悉的「工具不同」解释化学差异，直接回答红血/蓝血的原因，并自然带出效率与环境的取舍。",
+      "grounded_in": [
+        "data_points[0]",
+        "data_points[1]",
+        "data_points[3]"
+      ]
+    },
+    {
+      "name": "进化不选最强，只选够用",
+      "hook": "蓝血携氧效率常常只有红血的四分之一，为什么它们没有灭绝？——因为自然选择看的不是「最强」，而是「在这片海里划不划算」。",
+      "type": "contrarian",
+      "why_now": "纠正「红血更高级」的阶梯式误解：多数血蓝蛋白按同样多的血计携氧效率约为血红蛋白四分之一，但对虾蟹这类甲壳动物，在寒冷、低氧分压的水里血蓝蛋白更管用；红/蓝更多是祖先传下来的工具再被环境筛选。冰鱼只在事实层面作为「寒冷富氧环境下也能缺失血红蛋白」的例子，不当作『进化做减法』的适应证据（其适应性仍有争议）。",
+      "grounded_in": [
+        "data_points[3]",
+        "data_points[5]"
+      ]
+    },
+    {
+      "name": "三种动物三种血：鲎、章鱼、冰鱼",
+      "hook": "鲎的血是蓝的，章鱼的血也是蓝的，南极冰鱼的血却几乎没有颜色——它们各自面对的是什么环境？",
+      "type": "narrative",
+      "why_now": "用三个具体物种做窗口：鲎（古老节肢动物+蓝色血蓝蛋白）、章鱼（软体动物+三颗心）、冰鱼（寒冷富氧海水+丢失血红蛋白），把宏观进化讲到孩子能复述。",
+      "grounded_in": [
+        "data_points[4]",
+        "data_points[2]",
+        "data_points[5]"
+      ]
+    },
+    {
+      "name": "血的颜色不止两种",
+      "hook": "地球上不只有红血和蓝血：还有绿色的血、紫粉色的血，甚至透明的血。",
+      "type": "evergreen",
+      "why_now": "用绿血（多毛类绿血蛋白）、紫粉（蚯蚓血红蛋白）和无色（冰鱼）扩展「血液颜色是携氧蛋白的颜色」这一核心概念，制造惊喜与记忆点。",
+      "grounded_in": [
+        "data_points[6]",
+        "data_points[5]"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://en.wikipedia.org/wiki/Hemoglobin",
+      "title": "Hemoglobin — Wikipedia",
+      "used_for": "血红蛋白含铁、红色、携氧、分布",
+      "reliability": "secondary"
+    },
+    {
+      "url": "https://en.wikipedia.org/wiki/Hemocyanin",
+      "title": "Hemocyanin — Wikipedia",
+      "used_for": "血蓝蛋白含铜、氧合显蓝、分布、效率与寒冷环境",
+      "reliability": "secondary"
+    },
+    {
+      "url": "https://en.wikipedia.org/wiki/Respiratory_pigment",
+      "title": "Respiratory pigment — Wikipedia",
+      "used_for": "多种呼吸色素对比、演化起源、绿血/蚯蚓血红蛋白",
+      "reliability": "secondary"
+    },
+    {
+      "url": "https://en.wikipedia.org/wiki/Horseshoe_crab",
+      "title": "Horseshoe crab — Wikipedia",
+      "used_for": "鲎的蓝色血蓝蛋白与 LAL 检测",
+      "reliability": "secondary"
+    },
+    {
+      "url": "https://en.wikipedia.org/wiki/Antarctic_icefish",
+      "title": "Antarctic icefish — Wikipedia",
+      "used_for": "冰鱼丢失血红蛋白、寒冷富氧海水与补偿机制",
+      "reliability": "secondary"
+    },
+    {
+      "url": "https://en.wikipedia.org/wiki/Hemolymph",
+      "title": "Hemolymph — Wikipedia",
+      "used_for": "血淋巴开管循环、血蓝蛋白变色、昆虫气管系统",
+      "reliability": "secondary"
+    },
+    {
+      "url": "https://en.wikipedia.org/wiki/Chlorocruorin",
+      "title": "Chlorocruorin — Wikipedia",
+      "used_for": "绿血蛋白在部分海生多毛类中的绿色",
+      "reliability": "secondary"
+    },
+    {
+      "url": "https://en.wikipedia.org/wiki/Hemerythrin",
+      "title": "Hemerythrin — Wikipedia",
+      "used_for": "蚯蚓血红蛋白（非血红素铁）与紫粉色/无色",
+      "reliability": "secondary"
+    },
+    {
+      "url": "https://en.wikipedia.org/wiki/Channichthyidae",
+      "title": "Channichthyidae — Wikipedia",
+      "used_for": "冰鱼缺失血红蛋白、冷水富氧、补偿机制及适应性争议",
+      "reliability": "secondary"
+    }
+  ],
+  "research_summary": "血的颜色不是「谁更高级」的排行榜：不同动物从祖先继承了不同的携氧工具，再被各自环境筛选。几乎所有脊椎动物和许多其他动物用含铁的血红蛋白（红色）；章鱼、乌贼、鲎、虾蟹等软体与节肢动物用含铜的血蓝蛋白（未结合氧近无色、结合氧后呈蓝色，多数按同样多的血计效率约为血红蛋白四分之一，但对虾蟹类甲壳动物在寒冷、低氧分压环境更有效）；此外还有绿血蛋白、含非血红素铁的蚯蚓血红蛋白等其他方案。南极冰鱼生活在寒冷富氧的南大洋并缺失血红蛋白，是否属于适应性进化仍有争议，本片只作事实展示，不当作「进化做减法」的证据。对 6–10 岁孩子，最好的故事线是「两套携氧工具 → 效率与环境筛选（限定对象） → 鲎/章鱼/冰鱼三个例子 → 进化是继承+筛选而不是升级」，同时纠正「蓝血是海水染的」「红血更高级」等误解。",
+  "metadata": {
+    "fetch_log": [
+      {
+        "tool": "WebFetch",
+        "url": "https://en.wikipedia.org/wiki/Hemocyanin",
+        "status": "ok"
+      },
+      {
+        "tool": "WebFetch",
+        "url": "https://en.wikipedia.org/wiki/Hemoglobin",
+        "status": "ok"
+      },
+      {
+        "tool": "WebFetch",
+        "url": "https://en.wikipedia.org/wiki/Respiratory_pigment",
+        "status": "ok"
+      },
+      {
+        "tool": "WebFetch",
+        "url": "https://en.wikipedia.org/wiki/Antarctic_icefish",
+        "status": "ok"
+      },
+      {
+        "tool": "WebFetch",
+        "url": "https://en.wikipedia.org/wiki/Horseshoe_crab",
+        "status": "ok"
+      },
+      {
+        "tool": "WebFetch",
+        "url": "https://en.wikipedia.org/wiki/Hemolymph",
+        "status": "ok"
+      },
+      {
+        "tool": "WebFetch",
+        "url": "https://en.wikipedia.org/wiki/Chlorocruorin",
+        "status": "ok"
+      },
+      {
+        "tool": "WebFetch",
+        "url": "https://en.wikipedia.org/wiki/Hemerythrin",
+        "status": "ok"
+      },
+      {
+        "tool": "WebFetch",
+        "url": "https://en.wikipedia.org/wiki/Channichthyidae",
+        "status": "ok"
+      }
+    ],
+    "source_limitations": "全部为 Wikipedia 二手百科条目（已互相交叉核对）；未抓取原始论文。关于「血蓝蛋白分别在节肢/软体动物起源」「对甲壳动物寒冷低氧环境更有利」「多数血蓝蛋白效率约为血红蛋白 1/4（按同样多的血计）」等表述按条目原文转述，已补上甲壳动物限定与比较前提。冰鱼丢失血红蛋白是否属于适应性进化仍有争议（Sidell & O'Brien 2006 认为非适应；Corliss 等 2019 提出节省铁假说），本片只作事实陈述，不写成「进化做减法」的证据。"
+  }
+}
