@@ -1,0 +1,753 @@
+{
+  "version": "1.0",
+  "project_id": "why-blood-red-or-blue",
+  "pipeline_type": "animated-explainer",
+  "stage": "proposal",
+  "status": "completed",
+  "timestamp": "2026-12-18T13:22:54.138004+00:00",
+  "checkpoint_policy": "guided",
+  "human_approval_required": true,
+  "human_approved": true,
+  "artifacts": {
+    "proposal_packet": {
+      "version": "1.0",
+      "concept_options": [
+        {
+          "id": "c1",
+          "title": "铁还是铜？动物血液颜色的进化选择题",
+          "hook": "同样是把氧气送到全身，大多数动物用铁，章鱼和鲎却用铜——为什么？",
+          "narrative_structure": "comparison",
+          "visual_approach": "同系列深海蓝绿底（#062a3a）+ 青绿 #16c7c1 + 珊瑚橙 #ff7a45；本片新增语义红 #ff5a5a（铁/血红蛋白）与语义蓝 #4aa8ff（铜/血蓝蛋白），只在携氧对比画面成对出现。用『携氧搬运工』分子角色、左右分屏血滴、环境条件卡（冷/暖、低氧/富氧，限定到具体动物）与鲎/章鱼/冰鱼三种动物档案卡，把化学差异与环境筛选讲成可看懂的对比。",
+          "suggested_playbook": "flat-motion-graphics",
+          "target_audience": "6–10 岁小学低年级儿童及陪看家长",
+          "target_platform": "generic",
+          "target_duration_seconds": 180,
+          "key_points": [
+            "血红蛋白用铁（Fe）血红素携带氧气，血液呈红色，存在于几乎所有脊椎动物和许多其他动物中。",
+            "血蓝蛋白用铜（Cu）携带氧气，未结合氧接近无色、结合氧后呈蓝色，见于章鱼等软体动物和鲎、虾蟹等节肢动物。",
+            "多数血蓝蛋白按同样多的血计携氧效率约为血红蛋白四分之一；但对虾蟹这类甲壳动物，在又冷又缺氧的水里血蓝蛋白比血红蛋白更管用。红/蓝更多是祖先传下来的工具，再被各自环境筛选——不是动物自己挑的，也不是越高级越好。",
+            "南极冰鱼缺失血红蛋白、血几乎无色，靠更大的血容量、心脏和更粗的血管补偿，生活在寒冷而溶氧丰富的南大洋；这种缺失是否属于适应性进化仍有争议，只作事实展示，不当作「进化做减法」的证据。"
+          ],
+          "core_message": "红血和蓝血主要是不同动物祖先传下来的两套携氧工具，再被各自环境筛选：铁基血红蛋白（红）或铜基血蓝蛋白（蓝）；没有谁更高级，也不是动物自己挑的。",
+          "cta": "你还想知道哪种动物的身体秘密？把答案写在评论区，记得收藏，转给爱看动物的小朋友。",
+          "tone": "好奇、明亮、像蹲下来跟孩子说话的科学老师",
+          "grounded_in": [
+            "data_points[0]",
+            "data_points[1]",
+            "data_points[3]",
+            "data_points[4]",
+            "data_points[5]"
+          ],
+          "why_this_works": "直接回答用户的问题（红血 vs 蓝血），用「两种工具」的对比讲清化学原因，再用效率与环境筛选解释进化选择，并加入鲎、章鱼、冰鱼三个真实例子制造惊喜；同系列视觉与男声降低观看门槛；按 6–10 岁适龄删去了绿血/紫血等超载内容。"
+        },
+        {
+          "id": "c2",
+          "title": "蓝血效率只有四分之一，为什么没被淘汰？",
+          "hook": "多数蓝血按同样多的血计携氧效率只有红血的四分之一，为什么章鱼和鲎没有灭绝？",
+          "narrative_structure": "myth_busting",
+          "visual_approach": "从「效率排行榜」的反差开场：红色能量条 vs 蓝色能量条先制造疑问，再用环境转盘（冷/暖、高氧/低氧）、红细胞内部 vs 血淋巴溶解两种装载方式、南极冰鱼「放弃血红蛋白」的极端案例翻转『红血更高级』的直觉。",
+          "suggested_playbook": "flat-motion-graphics",
+          "target_audience": "6–10 岁小学低年级儿童及陪看家长",
+          "target_platform": "generic",
+          "target_duration_seconds": 180,
+          "key_points": [
+            "多数血蓝蛋白按同样多的血计携氧效率约为血红蛋白四分之一，且多数结合氧不具协作性。",
+            "但对虾蟹这类甲壳动物，在又冷又缺氧的水里，血蓝蛋白比血红蛋白更管用；鲎等部分节肢动物的血蓝蛋白还能协作结合氧气。",
+            "进化不是升级打怪：红/蓝更多是祖先传下来的工具，再被环境筛选；不同谱系保留了不同方案。",
+            "冰鱼在寒冷富氧的南大洋缺失血红蛋白也能存活（是否属于适应性进化仍有争议），说明环境条件会改变「够用」的标准，但不能简单说成进化做减法。"
+          ],
+          "core_message": "自然选择不选「最强」，只选「在当下环境里够用且划算」的方案。",
+          "cta": "如果你能设计一种动物，你会给它铁血还是铜血？评论区见。",
+          "tone": "好奇、带一点惊喜反转的科普老师",
+          "grounded_in": [
+            "data_points[3]",
+            "data_points[2]",
+            "data_points[5]"
+          ],
+          "why_this_works": "用强反常识（效率只有 1/4）制造信息差，直接纠正「红血更高级」的误解；限定到甲壳动物与同样多的血，避免误导；解释链条比 c1 更抽象。"
+        },
+        {
+          "id": "c3",
+          "title": "鲎、章鱼、冰鱼：三种动物三种血",
+          "hook": "鲎的血是蓝的，章鱼的血是蓝的，南极冰鱼的血几乎没有颜色——它们各自经历了什么？",
+          "narrative_structure": "journey",
+          "visual_approach": "三条动物档案卡依次展开：鲎（古老节肢动物，蓝色血蓝蛋白）、章鱼（软体动物，三颗心脏与蓝血）、南极冰鱼（无血红蛋白、白色/几乎透明的血）；用地图/温度计/氧气计把物种与生境绑定。",
+          "suggested_playbook": "flat-motion-graphics",
+          "target_audience": "6–10 岁小学低年级儿童及陪看家长",
+          "target_platform": "generic",
+          "target_duration_seconds": 180,
+          "key_points": [
+            "鲎：节肢动物，用铜基血蓝蛋白，血呈亮蓝色。",
+            "章鱼：软体动物，用血蓝蛋白，血也是蓝色，而且有三颗心脏。",
+            "南极冰鱼：缺失血红蛋白，血液携氧能力不到有血红蛋白近亲的 10%–20%，靠更大的血容量、心脏和血管补偿，生活在寒冷富氧的南大洋；是否属于适应性进化仍有争议。",
+            "三种方案对应不同环境与演化路径，进化是分支不是阶梯。"
+          ],
+          "core_message": "不同动物用不同的携氧方案活在各自的环境里——没有唯一标准答案。",
+          "cta": "下一期想看哪种动物？评论区点题。",
+          "tone": "故事感、探索式",
+          "grounded_in": [
+            "data_points[4]",
+            "data_points[2]",
+            "data_points[5]"
+          ],
+          "why_this_works": "三个具体物种让孩子容易跟着角色走；但红/蓝的化学原理容易被故事冲淡，适合作为叙事型备选。"
+        }
+      ],
+      "selected_concept": {
+        "concept_id": "c1",
+        "rationale": "用户指定主题为「地球上为什么有的生物是红血，有的是蓝血，从生物进化角度是怎么选择的」，并选定 6–10 岁同系列续集、约 3 分钟、沿用上一支视觉与制作配置。c1 以「铁/铜两套携氧工具 → 效率与环境筛选 → 鲎/章鱼/冰鱼例子 → 进化是继承+筛选不是升级」直接回答主题；c1 在结构上是 c2（效率反转）与 c3（动物案例）的合并，并删去超载的『其他颜色』整节。",
+        "modifications": [
+          "沿用同系列视觉语言（深海蓝绿 + 珊瑚橙 + 奶油白）并新增语义红 #ff5a5a / 语义蓝 #4aa8ff",
+          "旁白字数上限 ≤520 字，按上一支实测约 3.0 字/秒（speech-02-hd，speed 0.76）加段间停顿控制在 180 秒内",
+          "删去『其他颜色的血』（绿血蛋白/蚯蚓血红蛋白）整节，把时间留给效率与环境筛选",
+          "c1 合并 c2+c3 的角度：两套工具对比为主线，纳入效率反转与鲎/章鱼/冰鱼案例",
+          "沿用 MiniMax TTS speech-02-hd 男声 male-qn-qingse、Remotion Atelier、本地 CC0 ambient 曲目 The Lazy Daze",
+          "平台：视频号/公众号，横屏 16:9 1920x1080 30fps，目标 180 秒，预算上限 $2"
+        ]
+      },
+      "production_plan": {
+        "pipeline": "animated-explainer",
+        "playbook": "flat-motion-graphics",
+        "stages": [
+          {
+            "stage": "research",
+            "approach": "已通过 WebFetch 核对 8 个公开百科来源并记录在 research_brief（血红蛋白/血蓝蛋白/多种呼吸色素/鲎/南极冰鱼/血淋巴）；未抓取原始论文，限制写在 metadata.source_limitations。",
+            "tools": []
+          },
+          {
+            "stage": "proposal",
+            "approach": "本提案：3 个概念方案 + 选定 c1 + 工具/成本/音乐/配音/运行时/创作模式。",
+            "tools": []
+          },
+          {
+            "stage": "script",
+            "approach": "中文儿童科普旁白稿（≤520 字，按上一支实测约 3.0 字/秒排 180 秒内）；为「鲎 hòu」「血蓝蛋白」等加 pronunciation_guides；先过独立 QA 门：由与作者不同模型的独立 agent 质检（全新上下文、brief 不含作者自评、reviewer 记 independent-agent:<model> 且带 dispatch_id、按 .state/qa_rotation.json 轮换），verdict=pass 才进分镜；不可用时不得自审顶替，必须标「未经独立质检」并写 fallback_decision。",
+            "tools": []
+          },
+          {
+            "stage": "scene_plan",
+            "approach": "按 Remotion Atelier 手写场景规划约 16-20 个镜头：开场红/蓝血反差、铁与铜两套工具、血红蛋白携氧、血蓝蛋白携氧、效率与环境筛选（限定甲壳动物）、鲎/章鱼/冰鱼案例、进化是继承+筛选的总结与互动。产出 scene_plan.json。",
+            "tools": []
+          },
+          {
+            "stage": "assets",
+            "approach": "通过 image_selector 路由 minimax_image 生成约 10 张关键插画（鲎、章鱼、冰鱼、血滴与场景底图等）；每张插画对照来源核对形态（鲎：5 对附肢+剑尾；冰鱼：鳄形吻、无色血；章鱼：8 腕），不合格重生成，重生成计入预算；通过 minimax_tts（speech-02-hd，male-qn-qingse，speed 0.76）合成 8 段左右旁白（只返回句级 subtitle，仅存档/校验）；用本地 faster-whisper（建议 small；base 已缓存但生僻字风险高）做词级对齐生成 word_timings_global.json；music_library 读取本地 The Lazy Daze（CC0 ambient）作铺底；产出 asset_manifest.json。",
+            "tools": [
+              {
+                "tool_name": "image_selector",
+                "role": "生成鲎/章鱼/冰鱼/血滴等主题插画（约 10 张），路由到 minimax_image",
+                "provider": "minimax",
+                "available": true,
+                "estimated_cost_usd": 0.035,
+                "why_this_provider": "minimax_image 已配置且 $0.0035/张；与上一支同系列插画风格，dashscope_image 作备选"
+              },
+              {
+                "tool_name": "minimax_tts",
+                "role": "中文旁白合成（speech-02-hd / male-qn-qingse，返回句级 subtitle_file 时间）",
+                "provider": "minimax",
+                "available": true,
+                "estimated_cost_usd": 0.0105,
+                "why_this_provider": "上一支实测可用且用户选定男声 male-qn-qingse；豆包 55000000 / dashscope 403 已不可用"
+              },
+              {
+                "tool_name": "music_library",
+                "role": "选曲 The Lazy Daze（CC0，ambient）作铺底",
+                "provider": "local",
+                "available": true,
+                "estimated_cost_usd": 0.0,
+                "why_this_provider": "本地曲库已登记 licenses.json，commercial_use=true，零边际成本，与上一支同系列听感"
+              }
+            ],
+            "fallback_if_unavailable": "若 minimax_tts 不可用：停下来向用户报告，不默默切换音色或 provider；若插画生成失败：先重试/减少插画张数，仍失败则停下报告；若 faster-whisper 词级对齐失败：换模型/重试，仍失败则停下报告，不回退到手填秒数。"
+          },
+          {
+            "stage": "edit",
+            "approach": "按 scene_plan 写 edit_decisions（render_runtime=remotion, renderer_family=explainer-teacher, composition_mode=atelier）；词级时间来源：minimax 句级 subtitle（仅存档/校验）+ 本地 faster-whisper 词级对齐 → word_timings_global.json → cue_map_sources.json（token＋occurrence＋繁简/同音归一化）→ cue_map.json；token 未命中必须人工核对，不许回退到手填秒数；cue 锚点优先用 ASR 稳定识别的词；提前记录 transcript_comparison 对中文无空格分段可能产生的假阳性，机械质检时按人工复核处理；成片不烧录字幕（subtitles.ass 仅存档），画面文字与旁白不得是同一句话；关键数字以画面文字呈现。",
+            "tools": []
+          },
+          {
+            "stage": "compose",
+            "approach": "video_compose 走 Remotion atelier 路径渲染项目专属手写场景，产出 render_report.json 与 final_review.json；音频混音由 audio_mixer full_mix 完成并 mux 到成片：曲目 The Lazy Daze 实测 172.42 秒，短于 180 秒目标，需 loop + 接缝交叉淡化 + fade in 2s / fade out 3s，music base 0.32、ducking 到 0.12（attack 200ms / release 600ms），loudnorm 目标 I=-14 LUFS、TP=-1.5 dBTP；渲染后检查 172 秒附近无突变、无提前静音；渲染后跑 frame_sweep 机械扫描生成 qa_report_compose.json；把合成入口源码留一份到 artifacts/composition*/ 以便复现。",
+            "tools": [
+              {
+                "tool_name": "video_compose",
+                "role": "Remotion atelier 渲染 1080p 16:9 成片",
+                "provider": "remotion",
+                "available": true,
+                "estimated_cost_usd": 0.0
+              },
+              {
+                "tool_name": "audio_mixer",
+                "role": "旁白与 ambient 铺底混音、ducking 与响度处理",
+                "provider": "ffmpeg",
+                "available": true,
+                "estimated_cost_usd": 0.0
+              }
+            ],
+            "fallback_if_unavailable": "不静默换运行时；若 Remotion 失败，停下来向用户报告并请选择重试或经批准更换运行时"
+          },
+          {
+            "stage": "publish",
+            "approach": "export_bundle 导出成片与发布物料（标题/简介/封面/章节），产出 publish_log.json；平台：视频号/公众号，16:9 1080p 30fps，约 180 秒；成片画面不出现任何 AI 声明/水印（沿用上一支约定），发布前请用户确认在视频号/公众号勾选平台『AI 生成』声明，发布文案与置顶评论保留制作披露（含《人工智能生成合成内容标识办法》2025-09-01 施行的合规提示）。",
+            "tools": []
+          }
+        ],
+        "renderer_family": "explainer-teacher",
+        "render_runtime": "remotion",
+        "composition_mode": "atelier",
+        "art_direction": "同系列深海科普续集：背景 #062a3a 深蓝绿，主标注 #16c7c1 青绿，强调 #ff7a45 珊瑚橙，文字奶油白 #fff8ec；本片新增语义红 #ff5a5a（铁/血红蛋白）与语义蓝 #4aa8ff（铜/血蓝蛋白）。用『携氧搬运工』分子角色、左右分屏血滴、环境转盘、动物档案卡与血色对照图，让每一段都有一个新主视觉；圆润粗体无衬线中文标题；避免企业蓝 PPT 渐变、密集文字表和静态长停留。 字体沿用系列字体栈：Microsoft YaHei 900/700/500 + 数字 Arial Rounded MT Bold 兜底，字号梯度 132/96/64/44/32 px。",
+        "taste_profile": {
+          "design_read": "像蹲下来和孩子说话的海洋进化课：先被红血/蓝血的反差吸引，再用两套携氧工具和真实动物例子理解『进化不是升级，而是适应环境』。",
+          "visual_variance": 7,
+          "motion_intensity": 6,
+          "information_density": 5,
+          "palette_discipline": "深海蓝绿底 + 青绿 + 珊瑚橙 + 奶油白为系列基色；红/蓝只在携氧对比章节成对作为语义色出现，全片不超过 6 个主色；不引入绿血/紫粉等其他血色",
+          "layout_variation": "满幅插画、分屏血滴、分子搬运小剧场、效率对比条、动物档案卡、环境转盘、错题板、结尾便利贴轮换，不连续三场同版式",
+          "reference_strategy": "不复制任何现有视频；延续上一支原创系列视觉语言，本片每个场景使用新的主视觉主体与图解码",
+          "anti_patterns": [
+            "企业蓝渐变 PPT 感",
+            "把蓝血说成低等/红血说成高级的阶梯叙事",
+            "「蓝血=海水染色」等错误解释",
+            "卡通过度幼稚化（太吵闹的音效/花哨转场）"
+          ],
+          "quality_gates": [
+            "每 8-10 秒至少一次视觉变化",
+            "关键数字有画面文字对应，且画面文字与旁白不同句",
+            "画面文字入场时刻由 TTS 词级边界推导，无手填秒数；渲染后逐段互相关与抽帧核对",
+            "旁白与画面标注一致",
+            "独立脚本质检 PASS（reviewer=independent-agent:<model> 带 dispatch_id）+ 成片机械抽帧质检 PASS"
+          ]
+        },
+        "music_source": {
+          "source_type": "user_library",
+          "track_path": "music_library/ambient-tensor-x-sub-hero-the-la.mp3",
+          "provider": "local",
+          "mood_direction": "ambient 铺底，轻快不抢旁白，与上一支同系列听感；曲目 172.42s < 180s，按 loop+接缝交叉淡化+ducking 方案铺底",
+          "estimated_cost_usd": 0.0
+        },
+        "voice_selection": {
+          "provider": "minimax",
+          "voice_id": "male-qn-qingse",
+          "rationale": "用户选定沿用上一支配置（MiniMax speech-02-hd 男声）；上一支实测可用，豆包/dashscope 不可用",
+          "estimated_cost_usd": 0.0105,
+          "delivery_style": "温暖、好奇、像蹲下来跟孩子说话的科普老师；关键对比词放慢并留停顿",
+          "pacing_policy": "speech-02-hd speed=0.76（与上一支一致）；按上一支实测约 3.0 字/秒排稿（≤520 字，含 0.3s 开头、0.6s×7 段间、0.6s 结尾）；用本地 faster-whisper 词级对齐生成 cue_map",
+          "sample_approval_required": false
+        },
+        "decision_log_ref": "D:\\Code\\OpenMontage\\projects\\why-blood-red-or-blue\\decision_log.json",
+        "quality_tradeoffs": [
+          {
+            "tradeoff": "Atelier 手写 Remotion 场景（高独特性/高 token 迭代） vs Templated 复用 stock 场景（快/同质化）",
+            "recommendation": "用户已选沿用 Remotion Atelier；继续手写新场景确保同系列但不同画面",
+            "quality_impact": "视觉更专属，但制作耗时更长"
+          },
+          {
+            "tradeoff": "minimax_image 生成约 10 张插画（约 $0.035） vs 纯 Remotion 矢量绘制（$0）",
+            "recommendation": "先生成 10 张以内插画（鲎/章鱼/冰鱼等），矢量图形负责图表与动效",
+            "quality_impact": "动物形象更生动，成本仍很低"
+          },
+          {
+            "tradeoff": "MiniMax TTS 男声（约 $0.0105） vs 免费本地 piper",
+            "recommendation": "沿用上一支已验证的 MiniMax 男声",
+            "quality_impact": "中文自然度和系列一致性更好"
+          }
+        ],
+        "alternative_paths": [
+          {
+            "description": "纯 Remotion 矢量图形，不用 AI 插画；音乐用本地库；TTS 用免费 piper",
+            "total_cost_usd": 0.0,
+            "quality_level": "budget",
+            "what_changes": "零付费、但鲎/冰鱼造型由代码绘制，生动度与音色下降"
+          },
+          {
+            "description": "默认方案：minimax_image 10 张插画 + MiniMax TTS 男声 + 本地 ambient 音乐 + Remotion Atelier",
+            "total_cost_usd": 0.0455,
+            "quality_level": "standard",
+            "what_changes": "成本极低，质量与系列一致性平衡"
+          }
+        ],
+        "delivery_promise": {
+          "promise_type": "teacher_explainer",
+          "motion_required": true,
+          "source_required": false,
+          "tone_mode": "playful",
+          "quality_floor": "presentable",
+          "approved_fallback": null
+        }
+      },
+      "cost_estimate": {
+        "total_estimated_usd": 0.0455,
+        "line_items": [
+          {
+            "tool": "minimax_image",
+            "operation": "血液颜色/动物主题插画与底图",
+            "quantity": 10,
+            "estimated_usd": 0.035,
+            "notes": "$0.0035/张；实际按场景需要生成 7-10 张"
+          },
+          {
+            "tool": "minimax_tts",
+            "operation": "中文旁白合成（约 600 字，3 分钟，speech-02-hd 男声）",
+            "quantity": 1,
+            "estimated_usd": 0.0105,
+            "notes": "按 len(text)×0.000015 估算；实际以账户 usage_characters 为准"
+          },
+          {
+            "tool": "music_library",
+            "operation": "The Lazy Daze (ambient, CC0) 铺底",
+            "quantity": 1,
+            "estimated_usd": 0.0,
+            "notes": "本地曲库，已登记 licenses.json"
+          },
+          {
+            "tool": "video_compose",
+            "operation": "Remotion atelier 本地渲染 1080p 16:9",
+            "quantity": 1,
+            "estimated_usd": 0.0,
+            "notes": "本地渲染，零 API 成本"
+          }
+        ],
+        "budget_cap_usd": 2.0,
+        "budget_verdict": "within_budget",
+        "savings_options": [
+          "只用 6-8 张插画、其余用 Remotion 矢量图形，可压到约 $0.03",
+          "不需要图像时改用纯矢量图形，可压到约 $0.0105"
+        ]
+      },
+      "approval": {
+        "status": "approved",
+        "user_notes": "用户 2026-12-18 确认：批准 c1·全片预授权（两套携氧工具→效率与环境筛选→鲎/章鱼/冰鱼案例→进化是继承+筛选）；预算估算 $0.0455，上限 $2.00；AI 生成标识采用平台勾选『AI 生成』声明 + 发布文案/置顶评论披露。",
+        "approved_budget_usd": 2.0
+      },
+      "metadata": {
+        "target_platform_detail": "视频号/公众号（横屏 16:9）",
+        "target_audience": "6–10 岁小学低年级（同系列续集）",
+        "target_duration_seconds": 180,
+        "platform_specs": "视频号/公众号：16:9 1920x1080 30fps，目标 180 秒，封面 16:9",
+        "series": "why-octopus-three-hearts"
+      }
+    },
+    "decision_log": {
+      "version": "1.0",
+      "project_id": "why-blood-red-or-blue",
+      "decisions": [
+        {
+          "decision_id": "d-001",
+          "stage": "proposal",
+          "category": "pipeline_selection",
+          "subject": "生产流水线",
+          "options_considered": [
+            {
+              "option_id": "animated-explainer",
+              "label": "animated-explainer 管线",
+              "score": 0.95,
+              "reason": "儿童科普系列续集；有独立脚本 QA 门与成片机械 QA 门、Atelier 手写路径",
+              "rejected_because": ""
+            }
+          ],
+          "selected": "animated-explainer",
+          "reason": "用户明确选定沿用上一支制作配置，新片为独立儿童科普系列续集。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 1.0
+        },
+        {
+          "decision_id": "d-002",
+          "stage": "proposal",
+          "category": "concept_selection",
+          "subject": "选题与概念",
+          "options_considered": [
+            {
+              "option_id": "c1",
+              "label": "铁还是铜？动物血液颜色的进化选择题",
+              "score": 0.95,
+              "reason": "直接回答红血/蓝血与进化选择，衔接上一支",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "c2",
+              "label": "蓝血效率只有四分之一，为什么没被淘汰？",
+              "score": 0.75,
+              "reason": "强反常识",
+              "rejected_because": "解释门槛略高，作为备选"
+            },
+            {
+              "option_id": "c3",
+              "label": "鲎、章鱼、冰鱼：三种动物三种血",
+              "score": 0.75,
+              "reason": "叙事生动",
+              "rejected_because": "化学原理易被故事冲淡，作为备选"
+            }
+          ],
+          "selected": "c1",
+          "reason": "待用户批准：推荐 c1 以「铁/铜两套工具 → 效率与环境 → 三种动物 → 进化不是升级」直接回答用户主题。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 0.9
+        },
+        {
+          "decision_id": "d-003",
+          "stage": "proposal",
+          "category": "render_runtime_selection",
+          "subject": "渲染运行时",
+          "options_considered": [
+            {
+              "option_id": "remotion",
+              "label": "Remotion",
+              "score": 0.95,
+              "reason": "React 场景栈适合图卡/标注/对比/分子小剧场；沿用上一支已验证管线",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "hyperframes",
+              "label": "HyperFrames",
+              "score": 0.4,
+              "reason": "HTML/GSAP 动效也可实现",
+              "rejected_because": "当前机器 video_compose.get_info().render_engines.hyperframes=false，不可用"
+            },
+            {
+              "option_id": "ffmpeg",
+              "label": "FFmpeg",
+              "score": 0.2,
+              "reason": "本地可用但只适合拼接/静态图",
+              "rejected_because": "无法做手写动态图解与弹簧入场，且与系列风格不符"
+            }
+          ],
+          "selected": "remotion",
+          "reason": "用户选定沿用上一支 Remotion Atelier；本机实测仅 Remotion 可用（hyperframes=false）。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 1.0
+        },
+        {
+          "decision_id": "d-004",
+          "stage": "proposal",
+          "category": "composition_mode",
+          "subject": "构作模式",
+          "options_considered": [
+            {
+              "option_id": "atelier",
+              "label": "Atelier 手写专属场景",
+              "score": 0.95,
+              "reason": "新场景/新图解，系列独特性高；用户已选沿用",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "templated",
+              "label": "Templated 复用 stock 场景",
+              "score": 0.4,
+              "reason": "快但同质化",
+              "rejected_because": "与 hero 儿童科普定位和系列延续要求不符"
+            }
+          ],
+          "selected": "atelier",
+          "reason": "用户选定沿用上一支 Atelier 配置。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 1.0
+        },
+        {
+          "decision_id": "d-005",
+          "stage": "proposal",
+          "category": "playbook_selection",
+          "subject": "风格 playbook",
+          "options_considered": [
+            {
+              "option_id": "flat-motion-graphics",
+              "label": "flat-motion-graphics",
+              "score": 0.9,
+              "reason": "与上一支一致，扁平矢量+标注动效适合本片",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "custom",
+              "label": "自定义 playbook",
+              "score": 0.7,
+              "reason": "可更细调",
+              "rejected_because": "系列延续不需要另起炉灶"
+            }
+          ],
+          "selected": "flat-motion-graphics",
+          "reason": "沿用系列视觉语法，具体 art_direction 在 compose 前单独锁定。",
+          "user_visible": true,
+          "user_approved": false,
+          "confidence": 0.9
+        },
+        {
+          "decision_id": "d-006",
+          "stage": "proposal",
+          "category": "music_source",
+          "subject": "背景音乐",
+          "options_considered": [
+            {
+              "option_id": "ambient-lazy-daze",
+              "label": "The Lazy Daze（本地 CC0 ambient）",
+              "score": 0.95,
+              "reason": "与上一支同系列听感，本地曲库 commercial_use=true",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "upbeat",
+              "label": "It's Just A Burning Memory (8-bit)",
+              "score": 0.4,
+              "reason": "更活泼但音色突兀",
+              "rejected_because": "可能抢旁白，与系列听感不一致"
+            }
+          ],
+          "selected": "ambient-lazy-daze",
+          "reason": "用户选定沿用本地 CC0 ambient 配乐；曲库中 The Lazy Daze 与上一支一致。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 1.0
+        },
+        {
+          "decision_id": "d-007",
+          "stage": "proposal",
+          "category": "voice_selection",
+          "subject": "旁白音色",
+          "options_considered": [
+            {
+              "option_id": "minimax-male-qn-qingse",
+              "label": "MiniMax speech-02-hd / male-qn-qingse（男声）",
+              "score": 0.95,
+              "reason": "上一支实测可用且用户选定；保持系列声音一致",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "doubao-liufei",
+              "label": "豆包刘飞",
+              "score": 0.2,
+              "reason": "原默认",
+              "rejected_because": "实测 HTTP 500 code 55000000 资源未授权"
+            },
+            {
+              "option_id": "dashscope-tts",
+              "label": "dashscope_tts",
+              "score": 0.2,
+              "reason": "备选",
+              "rejected_because": "实测 HTTP 403"
+            }
+          ],
+          "selected": "minimax-male-qn-qingse",
+          "reason": "用户选定沿用上一支 MiniMax 男声配置。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 1.0
+        },
+        {
+          "decision_id": "d-008",
+          "stage": "proposal",
+          "category": "provider_selection",
+          "subject": "图像生成 provider",
+          "options_considered": [
+            {
+              "option_id": "minimax_image",
+              "label": "minimax_image（image-01）",
+              "score": 0.95,
+              "reason": "$0.0035/张，与上一支同系列插画风格；已配置可用",
+              "rejected_because": ""
+            }
+          ],
+          "selected": "minimax_image",
+          "reason": "与上一支同系列视觉策略一致，成本极低。",
+          "user_visible": true,
+          "user_approved": false,
+          "confidence": 0.95
+        },
+        {
+          "decision_id": "d-009",
+          "stage": "proposal",
+          "category": "concept_selection",
+          "subject": "目标受众/时长/画幅/平台约束",
+          "options_considered": [
+            {
+              "option_id": "chosen",
+              "label": "6–10 岁 · 约 3 分钟 · 横屏 16:9 · 视频号/公众号 · 同系列续集",
+              "score": 1.0,
+              "reason": "用户逐项确认",
+              "rejected_because": ""
+            }
+          ],
+          "selected": "chosen",
+          "reason": "用户 2026-12-18 逐项确认：6–10 岁同系列续集、约 3 分钟、同系列视觉延续、沿用上一支制作配置（Remotion Atelier + MiniMax 男声 + 本地 CC0 ambient + 横屏视频号/公众号 + $2 预算上限）。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 1.0
+        },
+        {
+          "decision_id": "d-010",
+          "stage": "research",
+          "category": "fallback_decision",
+          "subject": "研究检索方式",
+          "options_considered": [
+            {
+              "option_id": "webfetch-direct",
+              "label": "WebFetch 直接抓取公开百科条目",
+              "score": 0.9,
+              "reason": "一次并行抓取 8 个公开页面，覆盖血红蛋白/血蓝蛋白/呼吸色素/鲎/冰鱼/血淋巴/绿血/蚯蚓血红蛋白",
+              "rejected_because": ""
+            }
+          ],
+          "selected": "webfetch-direct",
+          "reason": "本阶段直接抓取公开百科来源并交叉核对；未使用搜索聚合接口，限制记录在 research_brief.metadata.source_limitations。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 0.95
+        },
+        {
+          "decision_id": "d-011",
+          "stage": "proposal",
+          "category": "playbook_selection",
+          "subject": "字幕与画面文字规则",
+          "options_considered": [
+            {
+              "option_id": "no-burn-key-numbers",
+              "label": "不烧字幕 + 关键数字画面文字 + 词级 cue",
+              "score": 0.95,
+              "reason": "沿用上一支约定",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "burn-subtitles",
+              "label": "烧录字幕",
+              "score": 0.3,
+              "reason": "可访问性更好",
+              "rejected_because": "与上一支系列约定和用户要求不符"
+            }
+          ],
+          "selected": "no-burn-key-numbers",
+          "reason": "用户既定约束（上一支沿用）：成片不烧字幕（subtitles.ass 仅存档）；关键数字以画面文字呈现；画面文字入场由 TTS 词级边界推导（禁止手填秒数）；画面文字与旁白不同句。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 0.95
+        },
+        {
+          "decision_id": "d-012",
+          "stage": "proposal",
+          "category": "approval_policy",
+          "subject": "AI 生成内容标识与披露",
+          "options_considered": [
+            {
+              "option_id": "platform-ai-label",
+              "label": "平台勾选『AI 生成』声明 + 发布文案/置顶评论披露",
+              "score": 0.95,
+              "reason": "符合《人工智能生成合成内容标识办法》2025-09-01 施行要求；画面本身不出现 AI 声明字样沿用上一支约定",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "description-only",
+              "label": "仅发布文案披露",
+              "score": 0.5,
+              "reason": "沿用上一支",
+              "rejected_because": "可能不满足平台显式标识合规要求，需用户拍板"
+            }
+          ],
+          "selected": "platform-ai-label",
+          "reason": "待用户确认：成片画面不出现任何 AI 声明/水印；发布前在视频号/公众号勾选平台『AI 生成』声明，并在发布文案/置顶评论保留制作披露。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 0.95
+        },
+        {
+          "decision_id": "d-013",
+          "stage": "proposal",
+          "category": "concept_selection",
+          "subject": "旁白字数与时长上限",
+          "options_considered": [
+            {
+              "option_id": "520chars",
+              "label": "≤520 字，按约 3.0 字/秒排 180s",
+              "score": 0.95,
+              "reason": "上一支实测 520 字→旁白 171.89s、成片 177.6s；留出段间停顿",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "600chars",
+              "label": "600 字",
+              "score": 0.4,
+              "reason": "信息更多",
+              "rejected_because": "按 3.3 字/秒已超 180s，按实测 3.0 字/秒会到 200s"
+            }
+          ],
+          "selected": "520chars",
+          "reason": "上一支同参数实测约 3.0 字/秒；本片目标 180 秒，字数上限改为 ≤520 字，避免超时。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 0.95
+        },
+        {
+          "decision_id": "d-014",
+          "stage": "proposal",
+          "category": "concept_selection",
+          "subject": "内容范围取舍",
+          "options_considered": [
+            {
+              "option_id": "drop-other-colors",
+              "label": "删去『其他颜色的血』整节",
+              "score": 0.9,
+              "reason": "把时间留给效率与环境筛选；避免色彩语义位不足与『蚯蚓血红蛋白』命名误导",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "keep-other-colors",
+              "label": "保留绿血/紫粉色段落",
+              "score": 0.5,
+              "reason": "惊喜点更多",
+              "rejected_because": "造成超载，挤占主线时间，且与 6 色纪律冲突"
+            }
+          ],
+          "selected": "drop-other-colors",
+          "reason": "待用户批准：c1 为 c2+c3 合并主线，删去其他血色内容，聚焦红/蓝与进化筛选。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 0.95
+        },
+        {
+          "decision_id": "d-015",
+          "stage": "proposal",
+          "category": "approval_policy",
+          "subject": "proposal 审批人与全片预授权",
+          "options_considered": [
+            {
+              "option_id": "pi-review-then-user-preauth",
+              "label": "Pi 复审 P0/P1 修复后由用户批准并预授权全片",
+              "score": 0.95,
+              "reason": "Pi 复审 4 P0 + 4 P1 均已修复；用户 2026-12-18 选择批准 c1·全片预授权，并确认平台 AI 声明 + 文案披露",
+              "rejected_because": ""
+            }
+          ],
+          "selected": "pi-review-then-user-preauth",
+          "reason": "用户确认：批准 c1 并按全片预授权继续脚本→分镜→资产→合成→成片 QA→发布包，不再逐门等待。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 1.0
+        }
+      ]
+    }
+  },
+  "review": {
+    "verdict": "passed",
+    "reviewed_by": "agent+pi_review",
+    "human_decision": "approved",
+    "review_focus_results": [
+      {
+        "criterion": "Concept options genuinely different; c1 grounded",
+        "status": "pass",
+        "evidence": "c1 comparison / c2 myth_busting / c3 journey; Pi review PASS_WITH_CHANGES P0/P1 fixed, c1 merges c2+c3 and drops overload section."
+      },
+      {
+        "criterion": "Production plan reflects actual tool availability",
+        "status": "pass",
+        "evidence": "preflight: image_selector/minimax_image/minimax_tts/music_library/video_compose/audio_mixer/export_bundle available; Remotion atelier locked."
+      },
+      {
+        "criterion": "Cost estimate honest within cap",
+        "status": "pass",
+        "evidence": "$0.0455 estimated (10 images + ~520字 TTS) vs $2.00 cap; approved."
+      }
+    ]
+  },
+  "metadata": {
+    "pi_review_dispatch": "ctx_0ba2cc24efa5"
+  }
+}

@@ -1,0 +1,61 @@
+{
+ "segments": [
+  {
+   "id": "s1",
+   "path": "assets/audio/narration_s1.mp3",
+   "start_seconds": 0.3,
+   "end_seconds": 13.2,
+   "text": "你有没有发现，我们的血是红色的，可章鱼和鲎的血却是蓝色的？同样是送氧气，为什么颜色不一样？"
+  },
+  {
+   "id": "s2",
+   "path": "assets/audio/narration_s2.mp3",
+   "start_seconds": 13.8,
+   "end_seconds": 30.3,
+   "text": "先看红色。我们身体里的血红蛋白，中心藏着铁。铁抓住氧气以后，我们血里的搬运工就变成红色。很多动物也用这套铁做的工具，不只人类。"
+  },
+  {
+   "id": "s3",
+   "path": "assets/audio/narration_s3.mp3",
+   "start_seconds": 30.9,
+   "end_seconds": 49.81,
+   "text": "再看蓝色。章鱼、乌贼、鲎和虾蟹，都用血蓝蛋白。它的中心是铜，没氧时几乎没颜色，遇到氧气才变蓝——不是海水染的。鲎的血就是亮蓝色。"
+  },
+  {
+   "id": "s4",
+   "path": "assets/audio/narration_s4.mp3",
+   "start_seconds": 50.41,
+   "end_seconds": 77.51,
+   "text": "在同样多的血里，多数血蓝蛋白运氧的本领大约只有血红蛋白的四分之一。为什么没被淘汰？对虾、蟹这类有硬壳的甲壳动物来说，在又冷又缺氧的水里，血蓝蛋白反而比血红蛋白更管用。这不是谁更厉害，而是条件不同。"
+  },
+  {
+   "id": "s5",
+   "path": "assets/audio/narration_s5.mp3",
+   "start_seconds": 78.11,
+   "end_seconds": 99.78,
+   "text": "红血和蓝血大多不是动物自己选的，而是从祖先继承的工具，再由环境挑选。章鱼、鲎和虾蟹各自的祖先传下了带铜的工具；人类和好多动物传下了血红蛋白。"
+  },
+  {
+   "id": "s6",
+   "path": "assets/audio/narration_s6.mp3",
+   "start_seconds": 100.38,
+   "end_seconds": 126.74,
+   "text": "南极冰鱼更特别：它们生活在寒冷富氧的南大洋，成体却丢失了血红蛋白，血几乎无色，血里也几乎没有红细胞；靠更大的血容量、心脏和更粗的血管补上亏空。这是不是适应，科学家还在讨论。"
+  },
+  {
+   "id": "s7",
+   "path": "assets/audio/narration_s7.mp3",
+   "start_seconds": 127.34,
+   "end_seconds": 147.93,
+   "text": "所以，血的颜色不是从低级到高级的排行榜。进化更像一棵大树：不同分支从祖先拿到不同工具，再在各自环境里被挑选、保留。没有哪条分支天生更高级。"
+  },
+  {
+   "id": "s8",
+   "path": "assets/audio/narration_s8.mp3",
+   "start_seconds": 148.53,
+   "end_seconds": 173.61,
+   "text": "记住：红血靠铁做的工具运氧，蓝血靠铜做的工具运氧；蓝血不等于低等，只是不同动物在各自环境里被挑选出的另一种方案。下一个动物秘密，你想听谁？评论区告诉我们，也记得收藏、转发、关注。"
+  }
+ ],
+ "silent_sections": []
+}

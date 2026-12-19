@@ -1,0 +1,371 @@
+{
+  "version": "1.0",
+  "title": "铁还是铜？动物血液颜色的进化选择题",
+  "total_duration_seconds": 180,
+  "voice_performance": {
+    "performance_intent": "温暖、好奇、像蹲下来跟孩子说话的科普老师；用惊讶和停顿带孩子跟着问题走，不喊叫、不夸张。",
+    "pacing_profile": "conversational",
+    "energy_curve": "开场好奇上扬（s1）→ 红色工具轻松（s2）→ 蓝色工具惊喜（s3）→ 效率反差（s4）→ 祖先与环境解释温和（s5）→ 冰鱼案例好奇（s6）→ 进化树总结肯定（s7）→ 互动回顾轻快（s8）",
+    "pause_policy": "每个反问后停 0.4-0.6 秒；关键对比词（铁、铜、四分之一、甲壳动物）前留 0.2-0.3 秒；段与段之间留 0.6 秒",
+    "sample_section_id": "s3",
+    "provider_notes": {
+      "minimax": "speech-02-hd / male-qn-qingse / speed=0.76；返回句级 subtitle_file 仅作存档与校验，词级对齐使用本地 faster-whisper；鲎读 hòu"
+    }
+  },
+  "sections": [
+    {
+      "id": "s1",
+      "label": "Hook",
+      "text": "你有没有发现，我们的血是红色的，可章鱼和鲎的血却是蓝色的？同样是送氧气，为什么颜色不一样？",
+      "start_seconds": 0.0,
+      "end_seconds": 14.0,
+      "speaker_directions": "像讲一个秘密一样开场；「红色」「蓝色」放慢并对比；结尾问句上扬。",
+      "delivery_cues": {
+        "pace": "measured",
+        "energy": "curious",
+        "emphasis_words": [
+          "红色",
+          "蓝色"
+        ],
+        "pause_before_seconds": 0.3,
+        "pause_after_seconds": 0.5,
+        "delivery_note": "先抛出颜色反差，再留半拍让孩子想。"
+      },
+      "enhancement_cues": [
+        {
+          "type": "overlay",
+          "description": "红血 · 蓝血？两枚血滴标签",
+          "timestamp_seconds": 2,
+          "anchor_word": "红色"
+        },
+        {
+          "type": "animation",
+          "description": "红蓝血滴对撞，中间弹出问号",
+          "timestamp_seconds": 8,
+          "anchor_word": "为什么"
+        }
+      ],
+      "pronunciation_guides": [
+        {
+          "word": "鲎",
+          "phonetic": "hòu"
+        }
+      ],
+      "source_ref": "data_points[0], data_points[1]"
+    },
+    {
+      "id": "s2",
+      "label": "Red blood iron",
+      "text": "先看红色。我们身体里的血红蛋白，中心藏着铁。铁抓住氧气以后，我们血里的搬运工就变成红色。很多动物也用这套铁做的工具，不只人类。",
+      "start_seconds": 14.0,
+      "end_seconds": 34.0,
+      "speaker_directions": "轻松解释，像展示工具箱；「铁」读清楚。",
+      "delivery_cues": {
+        "pace": "conversational",
+        "energy": "warm",
+        "emphasis_words": [
+          "血红蛋白",
+          "铁"
+        ],
+        "pause_before_seconds": 0.2,
+        "pause_after_seconds": 0.4,
+        "delivery_note": "「铁遇到氧气会变红」稍放慢，方便孩子对应颜色。"
+      },
+      "enhancement_cues": [
+        {
+          "type": "stat_card",
+          "description": "血红蛋白 · 铁 Fe 元素卡",
+          "timestamp_seconds": 16,
+          "anchor_word": "血红蛋白"
+        },
+        {
+          "type": "animation",
+          "description": "铁核心 + 氧气 → 红色血滴变色",
+          "timestamp_seconds": 24,
+          "anchor_word": "铁抓住氧气"
+        }
+      ],
+      "pronunciation_guides": [
+        {
+          "word": "血红蛋白",
+          "phonetic": "xuè hóng dàn bái"
+        }
+      ],
+      "source_ref": "data_points[0]"
+    },
+    {
+      "id": "s3",
+      "label": "Blue blood copper",
+      "text": "再看蓝色。章鱼、乌贼、鲎和虾蟹，都用血蓝蛋白。它的中心是铜，没氧时几乎没颜色，遇到氧气才变蓝——不是海水染的。鲎的血就是亮蓝色。",
+      "start_seconds": 34.0,
+      "end_seconds": 53.0,
+      "speaker_directions": "好奇上扬，讲铜时稍加强；「不是海水染的」轻巧纠正；鲎的血亮蓝色带一点惊叹。",
+      "delivery_cues": {
+        "pace": "conversational",
+        "energy": "curious",
+        "emphasis_words": [
+          "血蓝蛋白",
+          "铜",
+          "不是海水染的",
+          "亮蓝色"
+        ],
+        "pause_before_seconds": 0.2,
+        "pause_after_seconds": 0.4,
+        "delivery_note": "强调无氧时几乎没颜色、遇到氧气才变蓝。"
+      },
+      "enhancement_cues": [
+        {
+          "type": "stat_card",
+          "description": "血蓝蛋白 · 铜 Cu 元素卡",
+          "timestamp_seconds": 36,
+          "anchor_word": "血蓝蛋白"
+        },
+        {
+          "type": "animation",
+          "description": "无氧近无色 → 遇氧变蓝；水滴打叉示意不是海水",
+          "timestamp_seconds": 44,
+          "anchor_word": "遇到氧气"
+        },
+        {
+          "type": "overlay",
+          "description": "鲎登场",
+          "timestamp_seconds": 49,
+          "anchor_word": "鲎"
+        }
+      ],
+      "pronunciation_guides": [
+        {
+          "word": "鲎",
+          "phonetic": "hòu"
+        },
+        {
+          "word": "血蓝蛋白",
+          "phonetic": "xuè lán dàn bái"
+        },
+        {
+          "word": "乌贼",
+          "phonetic": "wū zéi"
+        }
+      ],
+      "source_ref": "data_points[1], data_points[4]"
+    },
+    {
+      "id": "s4",
+      "label": "Efficiency and environment",
+      "text": "在同样多的血里，多数血蓝蛋白运氧的本领大约只有血红蛋白的四分之一。为什么没被淘汰？对虾、蟹这类有硬壳的甲壳动物来说，在又冷又缺氧的水里，血蓝蛋白反而比血红蛋白更管用。这不是谁更厉害，而是条件不同。",
+      "start_seconds": 53.0,
+      "end_seconds": 84.0,
+      "speaker_directions": "先抛出反差数字，再给出限定条件；「四分之一」「甲壳动物」「又冷又缺氧」要清楚。",
+      "delivery_cues": {
+        "pace": "measured",
+        "energy": "surprised",
+        "emphasis_words": [
+          "四分之一",
+          "甲壳动物",
+          "又冷又缺氧"
+        ],
+        "pause_before_seconds": 0.3,
+        "pause_after_seconds": 0.4,
+        "delivery_note": "问句后留 0.4 秒再解释；明确限定是虾蟹这类甲壳动物，不说所有动物。"
+      },
+      "enhancement_cues": [
+        {
+          "type": "diagram",
+          "description": "同样多的血：血红蛋白 1 vs 血蓝蛋白 1/4 效率对比条",
+          "timestamp_seconds": 63,
+          "anchor_word": "四分之一"
+        },
+        {
+          "type": "overlay",
+          "description": "虾、蟹 · 寒冷 · 缺氧 条件卡",
+          "timestamp_seconds": 71,
+          "anchor_word": "甲壳动物"
+        },
+        {
+          "type": "overlay",
+          "description": "条件不同",
+          "timestamp_seconds": 79,
+          "anchor_word": "条件不同"
+        }
+      ],
+      "pronunciation_guides": [
+        {
+          "word": "甲壳动物",
+          "phonetic": "jiǎ ké dòng wù"
+        }
+      ],
+      "source_ref": "data_points[3], data_points[2]"
+    },
+    {
+      "id": "s5",
+      "label": "Ancestry and filtering",
+      "text": "红血和蓝血大多不是动物自己选的，而是从祖先继承的工具，再由环境挑选。章鱼、鲎和虾蟹各自的祖先传下了带铜的工具；人类和好多动物传下了血红蛋白。",
+      "start_seconds": 84.0,
+      "end_seconds": 106.0,
+      "speaker_directions": "认真而温和，像在解释一个容易误会的道理；「不是动物自己选的」「从祖先继承」加重。",
+      "delivery_cues": {
+        "pace": "measured",
+        "energy": "thoughtful",
+        "emphasis_words": [
+          "不是动物自己选的",
+          "祖先",
+          "环境筛选"
+        ],
+        "pause_before_seconds": 0.3,
+        "pause_after_seconds": 0.5,
+        "delivery_note": "两句「祖先留下了……」稍放慢，形成对照。"
+      },
+      "enhancement_cues": [
+        {
+          "type": "diagram",
+          "description": "进化树分叉：血红蛋白一支，血蓝蛋白在另外两支上各自出现",
+          "timestamp_seconds": 87,
+          "anchor_word": "祖先"
+        },
+        {
+          "type": "overlay",
+          "description": "各支各自传下工具",
+          "timestamp_seconds": 96,
+          "anchor_word": "各自的祖先"
+        }
+      ],
+      "pronunciation_guides": [
+        {
+          "word": "血蓝蛋白",
+          "phonetic": "xuè lán dàn bái"
+        }
+      ],
+      "source_ref": "data_points[2], data_points[0], data_points[1]"
+    },
+    {
+      "id": "s6",
+      "label": "Icefish",
+      "text": "南极冰鱼更特别：它们生活在寒冷富氧的南大洋，成体却丢失了血红蛋白，血几乎无色，血里也几乎没有红细胞；靠更大的血容量、心脏和更粗的血管补上亏空。这是不是适应，科学家还在讨论。",
+      "start_seconds": 106.0,
+      "end_seconds": 133.0,
+      "speaker_directions": "讲冰鱼时带惊喜，最后一句「科学家还在讨论」放慢、收住，不做定论。",
+      "delivery_cues": {
+        "pace": "measured",
+        "energy": "curious",
+        "emphasis_words": [
+          "南极冰鱼",
+          "丢失了血红蛋白",
+          "科学家还在讨论"
+        ],
+        "pause_before_seconds": 0.3,
+        "pause_after_seconds": 0.5,
+        "delivery_note": "「血几乎无色」「寒冷而氧气充足」读清楚；结尾不把「丢失」说成好事。"
+      },
+      "enhancement_cues": [
+        {
+          "type": "overlay",
+          "description": "南极冰鱼档案：几乎无色的血",
+          "timestamp_seconds": 108,
+          "anchor_word": "南极冰鱼"
+        },
+        {
+          "type": "diagram",
+          "description": "补偿：更大血容量 / 心脏 / 更粗血管",
+          "timestamp_seconds": 116,
+          "anchor_word": "更大的血容量"
+        },
+        {
+          "type": "overlay",
+          "description": "适应，还是偶然？",
+          "timestamp_seconds": 125,
+          "anchor_word": "科学家还在讨论"
+        }
+      ],
+      "pronunciation_guides": [
+        {
+          "word": "南极冰鱼",
+          "phonetic": "nán jí bīng yú"
+        }
+      ],
+      "source_ref": "data_points[5]"
+    },
+    {
+      "id": "s7",
+      "label": "Evolution is a tree",
+      "text": "所以，血的颜色不是从低级到高级的排行榜。进化更像一棵大树：不同分支从祖先拿到不同工具，再在各自环境里被挑选、保留。没有哪条分支天生更高级。",
+      "start_seconds": 133.0,
+      "end_seconds": 154.0,
+      "speaker_directions": "节奏放缓、语气肯定；「不是排行榜」「一棵大树」「没有哪条分支天生比另一条高级」层层落下。",
+      "delivery_cues": {
+        "pace": "measured",
+        "energy": "confident",
+        "emphasis_words": [
+          "不是",
+          "一棵大树",
+          "没有哪条分支天生比另一条高级"
+        ],
+        "pause_before_seconds": 0.3,
+        "pause_after_seconds": 0.6,
+        "delivery_note": "总结句放慢，给孩子留下画面。"
+      },
+      "enhancement_cues": [
+        {
+          "type": "diagram",
+          "description": "进化树不是阶梯：多个分支并列",
+          "timestamp_seconds": 136,
+          "anchor_word": "一棵大树"
+        },
+        {
+          "type": "overlay",
+          "description": "各支都有出路",
+          "timestamp_seconds": 146,
+          "anchor_word": "没有哪条分支"
+        }
+      ],
+      "pronunciation_guides": [],
+      "source_ref": "data_points[2], data_points[3]"
+    },
+    {
+      "id": "s8",
+      "label": "Recap and CTA",
+      "text": "记住：红血靠铁做的工具运氧，蓝血靠铜做的工具运氧；蓝血不等于低等，只是不同动物在各自环境里被挑选出的另一种方案。下一个动物秘密，你想听谁？评论区告诉我们，也记得收藏、转发、关注。",
+      "start_seconds": 154.0,
+      "end_seconds": 180.0,
+      "speaker_directions": "回到轻快邀请的语气；「红血常用铁，蓝血常用铜」清晰；最后问句带笑。",
+      "delivery_cues": {
+        "pace": "conversational",
+        "energy": "bright",
+        "emphasis_words": [
+          "铁",
+          "铜",
+          "评论区告诉我们"
+        ],
+        "pause_before_seconds": 0.2,
+        "pause_after_seconds": 0.5,
+        "delivery_note": "结尾互动上扬，像对着镜头邀请孩子。"
+      },
+      "enhancement_cues": [
+        {
+          "type": "overlay",
+          "description": "铁 or 铜？回顾卡",
+          "timestamp_seconds": 156,
+          "anchor_word": "铁做的工具"
+        },
+        {
+          "type": "overlay",
+          "description": "收藏 · 转发 · 点题",
+          "timestamp_seconds": 169,
+          "anchor_word": "收藏"
+        }
+      ],
+      "pronunciation_guides": [],
+      "source_ref": "data_points[0], data_points[1]"
+    }
+  ],
+  "metadata": {
+    "language": "zh-CN",
+    "target_audience": "6-10 岁小学低年级及陪看家长",
+    "target_platform_detail": "视频号/公众号",
+    "aspect_ratio": "16:9",
+    "word_count_note": "正文约 584 字符（含标点），有效字约 519，按上一支同参数实测约 3.0 字/秒并含段间停顿约 177 秒，落在 180 秒 ±5% 内；assets 阶段以实际 TTS 时长复核",
+    "no_burn_subtitles": true,
+    "on_screen_text_policy": "画面文字与旁白不同句；关键数字与对比（铁/铜、1/4、甲壳动物、冰鱼）均有画面文字，入场时刻由 TTS 词级时间戳推导",
+    "fact_policy": "冰鱼血红蛋白丢失只作事实展示并明确『科学家还在讨论』；血蓝蛋白效率表述加『同样多的血里』『多数/大约』；寒冷低氧优势限定『对虾、蟹这类有壳的甲壳动物』；蓝血从祖先继承并分别起源，不写成共享同一蓝血祖先；不把蓝血写成海水染色",
+    "cue_timing_policy": "enhancement_cues.timestamp_seconds 仅作分区参考；on-screen entrance 由 edit 阶段 word_timings_global.json 按 anchor_word 推导，禁止手填秒数"
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "provider": "minimax",
+  "model": "speech-02-hd",
+  "voice_id": "male-qn-qingse",
+  "speed": 0.76,
+  "text": "记住：红血靠铁做的工具运氧，蓝血靠铜做的工具运氧；蓝血不等于低等，只是不同动物在各自环境里被挑选出的另一种方案。下一个动物秘密，你想听谁？评论区告诉我们，也记得收藏、转发、关注。",
+  "extra_info": {
+    "audio_length": 25128,
+    "audio_sample_rate": 24000,
+    "audio_size": 403572,
+    "bitrate": 128000,
+    "word_count": 89,
+    "invisible_character_ratio": 0,
+    "usage_characters": 167,
+    "audio_format": "mp3",
+    "audio_channel": 1
+  },
+  "subtitle_file": "https://speechres.cdn.minimax.cn/audio/tts-20261218213424-rYtLsaYZjPEaIiad.titles?auth_key=1797600865-6435f12d785a54cb66d48978474c28ae-0-8d60284a032b2dc3a5366954ff7cc4cd",
+  "sentences": [
+    {
+      "text": "记住：红血靠铁做的工具运氧，蓝血靠铜做的工具运氧；蓝血不等于低等，只是不同动物在各自环境里被挑选出的另一种方案。下一个动物秘密，你想听谁？",
+      "pronounce_text": "记住：红血靠铁做的工具运氧，蓝血靠铜做的工具运氧;蓝血不等于低等，只是不同动物在各自环境里被挑选出的另一种方案。下一个动物秘密，你想听谁？",
+      "time_begin": 0.0,
+      "time_end": 19544.081632653062,
+      "text_begin": 0,
+      "text_end": 69,
+      "pronounce_text_begin": 0,
+      "pronounce_text_end": 69,
+      "is_final_segment": true
+    },
+    {
+      "text": "评论区告诉我们，也记得收藏、转发、关注。",
+      "pronounce_text": "评论区告诉我们，也记得收藏、转发、关注。",
+      "time_begin": 19744.081632653062,
+      "time_end": 24973.061224489797,
+      "text_begin": 69,
+      "text_end": 89,
+      "pronounce_text_begin": 69,
+      "pronounce_text_end": 89,
+      "is_final_segment": true
+    }
+  ],
+  "audio_duration_seconds": 25.07
+}

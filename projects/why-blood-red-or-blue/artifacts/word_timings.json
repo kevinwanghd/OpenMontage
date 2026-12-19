@@ -1,0 +1,3143 @@
+{
+ "s1": {
+  "audio": "assets/audio/narration_s1.mp3",
+  "duration": 12.9,
+  "segments": [
+   {
+    "text": "你有没有发现我们的血是红色的,可张于和后的血却是蓝色的,同样是送氧气。为什么颜色不一样?",
+    "start": 0.0,
+    "end": 12.5,
+    "words": [
+     {
+      "word": "你有",
+      "start": 0.0,
+      "end": 0.4,
+      "probability": 0.326
+     },
+     {
+      "word": "没有",
+      "start": 0.4,
+      "end": 0.66,
+      "probability": 0.98
+     },
+     {
+      "word": "发",
+      "start": 0.66,
+      "end": 1.02,
+      "probability": 0.993
+     },
+     {
+      "word": "现",
+      "start": 1.02,
+      "end": 1.46,
+      "probability": 0.998
+     },
+     {
+      "word": "我们",
+      "start": 1.46,
+      "end": 2.26,
+      "probability": 0.667
+     },
+     {
+      "word": "的",
+      "start": 2.26,
+      "end": 2.48,
+      "probability": 0.997
+     },
+     {
+      "word": "血",
+      "start": 2.48,
+      "end": 2.74,
+      "probability": 0.72
+     },
+     {
+      "word": "是",
+      "start": 2.74,
+      "end": 3.0,
+      "probability": 0.996
+     },
+     {
+      "word": "红",
+      "start": 3.0,
+      "end": 3.3,
+      "probability": 0.997
+     },
+     {
+      "word": "色",
+      "start": 3.3,
+      "end": 3.6,
+      "probability": 0.999
+     },
+     {
+      "word": "的,",
+      "start": 3.6,
+      "end": 3.86,
+      "probability": 0.998
+     },
+     {
+      "word": "可",
+      "start": 4.32,
+      "end": 4.92,
+      "probability": 0.949
+     },
+     {
+      "word": "张",
+      "start": 4.92,
+      "end": 5.18,
+      "probability": 0.693
+     },
+     {
+      "word": "于",
+      "start": 5.18,
+      "end": 5.38,
+      "probability": 0.335
+     },
+     {
+      "word": "和",
+      "start": 5.38,
+      "end": 5.64,
+      "probability": 0.514
+     },
+     {
+      "word": "后",
+      "start": 5.64,
+      "end": 5.86,
+      "probability": 0.95
+     },
+     {
+      "word": "的",
+      "start": 5.86,
+      "end": 6.02,
+      "probability": 0.997
+     },
+     {
+      "word": "血",
+      "start": 6.02,
+      "end": 6.36,
+      "probability": 0.988
+     },
+     {
+      "word": "却",
+      "start": 6.36,
+      "end": 6.76,
+      "probability": 0.982
+     },
+     {
+      "word": "是",
+      "start": 6.76,
+      "end": 6.94,
+      "probability": 0.997
+     },
+     {
+      "word": "蓝",
+      "start": 6.94,
+      "end": 7.24,
+      "probability": 0.995
+     },
+     {
+      "word": "色",
+      "start": 7.24,
+      "end": 7.52,
+      "probability": 1.0
+     },
+     {
+      "word": "的,",
+      "start": 7.52,
+      "end": 7.9,
+      "probability": 0.997
+     },
+     {
+      "word": "同",
+      "start": 8.4,
+      "end": 8.62,
+      "probability": 0.967
+     },
+     {
+      "word": "样",
+      "start": 8.62,
+      "end": 8.88,
+      "probability": 0.998
+     },
+     {
+      "word": "是",
+      "start": 8.88,
+      "end": 9.08,
+      "probability": 0.996
+     },
+     {
+      "word": "送",
+      "start": 9.08,
+      "end": 9.3,
+      "probability": 0.531
+     },
+     {
+      "word": "氧",
+      "start": 9.3,
+      "end": 9.5,
+      "probability": 0.881
+     },
+     {
+      "word": "气。",
+      "start": 9.5,
+      "end": 9.78,
+      "probability": 0.98
+     },
+     {
+      "word": "为什么",
+      "start": 10.94,
+      "end": 11.3,
+      "probability": 0.961
+     },
+     {
+      "word": "颜",
+      "start": 11.3,
+      "end": 11.66,
+      "probability": 0.995
+     },
+     {
+      "word": "色",
+      "start": 11.66,
+      "end": 11.94,
+      "probability": 1.0
+     },
+     {
+      "word": "不",
+      "start": 11.94,
+      "end": 12.12,
+      "probability": 0.998
+     },
+     {
+      "word": "一",
+      "start": 12.12,
+      "end": 12.32,
+      "probability": 0.997
+     },
+     {
+      "word": "样?",
+      "start": 12.32,
+      "end": 12.5,
+      "probability": 0.999
+     }
+    ]
+   }
+  ]
+ },
+ "s2": {
+  "audio": "assets/audio/narration_s2.mp3",
+  "duration": 16.5,
+  "segments": [
+   {
+    "text": "先看红色,我们身体里的血红蛋白,中心藏着铁,铁抓住氧气以后,我们血里的搬运工就变成红色,很多动物也用这套铁做的工具,不止人类。",
+    "start": 0.0,
+    "end": 16.1,
+    "words": [
+     {
+      "word": "先",
+      "start": 0.0,
+      "end": 0.36,
+      "probability": 0.723
+     },
+     {
+      "word": "看",
+      "start": 0.36,
+      "end": 0.54,
+      "probability": 0.993
+     },
+     {
+      "word": "红",
+      "start": 0.54,
+      "end": 0.84,
+      "probability": 0.86
+     },
+     {
+      "word": "色,",
+      "start": 0.84,
+      "end": 1.04,
+      "probability": 1.0
+     },
+     {
+      "word": "我们",
+      "start": 1.76,
+      "end": 2.08,
+      "probability": 0.907
+     },
+     {
+      "word": "身",
+      "start": 2.08,
+      "end": 2.34,
+      "probability": 0.993
+     },
+     {
+      "word": "体",
+      "start": 2.34,
+      "end": 2.58,
+      "probability": 0.999
+     },
+     {
+      "word": "里",
+      "start": 2.58,
+      "end": 2.76,
+      "probability": 0.985
+     },
+     {
+      "word": "的",
+      "start": 2.76,
+      "end": 2.9,
+      "probability": 0.995
+     },
+     {
+      "word": "血",
+      "start": 2.9,
+      "end": 3.1,
+      "probability": 0.978
+     },
+     {
+      "word": "红",
+      "start": 3.1,
+      "end": 3.34,
+      "probability": 0.992
+     },
+     {
+      "word": "蛋",
+      "start": 3.34,
+      "end": 3.52,
+      "probability": 0.974
+     },
+     {
+      "word": "白,",
+      "start": 3.52,
+      "end": 3.84,
+      "probability": 0.998
+     },
+     {
+      "word": "中",
+      "start": 4.4,
+      "end": 4.6,
+      "probability": 0.906
+     },
+     {
+      "word": "心",
+      "start": 4.6,
+      "end": 4.82,
+      "probability": 0.999
+     },
+     {
+      "word": "藏",
+      "start": 4.82,
+      "end": 5.08,
+      "probability": 1.0
+     },
+     {
+      "word": "着",
+      "start": 5.08,
+      "end": 5.22,
+      "probability": 0.996
+     },
+     {
+      "word": "铁,",
+      "start": 5.22,
+      "end": 5.5,
+      "probability": 0.987
+     },
+     {
+      "word": "铁",
+      "start": 6.04,
+      "end": 6.42,
+      "probability": 0.999
+     },
+     {
+      "word": "抓",
+      "start": 6.42,
+      "end": 6.64,
+      "probability": 0.997
+     },
+     {
+      "word": "住",
+      "start": 6.64,
+      "end": 6.82,
+      "probability": 0.999
+     },
+     {
+      "word": "氧",
+      "start": 6.82,
+      "end": 7.04,
+      "probability": 0.999
+     },
+     {
+      "word": "气",
+      "start": 7.04,
+      "end": 7.26,
+      "probability": 0.993
+     },
+     {
+      "word": "以",
+      "start": 7.26,
+      "end": 7.48,
+      "probability": 0.964
+     },
+     {
+      "word": "后,",
+      "start": 7.48,
+      "end": 7.68,
+      "probability": 1.0
+     },
+     {
+      "word": "我们",
+      "start": 8.28,
+      "end": 8.52,
+      "probability": 0.987
+     },
+     {
+      "word": "血",
+      "start": 8.52,
+      "end": 8.86,
+      "probability": 0.995
+     },
+     {
+      "word": "里",
+      "start": 8.86,
+      "end": 9.08,
+      "probability": 0.991
+     },
+     {
+      "word": "的",
+      "start": 9.08,
+      "end": 9.2,
+      "probability": 0.995
+     },
+     {
+      "word": "搬",
+      "start": 9.2,
+      "end": 9.42,
+      "probability": 0.659
+     },
+     {
+      "word": "运",
+      "start": 9.42,
+      "end": 9.58,
+      "probability": 0.998
+     },
+     {
+      "word": "工",
+      "start": 9.58,
+      "end": 9.82,
+      "probability": 0.702
+     },
+     {
+      "word": "就",
+      "start": 9.82,
+      "end": 10.24,
+      "probability": 0.953
+     },
+     {
+      "word": "变",
+      "start": 10.24,
+      "end": 10.46,
+      "probability": 0.999
+     },
+     {
+      "word": "成",
+      "start": 10.46,
+      "end": 10.62,
+      "probability": 0.991
+     },
+     {
+      "word": "红",
+      "start": 10.62,
+      "end": 10.9,
+      "probability": 0.995
+     },
+     {
+      "word": "色,",
+      "start": 10.9,
+      "end": 11.18,
+      "probability": 1.0
+     },
+     {
+      "word": "很多",
+      "start": 11.84,
+      "end": 12.14,
+      "probability": 0.985
+     },
+     {
+      "word": "动",
+      "start": 12.14,
+      "end": 12.42,
+      "probability": 0.99
+     },
+     {
+      "word": "物",
+      "start": 12.42,
+      "end": 12.78,
+      "probability": 1.0
+     },
+     {
+      "word": "也",
+      "start": 12.78,
+      "end": 13.12,
+      "probability": 0.992
+     },
+     {
+      "word": "用",
+      "start": 13.12,
+      "end": 13.3,
+      "probability": 0.996
+     },
+     {
+      "word": "这",
+      "start": 13.3,
+      "end": 13.5,
+      "probability": 0.997
+     },
+     {
+      "word": "套",
+      "start": 13.5,
+      "end": 13.7,
+      "probability": 0.982
+     },
+     {
+      "word": "铁",
+      "start": 13.7,
+      "end": 13.96,
+      "probability": 1.0
+     },
+     {
+      "word": "做",
+      "start": 13.96,
+      "end": 14.2,
+      "probability": 0.966
+     },
+     {
+      "word": "的",
+      "start": 14.2,
+      "end": 14.34,
+      "probability": 0.779
+     },
+     {
+      "word": "工",
+      "start": 14.34,
+      "end": 14.52,
+      "probability": 0.999
+     },
+     {
+      "word": "具,",
+      "start": 14.52,
+      "end": 14.82,
+      "probability": 0.998
+     },
+     {
+      "word": "不",
+      "start": 15.22,
+      "end": 15.48,
+      "probability": 0.981
+     },
+     {
+      "word": "止",
+      "start": 15.48,
+      "end": 15.68,
+      "probability": 0.938
+     },
+     {
+      "word": "人",
+      "start": 15.68,
+      "end": 15.88,
+      "probability": 0.998
+     },
+     {
+      "word": "类。",
+      "start": 15.88,
+      "end": 16.1,
+      "probability": 0.998
+     }
+    ]
+   }
+  ]
+ },
+ "s3": {
+  "audio": "assets/audio/narration_s3.mp3",
+  "duration": 18.91,
+  "segments": [
+   {
+    "text": "再看蓝色",
+    "start": 0.0,
+    "end": 0.98,
+    "words": [
+     {
+      "word": "再",
+      "start": 0.0,
+      "end": 0.24,
+      "probability": 0.822
+     },
+     {
+      "word": "看",
+      "start": 0.24,
+      "end": 0.44,
+      "probability": 0.998
+     },
+     {
+      "word": "蓝",
+      "start": 0.44,
+      "end": 0.7,
+      "probability": 0.937
+     },
+     {
+      "word": "色",
+      "start": 0.7,
+      "end": 0.98,
+      "probability": 1.0
+     }
+    ]
+   },
+   {
+    "text": "章鱼、乌贼、厚和虾屑",
+    "start": 1.54,
+    "end": 4.94,
+    "words": [
+     {
+      "word": "章",
+      "start": 1.54,
+      "end": 2.08,
+      "probability": 0.512
+     },
+     {
+      "word": "鱼、",
+      "start": 2.08,
+      "end": 2.52,
+      "probability": 0.979
+     },
+     {
+      "word": "乌",
+      "start": 3.06,
+      "end": 3.18,
+      "probability": 0.615
+     },
+     {
+      "word": "贼、",
+      "start": 3.18,
+      "end": 3.52,
+      "probability": 0.935
+     },
+     {
+      "word": "厚",
+      "start": 4.0,
+      "end": 4.18,
+      "probability": 0.74
+     },
+     {
+      "word": "和",
+      "start": 4.18,
+      "end": 4.4,
+      "probability": 0.801
+     },
+     {
+      "word": "虾",
+      "start": 4.4,
+      "end": 4.7,
+      "probability": 0.774
+     },
+     {
+      "word": "屑",
+      "start": 4.7,
+      "end": 4.94,
+      "probability": 0.665
+     }
+    ]
+   },
+   {
+    "text": "都用血蓝蛋白",
+    "start": 5.64,
+    "end": 7.22,
+    "words": [
+     {
+      "word": "都",
+      "start": 5.57,
+      "end": 5.84,
+      "probability": 0.797
+     },
+     {
+      "word": "用",
+      "start": 5.84,
+      "end": 6.1,
+      "probability": 0.998
+     },
+     {
+      "word": "血",
+      "start": 6.1,
+      "end": 6.34,
+      "probability": 0.481
+     },
+     {
+      "word": "蓝",
+      "start": 6.34,
+      "end": 6.5,
+      "probability": 0.926
+     },
+     {
+      "word": "蛋",
+      "start": 6.5,
+      "end": 6.68,
+      "probability": 0.813
+     },
+     {
+      "word": "白",
+      "start": 6.68,
+      "end": 7.22,
+      "probability": 0.999
+     }
+    ]
+   },
+   {
+    "text": "它的中心是铜",
+    "start": 7.22,
+    "end": 9.08,
+    "words": [
+     {
+      "word": "它的",
+      "start": 7.22,
+      "end": 8.0,
+      "probability": 0.508
+     },
+     {
+      "word": "中",
+      "start": 8.0,
+      "end": 8.32,
+      "probability": 0.97
+     },
+     {
+      "word": "心",
+      "start": 8.32,
+      "end": 8.54,
+      "probability": 0.998
+     },
+     {
+      "word": "是",
+      "start": 8.54,
+      "end": 8.76,
+      "probability": 0.996
+     },
+     {
+      "word": "铜",
+      "start": 8.76,
+      "end": 9.08,
+      "probability": 0.575
+     }
+    ]
+   },
+   {
+    "text": "没氧时几乎没颜色",
+    "start": 9.72,
+    "end": 11.88,
+    "words": [
+     {
+      "word": "没",
+      "start": 9.72,
+      "end": 10.06,
+      "probability": 0.268
+     },
+     {
+      "word": "氧",
+      "start": 10.06,
+      "end": 10.32,
+      "probability": 0.7
+     },
+     {
+      "word": "时",
+      "start": 10.32,
+      "end": 10.6,
+      "probability": 0.52
+     },
+     {
+      "word": "几",
+      "start": 10.6,
+      "end": 10.94,
+      "probability": 0.934
+     },
+     {
+      "word": "乎",
+      "start": 10.94,
+      "end": 11.1,
+      "probability": 1.0
+     },
+     {
+      "word": "没",
+      "start": 11.1,
+      "end": 11.28,
+      "probability": 0.993
+     },
+     {
+      "word": "颜",
+      "start": 11.28,
+      "end": 11.54,
+      "probability": 0.994
+     },
+     {
+      "word": "色",
+      "start": 11.54,
+      "end": 11.88,
+      "probability": 1.0
+     }
+    ]
+   },
+   {
+    "text": "遇到氧气才变蓝",
+    "start": 12.54,
+    "end": 14.14,
+    "words": [
+     {
+      "word": "遇",
+      "start": 12.43,
+      "end": 12.7,
+      "probability": 0.895
+     },
+     {
+      "word": "到",
+      "start": 12.7,
+      "end": 12.86,
+      "probability": 0.998
+     },
+     {
+      "word": "氧",
+      "start": 12.86,
+      "end": 13.12,
+      "probability": 0.999
+     },
+     {
+      "word": "气",
+      "start": 13.12,
+      "end": 13.4,
+      "probability": 0.985
+     },
+     {
+      "word": "才",
+      "start": 13.4,
+      "end": 13.6,
+      "probability": 0.995
+     },
+     {
+      "word": "变",
+      "start": 13.6,
+      "end": 13.8,
+      "probability": 0.996
+     },
+     {
+      "word": "蓝",
+      "start": 13.8,
+      "end": 14.14,
+      "probability": 0.991
+     }
+    ]
+   },
+   {
+    "text": "不是海水染的",
+    "start": 14.14,
+    "end": 16.14,
+    "words": [
+     {
+      "word": "不是",
+      "start": 14.14,
+      "end": 14.98,
+      "probability": 0.782
+     },
+     {
+      "word": "海",
+      "start": 14.98,
+      "end": 15.26,
+      "probability": 0.956
+     },
+     {
+      "word": "水",
+      "start": 15.26,
+      "end": 15.48,
+      "probability": 0.997
+     },
+     {
+      "word": "染",
+      "start": 15.48,
+      "end": 15.74,
+      "probability": 0.993
+     },
+     {
+      "word": "的",
+      "start": 15.74,
+      "end": 16.14,
+      "probability": 0.992
+     }
+    ]
+   },
+   {
+    "text": "厚的血就是亮蓝色",
+    "start": 16.14,
+    "end": 18.66,
+    "words": [
+     {
+      "word": "厚",
+      "start": 16.14,
+      "end": 16.94,
+      "probability": 0.925
+     },
+     {
+      "word": "的",
+      "start": 16.94,
+      "end": 17.1,
+      "probability": 0.992
+     },
+     {
+      "word": "血",
+      "start": 17.1,
+      "end": 17.38,
+      "probability": 0.993
+     },
+     {
+      "word": "就是",
+      "start": 17.38,
+      "end": 17.88,
+      "probability": 0.976
+     },
+     {
+      "word": "亮",
+      "start": 17.88,
+      "end": 18.12,
+      "probability": 0.935
+     },
+     {
+      "word": "蓝",
+      "start": 18.12,
+      "end": 18.4,
+      "probability": 0.999
+     },
+     {
+      "word": "色",
+      "start": 18.4,
+      "end": 18.66,
+      "probability": 1.0
+     }
+    ]
+   }
+  ]
+ },
+ "s4": {
+  "audio": "assets/audio/narration_s4.mp3",
+  "duration": 27.1,
+  "segments": [
+   {
+    "text": "在同样多的鞋里,多数血蓝蛋白运氧的本领大约只有血红蛋白的四分之一。",
+    "start": 0.0,
+    "end": 7.56,
+    "words": [
+     {
+      "word": "在",
+      "start": 0.0,
+      "end": 0.3,
+      "probability": 0.958
+     },
+     {
+      "word": "同",
+      "start": 0.3,
+      "end": 0.58,
+      "probability": 0.991
+     },
+     {
+      "word": "样",
+      "start": 0.58,
+      "end": 0.82,
+      "probability": 0.649
+     },
+     {
+      "word": "多",
+      "start": 0.82,
+      "end": 1.02,
+      "probability": 0.999
+     },
+     {
+      "word": "的",
+      "start": 1.02,
+      "end": 1.16,
+      "probability": 0.996
+     },
+     {
+      "word": "鞋",
+      "start": 1.16,
+      "end": 1.42,
+      "probability": 0.737
+     },
+     {
+      "word": "里,",
+      "start": 1.42,
+      "end": 1.72,
+      "probability": 0.954
+     },
+     {
+      "word": "多",
+      "start": 2.3,
+      "end": 2.42,
+      "probability": 0.961
+     },
+     {
+      "word": "数",
+      "start": 2.42,
+      "end": 2.66,
+      "probability": 0.948
+     },
+     {
+      "word": "血",
+      "start": 2.66,
+      "end": 2.88,
+      "probability": 0.804
+     },
+     {
+      "word": "蓝",
+      "start": 2.88,
+      "end": 3.08,
+      "probability": 0.765
+     },
+     {
+      "word": "蛋",
+      "start": 3.08,
+      "end": 3.3,
+      "probability": 0.956
+     },
+     {
+      "word": "白",
+      "start": 3.3,
+      "end": 3.56,
+      "probability": 0.998
+     },
+     {
+      "word": "运",
+      "start": 3.56,
+      "end": 3.8,
+      "probability": 0.682
+     },
+     {
+      "word": "氧",
+      "start": 3.8,
+      "end": 4.0,
+      "probability": 0.75
+     },
+     {
+      "word": "的",
+      "start": 4.0,
+      "end": 4.14,
+      "probability": 0.999
+     },
+     {
+      "word": "本",
+      "start": 4.14,
+      "end": 4.34,
+      "probability": 0.996
+     },
+     {
+      "word": "领",
+      "start": 4.34,
+      "end": 4.62,
+      "probability": 0.998
+     },
+     {
+      "word": "大",
+      "start": 4.62,
+      "end": 5.18,
+      "probability": 0.568
+     },
+     {
+      "word": "约",
+      "start": 5.18,
+      "end": 5.34,
+      "probability": 0.999
+     },
+     {
+      "word": "只有",
+      "start": 5.34,
+      "end": 5.58,
+      "probability": 0.995
+     },
+     {
+      "word": "血",
+      "start": 5.58,
+      "end": 5.94,
+      "probability": 0.992
+     },
+     {
+      "word": "红",
+      "start": 5.94,
+      "end": 6.12,
+      "probability": 0.995
+     },
+     {
+      "word": "蛋",
+      "start": 6.12,
+      "end": 6.34,
+      "probability": 0.999
+     },
+     {
+      "word": "白",
+      "start": 6.34,
+      "end": 6.58,
+      "probability": 0.999
+     },
+     {
+      "word": "的",
+      "start": 6.58,
+      "end": 6.7,
+      "probability": 0.995
+     },
+     {
+      "word": "四",
+      "start": 6.7,
+      "end": 6.94,
+      "probability": 0.662
+     },
+     {
+      "word": "分",
+      "start": 6.94,
+      "end": 7.12,
+      "probability": 0.999
+     },
+     {
+      "word": "之",
+      "start": 7.12,
+      "end": 7.3,
+      "probability": 0.999
+     },
+     {
+      "word": "一。",
+      "start": 7.3,
+      "end": 7.56,
+      "probability": 0.993
+     }
+    ]
+   },
+   {
+    "text": "为什么没被淘汰?对虾、蟹这类有硬壳的甲殼动物来说,",
+    "start": 8.56,
+    "end": 15.26,
+    "words": [
+     {
+      "word": "为什么",
+      "start": 8.56,
+      "end": 9.04,
+      "probability": 0.962
+     },
+     {
+      "word": "没",
+      "start": 9.04,
+      "end": 9.36,
+      "probability": 0.971
+     },
+     {
+      "word": "被",
+      "start": 9.36,
+      "end": 9.52,
+      "probability": 0.997
+     },
+     {
+      "word": "淘",
+      "start": 9.52,
+      "end": 9.7,
+      "probability": 0.999
+     },
+     {
+      "word": "汰?",
+      "start": 9.7,
+      "end": 9.94,
+      "probability": 0.998
+     },
+     {
+      "word": "对",
+      "start": 10.46,
+      "end": 10.6,
+      "probability": 0.968
+     },
+     {
+      "word": "虾、",
+      "start": 10.6,
+      "end": 11.02,
+      "probability": 0.926
+     },
+     {
+      "word": "蟹",
+      "start": 11.84,
+      "end": 12.06,
+      "probability": 0.898
+     },
+     {
+      "word": "这",
+      "start": 12.06,
+      "end": 13.04,
+      "probability": 0.528
+     },
+     {
+      "word": "类",
+      "start": 13.04,
+      "end": 13.2,
+      "probability": 0.995
+     },
+     {
+      "word": "有",
+      "start": 13.2,
+      "end": 13.4,
+      "probability": 0.997
+     },
+     {
+      "word": "硬",
+      "start": 13.4,
+      "end": 13.66,
+      "probability": 0.965
+     },
+     {
+      "word": "壳",
+      "start": 13.66,
+      "end": 13.94,
+      "probability": 0.911
+     },
+     {
+      "word": "的",
+      "start": 13.94,
+      "end": 14.12,
+      "probability": 0.994
+     },
+     {
+      "word": "甲",
+      "start": 14.12,
+      "end": 14.32,
+      "probability": 0.852
+     },
+     {
+      "word": "殼",
+      "start": 14.32,
+      "end": 14.48,
+      "probability": 0.652
+     },
+     {
+      "word": "动",
+      "start": 14.48,
+      "end": 14.64,
+      "probability": 0.997
+     },
+     {
+      "word": "物",
+      "start": 14.64,
+      "end": 14.78,
+      "probability": 1.0
+     },
+     {
+      "word": "来",
+      "start": 14.78,
+      "end": 14.98,
+      "probability": 0.986
+     },
+     {
+      "word": "说,",
+      "start": 14.98,
+      "end": 15.26,
+      "probability": 0.999
+     }
+    ]
+   },
+   {
+    "text": "在又冷又缺氧的水里,血蓝蛋白反而比血红蛋白更管用。",
+    "start": 15.98,
+    "end": 22.64,
+    "words": [
+     {
+      "word": "在",
+      "start": 15.98,
+      "end": 16.2,
+      "probability": 0.985
+     },
+     {
+      "word": "又",
+      "start": 16.2,
+      "end": 16.46,
+      "probability": 0.986
+     },
+     {
+      "word": "冷",
+      "start": 16.46,
+      "end": 16.7,
+      "probability": 0.999
+     },
+     {
+      "word": "又",
+      "start": 16.7,
+      "end": 16.94,
+      "probability": 0.964
+     },
+     {
+      "word": "缺",
+      "start": 16.94,
+      "end": 17.2,
+      "probability": 0.992
+     },
+     {
+      "word": "氧",
+      "start": 17.2,
+      "end": 17.4,
+      "probability": 0.998
+     },
+     {
+      "word": "的",
+      "start": 17.4,
+      "end": 17.54,
+      "probability": 0.998
+     },
+     {
+      "word": "水",
+      "start": 17.54,
+      "end": 17.76,
+      "probability": 0.999
+     },
+     {
+      "word": "里,",
+      "start": 17.76,
+      "end": 18.06,
+      "probability": 0.993
+     },
+     {
+      "word": "血",
+      "start": 19.02,
+      "end": 19.18,
+      "probability": 0.993
+     },
+     {
+      "word": "蓝",
+      "start": 19.18,
+      "end": 19.44,
+      "probability": 0.998
+     },
+     {
+      "word": "蛋",
+      "start": 19.44,
+      "end": 19.66,
+      "probability": 0.999
+     },
+     {
+      "word": "白",
+      "start": 19.66,
+      "end": 20.14,
+      "probability": 0.999
+     },
+     {
+      "word": "反",
+      "start": 20.14,
+      "end": 20.68,
+      "probability": 0.93
+     },
+     {
+      "word": "而",
+      "start": 20.68,
+      "end": 20.88,
+      "probability": 1.0
+     },
+     {
+      "word": "比",
+      "start": 20.88,
+      "end": 21.06,
+      "probability": 0.998
+     },
+     {
+      "word": "血",
+      "start": 21.06,
+      "end": 21.3,
+      "probability": 0.999
+     },
+     {
+      "word": "红",
+      "start": 21.3,
+      "end": 21.48,
+      "probability": 0.999
+     },
+     {
+      "word": "蛋",
+      "start": 21.48,
+      "end": 21.68,
+      "probability": 0.999
+     },
+     {
+      "word": "白",
+      "start": 21.68,
+      "end": 21.9,
+      "probability": 0.998
+     },
+     {
+      "word": "更",
+      "start": 21.9,
+      "end": 22.14,
+      "probability": 0.998
+     },
+     {
+      "word": "管",
+      "start": 22.14,
+      "end": 22.38,
+      "probability": 0.901
+     },
+     {
+      "word": "用。",
+      "start": 22.38,
+      "end": 22.64,
+      "probability": 0.999
+     }
+    ]
+   },
+   {
+    "text": "这不是谁更厉害,而是条件不同。",
+    "start": 23.16,
+    "end": 26.68,
+    "words": [
+     {
+      "word": "这",
+      "start": 23.16,
+      "end": 23.42,
+      "probability": 0.99
+     },
+     {
+      "word": "不是",
+      "start": 23.42,
+      "end": 23.7,
+      "probability": 0.997
+     },
+     {
+      "word": "谁",
+      "start": 23.7,
+      "end": 24.08,
+      "probability": 0.949
+     },
+     {
+      "word": "更",
+      "start": 24.08,
+      "end": 24.3,
+      "probability": 0.997
+     },
+     {
+      "word": "厉",
+      "start": 24.3,
+      "end": 24.52,
+      "probability": 0.987
+     },
+     {
+      "word": "害,",
+      "start": 24.52,
+      "end": 24.82,
+      "probability": 1.0
+     },
+     {
+      "word": "而",
+      "start": 25.48,
+      "end": 25.68,
+      "probability": 0.994
+     },
+     {
+      "word": "是",
+      "start": 25.68,
+      "end": 25.86,
+      "probability": 0.999
+     },
+     {
+      "word": "条",
+      "start": 25.86,
+      "end": 26.14,
+      "probability": 0.997
+     },
+     {
+      "word": "件",
+      "start": 26.14,
+      "end": 26.38,
+      "probability": 0.999
+     },
+     {
+      "word": "不同。",
+      "start": 26.38,
+      "end": 26.68,
+      "probability": 0.995
+     }
+    ]
+   }
+  ]
+ },
+ "s5": {
+  "audio": "assets/audio/narration_s5.mp3",
+  "duration": 21.66,
+  "segments": [
+   {
+    "text": "红血和蓝血大多不是动物自己选的,而是从祖先继承的工具,再由环境挑选。",
+    "start": 0.0,
+    "end": 9.64,
+    "words": [
+     {
+      "word": "红",
+      "start": 0.0,
+      "end": 0.38,
+      "probability": 0.646
+     },
+     {
+      "word": "血",
+      "start": 0.38,
+      "end": 0.62,
+      "probability": 0.894
+     },
+     {
+      "word": "和",
+      "start": 0.62,
+      "end": 0.8,
+      "probability": 0.988
+     },
+     {
+      "word": "蓝",
+      "start": 0.8,
+      "end": 1.06,
+      "probability": 0.95
+     },
+     {
+      "word": "血",
+      "start": 1.06,
+      "end": 1.44,
+      "probability": 0.99
+     },
+     {
+      "word": "大",
+      "start": 1.44,
+      "end": 2.12,
+      "probability": 0.842
+     },
+     {
+      "word": "多",
+      "start": 2.12,
+      "end": 2.34,
+      "probability": 0.987
+     },
+     {
+      "word": "不是",
+      "start": 2.34,
+      "end": 2.68,
+      "probability": 0.989
+     },
+     {
+      "word": "动",
+      "start": 2.68,
+      "end": 2.9,
+      "probability": 0.994
+     },
+     {
+      "word": "物",
+      "start": 2.9,
+      "end": 3.04,
+      "probability": 1.0
+     },
+     {
+      "word": "自己",
+      "start": 3.04,
+      "end": 3.32,
+      "probability": 0.994
+     },
+     {
+      "word": "选",
+      "start": 3.32,
+      "end": 3.76,
+      "probability": 0.999
+     },
+     {
+      "word": "的,",
+      "start": 3.76,
+      "end": 4.68,
+      "probability": 0.986
+     },
+     {
+      "word": "而",
+      "start": 4.68,
+      "end": 5.2,
+      "probability": 0.975
+     },
+     {
+      "word": "是",
+      "start": 5.2,
+      "end": 5.42,
+      "probability": 1.0
+     },
+     {
+      "word": "从",
+      "start": 5.42,
+      "end": 5.62,
+      "probability": 0.995
+     },
+     {
+      "word": "祖",
+      "start": 5.62,
+      "end": 5.88,
+      "probability": 0.999
+     },
+     {
+      "word": "先",
+      "start": 5.88,
+      "end": 6.14,
+      "probability": 0.987
+     },
+     {
+      "word": "继",
+      "start": 6.14,
+      "end": 6.4,
+      "probability": 0.973
+     },
+     {
+      "word": "承",
+      "start": 6.4,
+      "end": 6.64,
+      "probability": 0.998
+     },
+     {
+      "word": "的",
+      "start": 6.64,
+      "end": 6.76,
+      "probability": 0.987
+     },
+     {
+      "word": "工",
+      "start": 6.76,
+      "end": 6.96,
+      "probability": 0.992
+     },
+     {
+      "word": "具,",
+      "start": 6.96,
+      "end": 7.3,
+      "probability": 0.999
+     },
+     {
+      "word": "再",
+      "start": 8.0,
+      "end": 8.32,
+      "probability": 0.901
+     },
+     {
+      "word": "由",
+      "start": 8.32,
+      "end": 8.52,
+      "probability": 0.93
+     },
+     {
+      "word": "环",
+      "start": 8.52,
+      "end": 8.78,
+      "probability": 0.997
+     },
+     {
+      "word": "境",
+      "start": 8.78,
+      "end": 9.02,
+      "probability": 0.999
+     },
+     {
+      "word": "挑",
+      "start": 9.02,
+      "end": 9.24,
+      "probability": 0.999
+     },
+     {
+      "word": "选。",
+      "start": 9.24,
+      "end": 9.64,
+      "probability": 1.0
+     }
+    ]
+   },
+   {
+    "text": "章鱼、厚和虾蟹各自的祖先传下了带铜的工具,人类和好多动物传下了血红蛋白。",
+    "start": 10.66,
+    "end": 21.22,
+    "words": [
+     {
+      "word": "章",
+      "start": 10.66,
+      "end": 10.92,
+      "probability": 0.566
+     },
+     {
+      "word": "鱼、",
+      "start": 10.92,
+      "end": 11.28,
+      "probability": 0.9
+     },
+     {
+      "word": "厚",
+      "start": 12.04,
+      "end": 12.28,
+      "probability": 0.754
+     },
+     {
+      "word": "和",
+      "start": 12.28,
+      "end": 12.96,
+      "probability": 0.621
+     },
+     {
+      "word": "虾",
+      "start": 12.96,
+      "end": 13.26,
+      "probability": 0.785
+     },
+     {
+      "word": "蟹",
+      "start": 13.26,
+      "end": 13.58,
+      "probability": 0.808
+     },
+     {
+      "word": "各",
+      "start": 13.58,
+      "end": 13.94,
+      "probability": 0.984
+     },
+     {
+      "word": "自",
+      "start": 13.94,
+      "end": 14.16,
+      "probability": 0.998
+     },
+     {
+      "word": "的",
+      "start": 14.16,
+      "end": 14.34,
+      "probability": 0.999
+     },
+     {
+      "word": "祖",
+      "start": 14.34,
+      "end": 14.58,
+      "probability": 1.0
+     },
+     {
+      "word": "先",
+      "start": 14.58,
+      "end": 14.9,
+      "probability": 0.998
+     },
+     {
+      "word": "传",
+      "start": 14.9,
+      "end": 15.3,
+      "probability": 0.961
+     },
+     {
+      "word": "下",
+      "start": 15.3,
+      "end": 15.54,
+      "probability": 0.99
+     },
+     {
+      "word": "了",
+      "start": 15.54,
+      "end": 15.7,
+      "probability": 0.995
+     },
+     {
+      "word": "带",
+      "start": 15.7,
+      "end": 15.88,
+      "probability": 0.896
+     },
+     {
+      "word": "铜",
+      "start": 15.88,
+      "end": 16.12,
+      "probability": 0.659
+     },
+     {
+      "word": "的",
+      "start": 16.12,
+      "end": 16.26,
+      "probability": 0.998
+     },
+     {
+      "word": "工",
+      "start": 16.26,
+      "end": 16.5,
+      "probability": 0.999
+     },
+     {
+      "word": "具,",
+      "start": 16.5,
+      "end": 16.76,
+      "probability": 1.0
+     },
+     {
+      "word": "人",
+      "start": 17.7,
+      "end": 17.94,
+      "probability": 0.984
+     },
+     {
+      "word": "类",
+      "start": 17.94,
+      "end": 18.14,
+      "probability": 1.0
+     },
+     {
+      "word": "和",
+      "start": 18.14,
+      "end": 18.36,
+      "probability": 0.987
+     },
+     {
+      "word": "好",
+      "start": 18.36,
+      "end": 18.6,
+      "probability": 0.997
+     },
+     {
+      "word": "多",
+      "start": 18.6,
+      "end": 18.8,
+      "probability": 0.999
+     },
+     {
+      "word": "动",
+      "start": 18.8,
+      "end": 19.02,
+      "probability": 0.991
+     },
+     {
+      "word": "物",
+      "start": 19.02,
+      "end": 19.38,
+      "probability": 1.0
+     },
+     {
+      "word": "传",
+      "start": 19.38,
+      "end": 19.94,
+      "probability": 0.998
+     },
+     {
+      "word": "下",
+      "start": 19.94,
+      "end": 20.16,
+      "probability": 0.998
+     },
+     {
+      "word": "了",
+      "start": 20.16,
+      "end": 20.34,
+      "probability": 0.977
+     },
+     {
+      "word": "血",
+      "start": 20.34,
+      "end": 20.5,
+      "probability": 0.975
+     },
+     {
+      "word": "红",
+      "start": 20.5,
+      "end": 20.74,
+      "probability": 0.993
+     },
+     {
+      "word": "蛋",
+      "start": 20.74,
+      "end": 20.92,
+      "probability": 0.974
+     },
+     {
+      "word": "白。",
+      "start": 20.92,
+      "end": 21.22,
+      "probability": 0.998
+     }
+    ]
+   }
+  ]
+ },
+ "s6": {
+  "audio": "assets/audio/narration_s6.mp3",
+  "duration": 26.36,
+  "segments": [
+   {
+    "text": "南极兵鱼更特别,他们生活在寒冷复养的南大洋,",
+    "start": 0.0,
+    "end": 5.52,
+    "words": [
+     {
+      "word": "南",
+      "start": 0.0,
+      "end": 0.22,
+      "probability": 0.963
+     },
+     {
+      "word": "极",
+      "start": 0.22,
+      "end": 0.48,
+      "probability": 0.808
+     },
+     {
+      "word": "兵",
+      "start": 0.48,
+      "end": 0.66,
+      "probability": 0.586
+     },
+     {
+      "word": "鱼",
+      "start": 0.66,
+      "end": 0.92,
+      "probability": 0.849
+     },
+     {
+      "word": "更",
+      "start": 0.92,
+      "end": 1.16,
+      "probability": 0.996
+     },
+     {
+      "word": "特",
+      "start": 1.16,
+      "end": 1.42,
+      "probability": 0.734
+     },
+     {
+      "word": "别,",
+      "start": 1.42,
+      "end": 1.76,
+      "probability": 1.0
+     },
+     {
+      "word": "他们",
+      "start": 2.52,
+      "end": 2.78,
+      "probability": 0.826
+     },
+     {
+      "word": "生活",
+      "start": 2.78,
+      "end": 3.22,
+      "probability": 0.998
+     },
+     {
+      "word": "在",
+      "start": 3.22,
+      "end": 3.54,
+      "probability": 0.998
+     },
+     {
+      "word": "寒",
+      "start": 3.54,
+      "end": 3.84,
+      "probability": 0.997
+     },
+     {
+      "word": "冷",
+      "start": 3.84,
+      "end": 4.02,
+      "probability": 1.0
+     },
+     {
+      "word": "复",
+      "start": 4.02,
+      "end": 4.3,
+      "probability": 0.789
+     },
+     {
+      "word": "养",
+      "start": 4.3,
+      "end": 4.52,
+      "probability": 0.981
+     },
+     {
+      "word": "的",
+      "start": 4.52,
+      "end": 4.68,
+      "probability": 0.999
+     },
+     {
+      "word": "南",
+      "start": 4.68,
+      "end": 4.9,
+      "probability": 0.992
+     },
+     {
+      "word": "大",
+      "start": 4.9,
+      "end": 5.16,
+      "probability": 0.997
+     },
+     {
+      "word": "洋,",
+      "start": 5.16,
+      "end": 5.52,
+      "probability": 0.776
+     }
+    ]
+   },
+   {
+    "text": "成体却丢失了血红蛋白,血几乎无色。",
+    "start": 6.3,
+    "end": 11.06,
+    "words": [
+     {
+      "word": "成",
+      "start": 6.3,
+      "end": 6.48,
+      "probability": 0.43
+     },
+     {
+      "word": "体",
+      "start": 6.48,
+      "end": 6.92,
+      "probability": 0.992
+     },
+     {
+      "word": "却",
+      "start": 6.92,
+      "end": 7.34,
+      "probability": 0.999
+     },
+     {
+      "word": "丢",
+      "start": 7.34,
+      "end": 7.52,
+      "probability": 0.992
+     },
+     {
+      "word": "失",
+      "start": 7.52,
+      "end": 7.74,
+      "probability": 0.993
+     },
+     {
+      "word": "了",
+      "start": 7.74,
+      "end": 7.88,
+      "probability": 0.992
+     },
+     {
+      "word": "血",
+      "start": 7.88,
+      "end": 8.1,
+      "probability": 0.961
+     },
+     {
+      "word": "红",
+      "start": 8.1,
+      "end": 8.28,
+      "probability": 0.996
+     },
+     {
+      "word": "蛋",
+      "start": 8.28,
+      "end": 8.48,
+      "probability": 0.93
+     },
+     {
+      "word": "白,",
+      "start": 8.48,
+      "end": 8.8,
+      "probability": 0.999
+     },
+     {
+      "word": "血",
+      "start": 9.66,
+      "end": 10.06,
+      "probability": 0.995
+     },
+     {
+      "word": "几",
+      "start": 10.06,
+      "end": 10.36,
+      "probability": 0.994
+     },
+     {
+      "word": "乎",
+      "start": 10.36,
+      "end": 10.58,
+      "probability": 1.0
+     },
+     {
+      "word": "无",
+      "start": 10.58,
+      "end": 10.86,
+      "probability": 0.987
+     },
+     {
+      "word": "色。",
+      "start": 10.86,
+      "end": 11.06,
+      "probability": 0.988
+     }
+    ]
+   },
+   {
+    "text": "血里也几乎没有红细胞。",
+    "start": 12.12,
+    "end": 14.94,
+    "words": [
+     {
+      "word": "血",
+      "start": 12.12,
+      "end": 12.52,
+      "probability": 0.985
+     },
+     {
+      "word": "里",
+      "start": 12.52,
+      "end": 12.82,
+      "probability": 0.959
+     },
+     {
+      "word": "也",
+      "start": 12.82,
+      "end": 13.48,
+      "probability": 0.956
+     },
+     {
+      "word": "几",
+      "start": 13.48,
+      "end": 13.7,
+      "probability": 0.998
+     },
+     {
+      "word": "乎",
+      "start": 13.7,
+      "end": 13.92,
+      "probability": 1.0
+     },
+     {
+      "word": "没有",
+      "start": 13.92,
+      "end": 14.18,
+      "probability": 0.906
+     },
+     {
+      "word": "红",
+      "start": 14.18,
+      "end": 14.54,
+      "probability": 0.986
+     },
+     {
+      "word": "细",
+      "start": 14.54,
+      "end": 14.74,
+      "probability": 0.954
+     },
+     {
+      "word": "胞。",
+      "start": 14.74,
+      "end": 14.94,
+      "probability": 0.984
+     }
+    ]
+   },
+   {
+    "text": "靠更大的血容量、心脏和更粗的血管补上亏空。",
+    "start": 15.96,
+    "end": 21.8,
+    "words": [
+     {
+      "word": "靠",
+      "start": 15.96,
+      "end": 16.22,
+      "probability": 0.997
+     },
+     {
+      "word": "更",
+      "start": 16.22,
+      "end": 16.44,
+      "probability": 0.993
+     },
+     {
+      "word": "大的",
+      "start": 16.44,
+      "end": 16.72,
+      "probability": 0.988
+     },
+     {
+      "word": "血",
+      "start": 16.72,
+      "end": 17.04,
+      "probability": 0.998
+     },
+     {
+      "word": "容",
+      "start": 17.04,
+      "end": 17.26,
+      "probability": 0.901
+     },
+     {
+      "word": "量、",
+      "start": 17.26,
+      "end": 17.52,
+      "probability": 1.0
+     },
+     {
+      "word": "心",
+      "start": 18.18,
+      "end": 18.4,
+      "probability": 0.826
+     },
+     {
+      "word": "脏",
+      "start": 18.4,
+      "end": 18.68,
+      "probability": 0.963
+     },
+     {
+      "word": "和",
+      "start": 18.68,
+      "end": 19.36,
+      "probability": 0.883
+     },
+     {
+      "word": "更",
+      "start": 19.36,
+      "end": 19.6,
+      "probability": 0.999
+     },
+     {
+      "word": "粗",
+      "start": 19.6,
+      "end": 19.8,
+      "probability": 0.999
+     },
+     {
+      "word": "的",
+      "start": 19.8,
+      "end": 19.96,
+      "probability": 0.997
+     },
+     {
+      "word": "血",
+      "start": 19.96,
+      "end": 20.18,
+      "probability": 1.0
+     },
+     {
+      "word": "管",
+      "start": 20.18,
+      "end": 20.5,
+      "probability": 0.993
+     },
+     {
+      "word": "补",
+      "start": 20.5,
+      "end": 21.06,
+      "probability": 0.911
+     },
+     {
+      "word": "上",
+      "start": 21.06,
+      "end": 21.3,
+      "probability": 0.998
+     },
+     {
+      "word": "亏",
+      "start": 21.3,
+      "end": 21.52,
+      "probability": 0.849
+     },
+     {
+      "word": "空。",
+      "start": 21.52,
+      "end": 21.8,
+      "probability": 0.996
+     }
+    ]
+   },
+   {
+    "text": "这是不是适应?科学家还在讨论。",
+    "start": 22.34,
+    "end": 26.08,
+    "words": [
+     {
+      "word": "这",
+      "start": 22.34,
+      "end": 22.52,
+      "probability": 0.974
+     },
+     {
+      "word": "是不是",
+      "start": 22.52,
+      "end": 22.94,
+      "probability": 0.987
+     },
+     {
+      "word": "适",
+      "start": 22.94,
+      "end": 23.38,
+      "probability": 0.991
+     },
+     {
+      "word": "应?",
+      "start": 23.38,
+      "end": 23.7,
+      "probability": 0.999
+     },
+     {
+      "word": "科",
+      "start": 24.5,
+      "end": 24.72,
+      "probability": 0.987
+     },
+     {
+      "word": "学",
+      "start": 24.72,
+      "end": 24.94,
+      "probability": 1.0
+     },
+     {
+      "word": "家",
+      "start": 24.94,
+      "end": 25.14,
+      "probability": 0.998
+     },
+     {
+      "word": "还",
+      "start": 25.14,
+      "end": 25.42,
+      "probability": 0.997
+     },
+     {
+      "word": "在",
+      "start": 25.42,
+      "end": 25.62,
+      "probability": 0.996
+     },
+     {
+      "word": "讨",
+      "start": 25.62,
+      "end": 25.84,
+      "probability": 0.999
+     },
+     {
+      "word": "论。",
+      "start": 25.84,
+      "end": 26.08,
+      "probability": 1.0
+     }
+    ]
+   }
+  ]
+ },
+ "s7": {
+  "audio": "assets/audio/narration_s7.mp3",
+  "duration": 20.6,
+  "segments": [
+   {
+    "text": "所以,写的颜色不是从低级到高级的排行榜,进化更像一颗大树,",
+    "start": 0.0,
+    "end": 8.76,
+    "words": [
+     {
+      "word": "所以,",
+      "start": 0.0,
+      "end": 0.66,
+      "probability": 0.945
+     },
+     {
+      "word": "写",
+      "start": 1.08,
+      "end": 1.62,
+      "probability": 0.802
+     },
+     {
+      "word": "的",
+      "start": 1.62,
+      "end": 1.8,
+      "probability": 0.975
+     },
+     {
+      "word": "颜",
+      "start": 1.8,
+      "end": 2.02,
+      "probability": 0.986
+     },
+     {
+      "word": "色",
+      "start": 2.02,
+      "end": 2.38,
+      "probability": 1.0
+     },
+     {
+      "word": "不是",
+      "start": 2.38,
+      "end": 3.1,
+      "probability": 0.882
+     },
+     {
+      "word": "从",
+      "start": 3.1,
+      "end": 3.46,
+      "probability": 0.984
+     },
+     {
+      "word": "低",
+      "start": 3.46,
+      "end": 3.74,
+      "probability": 0.896
+     },
+     {
+      "word": "级",
+      "start": 3.74,
+      "end": 4.04,
+      "probability": 0.994
+     },
+     {
+      "word": "到",
+      "start": 4.04,
+      "end": 4.32,
+      "probability": 0.985
+     },
+     {
+      "word": "高",
+      "start": 4.32,
+      "end": 4.64,
+      "probability": 0.999
+     },
+     {
+      "word": "级",
+      "start": 4.64,
+      "end": 4.88,
+      "probability": 1.0
+     },
+     {
+      "word": "的",
+      "start": 4.88,
+      "end": 5.0,
+      "probability": 0.998
+     },
+     {
+      "word": "排",
+      "start": 5.0,
+      "end": 5.16,
+      "probability": 0.953
+     },
+     {
+      "word": "行",
+      "start": 5.16,
+      "end": 5.4,
+      "probability": 0.997
+     },
+     {
+      "word": "榜,",
+      "start": 5.4,
+      "end": 5.66,
+      "probability": 0.995
+     },
+     {
+      "word": "进",
+      "start": 6.44,
+      "end": 6.96,
+      "probability": 0.806
+     },
+     {
+      "word": "化",
+      "start": 6.96,
+      "end": 7.34,
+      "probability": 0.974
+     },
+     {
+      "word": "更",
+      "start": 7.34,
+      "end": 7.64,
+      "probability": 0.99
+     },
+     {
+      "word": "像",
+      "start": 7.64,
+      "end": 7.9,
+      "probability": 0.996
+     },
+     {
+      "word": "一",
+      "start": 7.9,
+      "end": 8.06,
+      "probability": 0.996
+     },
+     {
+      "word": "颗",
+      "start": 8.06,
+      "end": 8.2,
+      "probability": 0.824
+     },
+     {
+      "word": "大",
+      "start": 8.2,
+      "end": 8.44,
+      "probability": 0.996
+     },
+     {
+      "word": "树,",
+      "start": 8.44,
+      "end": 8.76,
+      "probability": 0.987
+     }
+    ]
+   },
+   {
+    "text": "不同分支从祖先拿到不同工具,再在各自环境里被挑选、保留。",
+    "start": 9.46,
+    "end": 16.76,
+    "words": [
+     {
+      "word": "不同",
+      "start": 9.46,
+      "end": 9.86,
+      "probability": 0.991
+     },
+     {
+      "word": "分",
+      "start": 9.86,
+      "end": 10.2,
+      "probability": 0.975
+     },
+     {
+      "word": "支",
+      "start": 10.2,
+      "end": 10.48,
+      "probability": 0.875
+     },
+     {
+      "word": "从",
+      "start": 10.48,
+      "end": 11.06,
+      "probability": 0.968
+     },
+     {
+      "word": "祖",
+      "start": 11.06,
+      "end": 11.34,
+      "probability": 0.993
+     },
+     {
+      "word": "先",
+      "start": 11.34,
+      "end": 11.62,
+      "probability": 0.984
+     },
+     {
+      "word": "拿",
+      "start": 11.62,
+      "end": 11.86,
+      "probability": 0.988
+     },
+     {
+      "word": "到",
+      "start": 11.86,
+      "end": 12.0,
+      "probability": 0.993
+     },
+     {
+      "word": "不同",
+      "start": 12.0,
+      "end": 12.26,
+      "probability": 0.998
+     },
+     {
+      "word": "工",
+      "start": 12.26,
+      "end": 12.62,
+      "probability": 0.991
+     },
+     {
+      "word": "具,",
+      "start": 12.62,
+      "end": 12.9,
+      "probability": 0.999
+     },
+     {
+      "word": "再",
+      "start": 13.56,
+      "end": 13.74,
+      "probability": 0.441
+     },
+     {
+      "word": "在",
+      "start": 13.74,
+      "end": 13.92,
+      "probability": 0.993
+     },
+     {
+      "word": "各",
+      "start": 13.92,
+      "end": 14.12,
+      "probability": 0.987
+     },
+     {
+      "word": "自",
+      "start": 14.12,
+      "end": 14.32,
+      "probability": 0.99
+     },
+     {
+      "word": "环",
+      "start": 14.32,
+      "end": 14.52,
+      "probability": 0.997
+     },
+     {
+      "word": "境",
+      "start": 14.52,
+      "end": 14.78,
+      "probability": 0.999
+     },
+     {
+      "word": "里",
+      "start": 14.78,
+      "end": 14.96,
+      "probability": 0.99
+     },
+     {
+      "word": "被",
+      "start": 14.96,
+      "end": 15.16,
+      "probability": 0.989
+     },
+     {
+      "word": "挑",
+      "start": 15.16,
+      "end": 15.46,
+      "probability": 0.999
+     },
+     {
+      "word": "选、",
+      "start": 15.46,
+      "end": 15.82,
+      "probability": 0.999
+     },
+     {
+      "word": "保",
+      "start": 16.24,
+      "end": 16.46,
+      "probability": 0.999
+     },
+     {
+      "word": "留。",
+      "start": 16.46,
+      "end": 16.76,
+      "probability": 1.0
+     }
+    ]
+   },
+   {
+    "text": "没有那条分支,天生更高级。",
+    "start": 17.48,
+    "end": 20.34,
+    "words": [
+     {
+      "word": "没有",
+      "start": 17.48,
+      "end": 17.82,
+      "probability": 0.986
+     },
+     {
+      "word": "那",
+      "start": 17.82,
+      "end": 18.1,
+      "probability": 0.93
+     },
+     {
+      "word": "条",
+      "start": 18.1,
+      "end": 18.32,
+      "probability": 0.987
+     },
+     {
+      "word": "分",
+      "start": 18.32,
+      "end": 18.56,
+      "probability": 0.997
+     },
+     {
+      "word": "支,",
+      "start": 18.56,
+      "end": 18.86,
+      "probability": 0.997
+     },
+     {
+      "word": "天",
+      "start": 19.08,
+      "end": 19.3,
+      "probability": 0.971
+     },
+     {
+      "word": "生",
+      "start": 19.3,
+      "end": 19.54,
+      "probability": 0.962
+     },
+     {
+      "word": "更",
+      "start": 19.54,
+      "end": 19.78,
+      "probability": 0.997
+     },
+     {
+      "word": "高",
+      "start": 19.78,
+      "end": 20.04,
+      "probability": 0.999
+     },
+     {
+      "word": "级。",
+      "start": 20.04,
+      "end": 20.34,
+      "probability": 1.0
+     }
+    ]
+   }
+  ]
+ },
+ "s8": {
+  "audio": "assets/audio/narration_s8.mp3",
+  "duration": 25.07,
+  "segments": [
+   {
+    "text": "记住,红雪靠铁座的工具运扬,蓝雪靠铜座的工具运扬。",
+    "start": 0.0,
+    "end": 7.52,
+    "words": [
+     {
+      "word": "记",
+      "start": 0.0,
+      "end": 0.32,
+      "probability": 0.514
+     },
+     {
+      "word": "住,",
+      "start": 0.32,
+      "end": 0.56,
+      "probability": 0.991
+     },
+     {
+      "word": "红",
+      "start": 1.26,
+      "end": 1.58,
+      "probability": 0.718
+     },
+     {
+      "word": "雪",
+      "start": 1.58,
+      "end": 1.88,
+      "probability": 0.938
+     },
+     {
+      "word": "靠",
+      "start": 1.88,
+      "end": 2.26,
+      "probability": 0.992
+     },
+     {
+      "word": "铁",
+      "start": 2.26,
+      "end": 2.58,
+      "probability": 0.995
+     },
+     {
+      "word": "座",
+      "start": 2.58,
+      "end": 2.88,
+      "probability": 0.899
+     },
+     {
+      "word": "的",
+      "start": 2.88,
+      "end": 3.02,
+      "probability": 0.994
+     },
+     {
+      "word": "工",
+      "start": 3.02,
+      "end": 3.22,
+      "probability": 0.995
+     },
+     {
+      "word": "具",
+      "start": 3.22,
+      "end": 3.44,
+      "probability": 0.998
+     },
+     {
+      "word": "运",
+      "start": 3.44,
+      "end": 3.66,
+      "probability": 0.904
+     },
+     {
+      "word": "扬,",
+      "start": 3.66,
+      "end": 3.96,
+      "probability": 0.802
+     },
+     {
+      "word": "蓝",
+      "start": 4.68,
+      "end": 4.9,
+      "probability": 0.968
+     },
+     {
+      "word": "雪",
+      "start": 4.9,
+      "end": 5.26,
+      "probability": 0.992
+     },
+     {
+      "word": "靠",
+      "start": 5.26,
+      "end": 5.92,
+      "probability": 0.998
+     },
+     {
+      "word": "铜",
+      "start": 5.92,
+      "end": 6.2,
+      "probability": 0.853
+     },
+     {
+      "word": "座",
+      "start": 6.2,
+      "end": 6.48,
+      "probability": 0.999
+     },
+     {
+      "word": "的",
+      "start": 6.48,
+      "end": 6.62,
+      "probability": 0.999
+     },
+     {
+      "word": "工",
+      "start": 6.62,
+      "end": 6.82,
+      "probability": 0.999
+     },
+     {
+      "word": "具",
+      "start": 6.82,
+      "end": 7.02,
+      "probability": 1.0
+     },
+     {
+      "word": "运",
+      "start": 7.02,
+      "end": 7.22,
+      "probability": 1.0
+     },
+     {
+      "word": "扬。",
+      "start": 7.22,
+      "end": 7.52,
+      "probability": 1.0
+     }
+    ]
+   },
+   {
+    "text": "蓝雪不等于低等,只是不同动物在各自环境里被挑选出的另一种方案。",
+    "start": 8.2,
+    "end": 15.86,
+    "words": [
+     {
+      "word": "蓝",
+      "start": 8.2,
+      "end": 8.6,
+      "probability": 0.998
+     },
+     {
+      "word": "雪",
+      "start": 8.6,
+      "end": 8.94,
+      "probability": 0.998
+     },
+     {
+      "word": "不",
+      "start": 8.94,
+      "end": 9.2,
+      "probability": 0.989
+     },
+     {
+      "word": "等",
+      "start": 9.2,
+      "end": 9.36,
+      "probability": 0.999
+     },
+     {
+      "word": "于",
+      "start": 9.36,
+      "end": 9.52,
+      "probability": 0.997
+     },
+     {
+      "word": "低",
+      "start": 9.52,
+      "end": 9.74,
+      "probability": 0.745
+     },
+     {
+      "word": "等,",
+      "start": 9.74,
+      "end": 9.96,
+      "probability": 0.997
+     },
+     {
+      "word": "只是",
+      "start": 10.74,
+      "end": 10.98,
+      "probability": 0.964
+     },
+     {
+      "word": "不同",
+      "start": 10.98,
+      "end": 11.4,
+      "probability": 0.998
+     },
+     {
+      "word": "动",
+      "start": 11.4,
+      "end": 11.78,
+      "probability": 0.987
+     },
+     {
+      "word": "物",
+      "start": 11.78,
+      "end": 12.06,
+      "probability": 1.0
+     },
+     {
+      "word": "在",
+      "start": 12.06,
+      "end": 12.5,
+      "probability": 0.956
+     },
+     {
+      "word": "各",
+      "start": 12.5,
+      "end": 12.74,
+      "probability": 0.977
+     },
+     {
+      "word": "自",
+      "start": 12.74,
+      "end": 12.92,
+      "probability": 0.996
+     },
+     {
+      "word": "环",
+      "start": 12.92,
+      "end": 13.2,
+      "probability": 0.987
+     },
+     {
+      "word": "境",
+      "start": 13.2,
+      "end": 13.46,
+      "probability": 1.0
+     },
+     {
+      "word": "里",
+      "start": 13.46,
+      "end": 13.72,
+      "probability": 0.975
+     },
+     {
+      "word": "被",
+      "start": 13.72,
+      "end": 14.02,
+      "probability": 0.96
+     },
+     {
+      "word": "挑",
+      "start": 14.02,
+      "end": 14.3,
+      "probability": 0.999
+     },
+     {
+      "word": "选",
+      "start": 14.3,
+      "end": 14.5,
+      "probability": 1.0
+     },
+     {
+      "word": "出",
+      "start": 14.5,
+      "end": 14.72,
+      "probability": 0.996
+     },
+     {
+      "word": "的",
+      "start": 14.72,
+      "end": 14.86,
+      "probability": 0.992
+     },
+     {
+      "word": "另",
+      "start": 14.86,
+      "end": 15.06,
+      "probability": 0.993
+     },
+     {
+      "word": "一",
+      "start": 15.06,
+      "end": 15.22,
+      "probability": 0.994
+     },
+     {
+      "word": "种",
+      "start": 15.22,
+      "end": 15.36,
+      "probability": 0.998
+     },
+     {
+      "word": "方",
+      "start": 15.36,
+      "end": 15.62,
+      "probability": 0.995
+     },
+     {
+      "word": "案。",
+      "start": 15.62,
+      "end": 15.86,
+      "probability": 0.999
+     }
+    ]
+   },
+   {
+    "text": "下一个动物秘密,你想听谁?评论区告诉我们,也记得收藏、转发、关注。",
+    "start": 16.48,
+    "end": 24.84,
+    "words": [
+     {
+      "word": "下",
+      "start": 16.48,
+      "end": 16.84,
+      "probability": 0.979
+     },
+     {
+      "word": "一个",
+      "start": 16.84,
+      "end": 17.08,
+      "probability": 0.994
+     },
+     {
+      "word": "动",
+      "start": 17.08,
+      "end": 17.3,
+      "probability": 0.99
+     },
+     {
+      "word": "物",
+      "start": 17.3,
+      "end": 17.46,
+      "probability": 1.0
+     },
+     {
+      "word": "秘",
+      "start": 17.46,
+      "end": 17.66,
+      "probability": 0.993
+     },
+     {
+      "word": "密,",
+      "start": 17.66,
+      "end": 17.84,
+      "probability": 0.992
+     },
+     {
+      "word": "你想",
+      "start": 18.46,
+      "end": 18.68,
+      "probability": 0.976
+     },
+     {
+      "word": "听",
+      "start": 18.68,
+      "end": 18.94,
+      "probability": 0.999
+     },
+     {
+      "word": "谁?",
+      "start": 18.94,
+      "end": 19.26,
+      "probability": 0.997
+     },
+     {
+      "word": "评",
+      "start": 19.8,
+      "end": 20.06,
+      "probability": 0.987
+     },
+     {
+      "word": "论",
+      "start": 20.06,
+      "end": 20.28,
+      "probability": 1.0
+     },
+     {
+      "word": "区",
+      "start": 20.28,
+      "end": 20.5,
+      "probability": 0.999
+     },
+     {
+      "word": "告诉",
+      "start": 20.5,
+      "end": 20.78,
+      "probability": 0.996
+     },
+     {
+      "word": "我们,",
+      "start": 20.78,
+      "end": 21.22,
+      "probability": 0.995
+     },
+     {
+      "word": "也",
+      "start": 21.9,
+      "end": 22.1,
+      "probability": 0.985
+     },
+     {
+      "word": "记",
+      "start": 22.1,
+      "end": 22.32,
+      "probability": 0.996
+     },
+     {
+      "word": "得",
+      "start": 22.32,
+      "end": 22.46,
+      "probability": 0.998
+     },
+     {
+      "word": "收",
+      "start": 22.46,
+      "end": 22.7,
+      "probability": 0.997
+     },
+     {
+      "word": "藏、",
+      "start": 22.7,
+      "end": 23.02,
+      "probability": 1.0
+     },
+     {
+      "word": "转",
+      "start": 23.48,
+      "end": 23.66,
+      "probability": 0.994
+     },
+     {
+      "word": "发、",
+      "start": 23.66,
+      "end": 24.0,
+      "probability": 0.998
+     },
+     {
+      "word": "关",
+      "start": 24.44,
+      "end": 24.56,
+      "probability": 0.992
+     },
+     {
+      "word": "注。",
+      "start": 24.56,
+      "end": 24.84,
+      "probability": 0.999
+     }
+    ]
+   }
+  ]
+ }
+}

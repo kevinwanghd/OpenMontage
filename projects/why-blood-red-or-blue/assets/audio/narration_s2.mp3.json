@@ -1,0 +1,33 @@
+{
+  "provider": "minimax",
+  "model": "speech-02-hd",
+  "voice_id": "male-qn-qingse",
+  "speed": 0.76,
+  "text": "先看红色。我们身体里的血红蛋白，中心藏着铁。铁抓住氧气以后，我们血里的搬运工就变成红色。很多动物也用这套铁做的工具，不只人类。",
+  "extra_info": {
+    "audio_length": 16560,
+    "audio_sample_rate": 24000,
+    "audio_size": 266484,
+    "bitrate": 128000,
+    "word_count": 63,
+    "invisible_character_ratio": 0,
+    "usage_characters": 119,
+    "audio_format": "mp3",
+    "audio_channel": 1
+  },
+  "subtitle_file": "https://speechres.cdn.minimax.cn/audio/tts-20261218213355-ffvoCtbkUhPiuBeQ.titles?auth_key=1797600836-655f526d1d73192783d6d6f0571463e3-0-ca6266e62a53009072a2ab21c114cb44",
+  "sentences": [
+    {
+      "text": "先看红色。我们身体里的血红蛋白，中心藏着铁。铁抓住氧气以后，我们血里的搬运工就变成红色。很多动物也用这套铁做的工具，不只人类。",
+      "pronounce_text": "先看红色。我们身体里的血红蛋白，中心藏着铁。铁抓住氧气以后，我们血里的搬运工就变成红色。很多动物也用这套铁做的工具，不只人类。",
+      "time_begin": 0.0,
+      "time_end": 16400.0,
+      "text_begin": 0,
+      "text_end": 63,
+      "pronounce_text_begin": 0,
+      "pronounce_text_end": 63,
+      "is_final_segment": true
+    }
+  ],
+  "audio_duration_seconds": 16.5
+}

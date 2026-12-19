@@ -1,0 +1,350 @@
+{
+  "video": "projects\\why-blood-red-or-blue\\renders\\why-blood-red-or-blue.mp4",
+  "duration_seconds": 174.2,
+  "frames": 5226,
+  "resolution": "1920x1080",
+  "has_audio": true,
+  "black_frames": 0,
+  "blank_background_runs": 0,
+  "boundaries_checked": [
+    13.8,
+    30.9,
+    50.41,
+    78.11,
+    100.38,
+    127.34,
+    148.53
+  ],
+  "cue_report": [
+    {
+      "element": "sc01_title",
+      "cue": 0.3,
+      "changed_px_ratio": 0.70535,
+      "fired": true
+    },
+    {
+      "element": "sc01_red",
+      "cue": 3.3,
+      "changed_px_ratio": 0.02649,
+      "fired": true
+    },
+    {
+      "element": "sc01_blue",
+      "cue": 7.24,
+      "changed_px_ratio": 0.02065,
+      "fired": true
+    },
+    {
+      "element": "sc02_question",
+      "cue": 11.24,
+      "changed_px_ratio": 0.05522,
+      "fired": true
+    },
+    {
+      "element": "sc03_hemoglobin",
+      "cue": 16.7,
+      "changed_px_ratio": 0.05199,
+      "fired": true
+    },
+    {
+      "element": "sc03_iron",
+      "cue": 19.02,
+      "changed_px_ratio": 0.57463,
+      "fired": true
+    },
+    {
+      "element": "sc04_iron_oxygen",
+      "cue": 19.84,
+      "changed_px_ratio": 0.41667,
+      "fired": true
+    },
+    {
+      "element": "sc04_not_only_humans",
+      "cue": 25.64,
+      "changed_px_ratio": 0.05286,
+      "fired": true
+    },
+    {
+      "element": "sc05_hemocyanin",
+      "cue": 37.0,
+      "changed_px_ratio": 0.04129,
+      "fired": true
+    },
+    {
+      "element": "sc05_copper",
+      "cue": 39.66,
+      "changed_px_ratio": 0.025,
+      "fired": true
+    },
+    {
+      "element": "sc05_turns_blue",
+      "cue": 44.3,
+      "changed_px_ratio": 0.84776,
+      "fired": true
+    },
+    {
+      "element": "sc06_seawater",
+      "cue": 45.04,
+      "changed_px_ratio": 0.86194,
+      "fired": true
+    },
+    {
+      "element": "sc07_horseshoe",
+      "cue": 47.04,
+      "changed_px_ratio": 0.21891,
+      "fired": true
+    },
+    {
+      "element": "sc08_same_blood",
+      "cue": 50.71,
+      "changed_px_ratio": 0.30323,
+      "fired": true
+    },
+    {
+      "element": "sc08_quarter",
+      "cue": 57.11,
+      "changed_px_ratio": 0.03396,
+      "fired": true
+    },
+    {
+      "element": "sc09_crustacean",
+      "cue": 64.53,
+      "changed_px_ratio": 0.03619,
+      "fired": true
+    },
+    {
+      "element": "sc09_cold_low_o2",
+      "cue": 66.61,
+      "changed_px_ratio": 0.0209,
+      "fired": true
+    },
+    {
+      "element": "sc09_blue_better",
+      "cue": 69.43,
+      "changed_px_ratio": 0.05386,
+      "fired": true
+    },
+    {
+      "element": "sc10_not_stronger",
+      "cue": 73.57,
+      "changed_px_ratio": 0.29689,
+      "fired": true
+    },
+    {
+      "element": "sc10_conditions",
+      "cue": 75.89,
+      "changed_px_ratio": 0.03794,
+      "fired": true
+    },
+    {
+      "element": "sc11_ancestor",
+      "cue": 83.73,
+      "changed_px_ratio": 0.05958,
+      "fired": true
+    },
+    {
+      "element": "sc11_environment",
+      "cue": 86.43,
+      "changed_px_ratio": 0.04552,
+      "fired": true
+    },
+    {
+      "element": "sc12_octopus",
+      "cue": 88.77,
+      "changed_px_ratio": 0.1209,
+      "fired": true
+    },
+    {
+      "element": "sc12_cu_tools",
+      "cue": 93.81,
+      "changed_px_ratio": 0.02587,
+      "fired": true
+    },
+    {
+      "element": "sc12_fe_tools",
+      "cue": 95.81,
+      "changed_px_ratio": 0.03856,
+      "fired": true
+    },
+    {
+      "element": "sc13_icefish",
+      "cue": 100.38,
+      "changed_px_ratio": 0.9842,
+      "fired": true
+    },
+    {
+      "element": "sc13_colorless",
+      "cue": 110.04,
+      "changed_px_ratio": 0.04888,
+      "fired": true
+    },
+    {
+      "element": "sc14_blood_volume",
+      "cue": 116.34,
+      "changed_px_ratio": 0.03147,
+      "fired": true
+    },
+    {
+      "element": "sc14_heart",
+      "cue": 118.56,
+      "changed_px_ratio": 0.02512,
+      "fired": true
+    },
+    {
+      "element": "sc14_vessels",
+      "cue": 120.34,
+      "changed_px_ratio": 0.01866,
+      "fired": true
+    },
+    {
+      "element": "sc15_adaptation",
+      "cue": 123.32,
+      "changed_px_ratio": 0.1607,
+      "fired": true
+    },
+    {
+      "element": "sc15_debate",
+      "cue": 124.88,
+      "changed_px_ratio": 0.09614,
+      "fired": true
+    },
+    {
+      "element": "sc16_evolution",
+      "cue": 133.78,
+      "changed_px_ratio": 0.0454,
+      "fired": true
+    },
+    {
+      "element": "sc16_tree",
+      "cue": 135.24,
+      "changed_px_ratio": 0.08085,
+      "fired": true
+    },
+    {
+      "element": "sc17_environment",
+      "cue": 141.26,
+      "changed_px_ratio": 0.04714,
+      "fired": true
+    },
+    {
+      "element": "sc17_no_branch_higher",
+      "cue": 144.82,
+      "changed_px_ratio": 0.03607,
+      "fired": true
+    },
+    {
+      "element": "sc18_red_iron",
+      "cue": 149.79,
+      "changed_px_ratio": 0.04104,
+      "fired": true
+    },
+    {
+      "element": "sc18_blue_copper",
+      "cue": 153.21,
+      "changed_px_ratio": 0.04391,
+      "fired": true
+    },
+    {
+      "element": "sc19_not_lower",
+      "cue": 156.73,
+      "changed_px_ratio": 0.03694,
+      "fired": true
+    },
+    {
+      "element": "sc19_alternative",
+      "cue": 163.39,
+      "changed_px_ratio": 0.04104,
+      "fired": true
+    },
+    {
+      "element": "sc20_ask",
+      "cue": 165.01,
+      "changed_px_ratio": 0.34042,
+      "fired": true
+    },
+    {
+      "element": "sc20_comment",
+      "cue": 168.33,
+      "changed_px_ratio": 0.02164,
+      "fired": true
+    },
+    {
+      "element": "sc20_save",
+      "cue": 170.99,
+      "changed_px_ratio": 0.01169,
+      "fired": true
+    },
+    {
+      "element": "sc20_share",
+      "cue": 172.01,
+      "changed_px_ratio": 0.00833,
+      "fired": true
+    },
+    {
+      "element": "sc20_follow",
+      "cue": 172.97,
+      "changed_px_ratio": 0.00833,
+      "fired": true
+    }
+  ],
+  "audio_sync": [
+    {
+      "id": "s1",
+      "planned": 0.3,
+      "measured": 0.3,
+      "drift": 0.0,
+      "peak": 77.038
+    },
+    {
+      "id": "s2",
+      "planned": 13.8,
+      "measured": 13.8,
+      "drift": 0.0,
+      "peak": 89.568
+    },
+    {
+      "id": "s3",
+      "planned": 30.9,
+      "measured": 30.9,
+      "drift": 0.0,
+      "peak": 92.971
+    },
+    {
+      "id": "s4",
+      "planned": 50.41,
+      "measured": 50.409,
+      "drift": -0.001,
+      "peak": 44.02
+    },
+    {
+      "id": "s5",
+      "planned": 78.11,
+      "measured": 78.106,
+      "drift": -0.004,
+      "peak": 24.227
+    },
+    {
+      "id": "s6",
+      "planned": 100.38,
+      "measured": 100.376,
+      "drift": -0.004,
+      "peak": 106.808
+    },
+    {
+      "id": "s7",
+      "planned": 127.34,
+      "measured": 127.338,
+      "drift": -0.002,
+      "peak": 102.287
+    },
+    {
+      "id": "s8",
+      "planned": 148.53,
+      "measured": 148.529,
+      "drift": -0.001,
+      "peak": 26.022
+    }
+  ],
+  "findings": [],
+  "verdict": "pass"
+}

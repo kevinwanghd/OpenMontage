@@ -1,0 +1,33 @@
+{
+  "provider": "minimax",
+  "model": "speech-02-hd",
+  "voice_id": "male-qn-qingse",
+  "speed": 0.76,
+  "text": "红血和蓝血大多不是动物自己选的，而是从祖先继承的工具，再由环境挑选。章鱼、鲎和虾蟹各自的祖先传下了带铜的工具；人类和好多动物传下了血红蛋白。",
+  "extra_info": {
+    "audio_length": 21720,
+    "audio_sample_rate": 24000,
+    "audio_size": 349044,
+    "bitrate": 128000,
+    "word_count": 70,
+    "invisible_character_ratio": 0,
+    "usage_characters": 134,
+    "audio_format": "mp3",
+    "audio_channel": 1
+  },
+  "subtitle_file": "https://speechres.cdn.minimax.cn/audio/tts-20261218213410-ZEHpAQeyBwZvNHLH.titles?auth_key=1797600851-a958dabe54e2cf05d4d2fac7cfbf96d1-0-fcda35fe3f0fcd84920fe79becc0a19e",
+  "sentences": [
+    {
+      "text": "红血和蓝血大多不是动物自己选的，而是从祖先继承的工具，再由环境挑选。章鱼、鲎和虾蟹各自的祖先传下了带铜的工具；人类和好多动物传下了血红蛋白。",
+      "pronounce_text": "红血和蓝血大多不是动物自己选的，而是从祖先继承的工具，再由环境挑选。章鱼、候和虾蟹各自的祖先传下了带铜的工具;人类和好多动物传下了血红蛋白。",
+      "time_begin": 0.0,
+      "time_end": 21564.21768707483,
+      "text_begin": 0,
+      "text_end": 70,
+      "pronounce_text_begin": 0,
+      "pronounce_text_end": 70,
+      "is_final_segment": true
+    }
+  ],
+  "audio_duration_seconds": 21.66
+}

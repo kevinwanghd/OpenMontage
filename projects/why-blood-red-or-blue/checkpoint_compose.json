@@ -1,0 +1,653 @@
+{
+  "version": "1.0",
+  "project_id": "why-blood-red-or-blue",
+  "pipeline_type": "animated-explainer",
+  "stage": "compose",
+  "status": "completed",
+  "timestamp": "2026-12-18T14:00:35.380160+00:00",
+  "checkpoint_policy": "guided",
+  "human_approval_required": false,
+  "human_approved": false,
+  "artifacts": {
+    "render_report": {
+      "version": "1.0",
+      "outputs": [
+        {
+          "path": "D:\\Code\\OpenMontage\\projects\\why-blood-red-or-blue\\renders\\why-blood-red-or-blue.mp4",
+          "format": "mp4",
+          "codec": "h264",
+          "audio_codec": "aac",
+          "resolution": "1920x1080",
+          "fps": 30,
+          "duration_seconds": 174.2,
+          "file_size_bytes": 36056897,
+          "platform_target": "wechat_channels_landscape"
+        }
+      ],
+      "render_time_seconds": 281.6,
+      "warnings": [
+        "成片按用户规则不烧字幕（artifacts/subtitles.ass 仅随发布包存档）；画面不出现任何 AI 声明字样；按用户决定在视频号/公众号平台勾选 AI 生成声明并在文案披露。",
+        "final_review.transcript_comparison 报 2% 低匹配（1/64）为中文无空格分词假阳性：脚本按空白切词只得 64 个长片段，ASR 词级 484 项；成片音轨经 frame_sweep 对 8 段旁白逐一互相关验证，最大对位偏差 0.004s。",
+        "horseshoe_blue.png 三次生成均未通过形态核对，未进入最终画面；sc-07/sc-19 的鲎由 Remotion 手绘内联 SVG（HorseshoeCrab）绘制；生成费 $0.0105 仍如实计入 asset_manifest，图片总成本 $0.035，全片总成本 $0.0437。",
+        "背景音乐 The Lazy Daze 原曲 172.42s 短于 174.2s 片长：已做 2s 交叉淡化循环 + 淡入 2s/淡出 3s（music_bed_174s.wav），接缝无跳变。",
+        "实测响度 Integrated -15.0 LUFS、True Peak -1.4 dBFS（loudnorm 目标 -14 LUFS，单遍 loudnorm 实测偏差 -1.0 LU）；无削波。"
+      ],
+      "verification_notes": [
+        "video_compose 走 Remotion atelier 路径手写合成（projects/why-blood-red-or-blue/index.tsx → WhyBloodRedOrBlue，5226 帧 @30fps），外部混音 assets/audio/final_mix.wav 由 audio_mixer full_mix 生成并 mux。",
+        "frame_sweep：0 黑帧 / 0 空白底卡 / 7 处旁白交界正常 / 45-45 cue 触发 / 音画最大偏差 0.004s / 1920x1080 h264+aac。",
+        "响度实测：Integrated -15.0 LUFS，True Peak -1.4 dBFS（目标 -14 LUFS / ≤ -1 dBTP 附近）。",
+        "final_review 自动复核：status=pass；technical_probe / visual_spotcheck / audio_spotcheck / promise_preservation / subtitle_check 均通过；runtime_swap_check=ok。"
+      ],
+      "render_grammar": "explainer-teacher",
+      "decision_log_ref": "artifacts/decision_log.json",
+      "final_review_ref": "artifacts/final_review.json",
+      "metadata": {
+        "composition_mode": "atelier",
+        "render_runtime": "remotion",
+        "entry": "projects/why-blood-red-or-blue/index.tsx",
+        "composition_id": "WhyBloodRedOrBlue",
+        "composition_source_backup": "artifacts/composition_why-blood-red-or-blue/",
+        "art_direction": "projects/why-blood-red-or-blue/art-direction.md",
+        "qa_sweep_report": "artifacts/qa_sweep_why-blood-red-or-blue.json",
+        "qa_report_compose": "artifacts/qa_report_compose.json"
+      }
+    },
+    "final_review": {
+      "version": "1.0",
+      "output_path": "D:\\Code\\OpenMontage\\projects\\why-blood-red-or-blue\\renders\\why-blood-red-or-blue.mp4",
+      "status": "pass",
+      "checks": {
+        "technical_probe": {
+          "valid_container": true,
+          "duration_seconds": 174.2,
+          "resolution": "1920x1080",
+          "fps": 30.0,
+          "has_audio": true,
+          "codec": "h264",
+          "file_size_bytes": 36056897,
+          "issues": []
+        },
+        "visual_spotcheck": {
+          "frames_sampled": 4,
+          "frame_paths": [
+            "D:\\Code\\OpenMontage\\projects\\why-blood-red-or-blue\\renders\\.final_review_frames\\review_frame_0.png",
+            "D:\\Code\\OpenMontage\\projects\\why-blood-red-or-blue\\renders\\.final_review_frames\\review_frame_1.png",
+            "D:\\Code\\OpenMontage\\projects\\why-blood-red-or-blue\\renders\\.final_review_frames\\review_frame_2.png",
+            "D:\\Code\\OpenMontage\\projects\\why-blood-red-or-blue\\renders\\.final_review_frames\\review_frame_3.png"
+          ],
+          "black_frames_detected": false,
+          "broken_overlays": false,
+          "missing_assets": false,
+          "unreadable_text": false,
+          "issues": []
+        },
+        "audio_spotcheck": {
+          "narration_present": true,
+          "music_present": true,
+          "unexpected_silence": false,
+          "clipping_detected": false,
+          "mix_intelligible": true,
+          "issues": []
+        },
+        "promise_preservation": {
+          "delivery_promise_honored": true,
+          "silent_downgrade_detected": false,
+          "runtime_swap_detected": false,
+          "issues": [],
+          "renderer_family_used": "explainer-teacher",
+          "render_runtime_used": "remotion",
+          "runtime_swap_check": "ok — proposal and edit agree (proposal_packet.production_plan.render_runtime)"
+        },
+        "subtitle_check": {
+          "subtitles_expected": false,
+          "subtitles_present": false,
+          "issues": []
+        },
+        "transcript_comparison": {
+          "transcript_matches_script": false,
+          "word_accuracy": 0.016,
+          "script_word_count": 64,
+          "transcript_word_count": 484,
+          "spurious_punctuation_words": [],
+          "issues": [
+            "Low transcript-to-script match: only 2% of script words appear in the transcribed audio (1/64). Narration may be truncated, mispronounced, or the wrong script was used."
+          ]
+        },
+        "atelier": {
+          "stock_reuse_detected": false,
+          "offending_imports": [],
+          "art_direction_declared": true,
+          "art_direction": "projects/why-blood-red-or-blue/art-direction.md",
+          "issues": []
+        }
+      },
+      "issues_found": [
+        "Low transcript-to-script match: only 2% of script words appear in the transcribed audio (1/64). Narration may be truncated, mispronounced, or the wrong script was used."
+      ],
+      "recommended_action": "present_to_user"
+    },
+    "qa_report_compose": {
+      "version": "1.0",
+      "stage": "compose",
+      "reviewer": "mechanical-sweep",
+      "dispatch_id": null,
+      "verdict": "pass",
+      "scores": {
+        "technical_params": 5.0,
+        "black_frames": 5.0,
+        "blank_cards": 5.0,
+        "scene_boundaries": 5.0,
+        "cue_trigger": 5.0,
+        "audio_sync": 5.0
+      },
+      "blockers": [],
+      "suggestions": [],
+      "unverifiable_items": [
+        {
+          "item": "成片观感、配音自然度与 6–10 岁儿童理解度",
+          "reason": "frame_sweep 只覆盖渲染层（黑帧/空白底卡/交界/cue/音画对位/技术参数），不判断内容质量与审美",
+          "owner": "human"
+        }
+      ],
+      "round": 1,
+      "previous_report": null,
+      "notes": "tools/qa/frame_sweep.py 扫描 5226 帧 / 174.2s / 1920x1080：黑帧 0，空白底卡段 0，交界 7 处全部正常，cue 45/45 触发（最小变化像素占比 0.00833），音画互相关最大偏差 0.004s（峰值最小 24.227），verdict=pass。"
+    },
+    "decision_log": {
+      "version": "1.0",
+      "project_id": "why-blood-red-or-blue",
+      "decisions": [
+        {
+          "decision_id": "d-001",
+          "stage": "proposal",
+          "category": "pipeline_selection",
+          "subject": "生产流水线",
+          "options_considered": [
+            {
+              "option_id": "animated-explainer",
+              "label": "animated-explainer 管线",
+              "score": 0.95,
+              "reason": "儿童科普系列续集；有独立脚本 QA 门与成片机械 QA 门、Atelier 手写路径",
+              "rejected_because": ""
+            }
+          ],
+          "selected": "animated-explainer",
+          "reason": "用户明确选定沿用上一支制作配置，新片为独立儿童科普系列续集。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 1.0
+        },
+        {
+          "decision_id": "d-002",
+          "stage": "proposal",
+          "category": "concept_selection",
+          "subject": "选题与概念",
+          "options_considered": [
+            {
+              "option_id": "c1",
+              "label": "铁还是铜？动物血液颜色的进化选择题",
+              "score": 0.95,
+              "reason": "直接回答红血/蓝血与进化选择，衔接上一支",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "c2",
+              "label": "蓝血效率只有四分之一，为什么没被淘汰？",
+              "score": 0.75,
+              "reason": "强反常识",
+              "rejected_because": "解释门槛略高，作为备选"
+            },
+            {
+              "option_id": "c3",
+              "label": "鲎、章鱼、冰鱼：三种动物三种血",
+              "score": 0.75,
+              "reason": "叙事生动",
+              "rejected_because": "化学原理易被故事冲淡，作为备选"
+            }
+          ],
+          "selected": "c1",
+          "reason": "待用户批准：推荐 c1 以「铁/铜两套工具 → 效率与环境 → 三种动物 → 进化不是升级」直接回答用户主题。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 0.9
+        },
+        {
+          "decision_id": "d-003",
+          "stage": "proposal",
+          "category": "render_runtime_selection",
+          "subject": "渲染运行时",
+          "options_considered": [
+            {
+              "option_id": "remotion",
+              "label": "Remotion",
+              "score": 0.95,
+              "reason": "React 场景栈适合图卡/标注/对比/分子小剧场；沿用上一支已验证管线",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "hyperframes",
+              "label": "HyperFrames",
+              "score": 0.4,
+              "reason": "HTML/GSAP 动效也可实现",
+              "rejected_because": "当前机器 video_compose.get_info().render_engines.hyperframes=false，不可用"
+            },
+            {
+              "option_id": "ffmpeg",
+              "label": "FFmpeg",
+              "score": 0.2,
+              "reason": "本地可用但只适合拼接/静态图",
+              "rejected_because": "无法做手写动态图解与弹簧入场，且与系列风格不符"
+            }
+          ],
+          "selected": "remotion",
+          "reason": "用户选定沿用上一支 Remotion Atelier；本机实测仅 Remotion 可用（hyperframes=false）。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 1.0
+        },
+        {
+          "decision_id": "d-004",
+          "stage": "proposal",
+          "category": "composition_mode",
+          "subject": "构作模式",
+          "options_considered": [
+            {
+              "option_id": "atelier",
+              "label": "Atelier 手写专属场景",
+              "score": 0.95,
+              "reason": "新场景/新图解，系列独特性高；用户已选沿用",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "templated",
+              "label": "Templated 复用 stock 场景",
+              "score": 0.4,
+              "reason": "快但同质化",
+              "rejected_because": "与 hero 儿童科普定位和系列延续要求不符"
+            }
+          ],
+          "selected": "atelier",
+          "reason": "用户选定沿用上一支 Atelier 配置。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 1.0
+        },
+        {
+          "decision_id": "d-005",
+          "stage": "proposal",
+          "category": "playbook_selection",
+          "subject": "风格 playbook",
+          "options_considered": [
+            {
+              "option_id": "flat-motion-graphics",
+              "label": "flat-motion-graphics",
+              "score": 0.9,
+              "reason": "与上一支一致，扁平矢量+标注动效适合本片",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "custom",
+              "label": "自定义 playbook",
+              "score": 0.7,
+              "reason": "可更细调",
+              "rejected_because": "系列延续不需要另起炉灶"
+            }
+          ],
+          "selected": "flat-motion-graphics",
+          "reason": "沿用系列视觉语法，具体 art_direction 在 compose 前单独锁定。",
+          "user_visible": true,
+          "user_approved": false,
+          "confidence": 0.9
+        },
+        {
+          "decision_id": "d-006",
+          "stage": "proposal",
+          "category": "music_source",
+          "subject": "背景音乐",
+          "options_considered": [
+            {
+              "option_id": "ambient-lazy-daze",
+              "label": "The Lazy Daze（本地 CC0 ambient）",
+              "score": 0.95,
+              "reason": "与上一支同系列听感，本地曲库 commercial_use=true",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "upbeat",
+              "label": "It's Just A Burning Memory (8-bit)",
+              "score": 0.4,
+              "reason": "更活泼但音色突兀",
+              "rejected_because": "可能抢旁白，与系列听感不一致"
+            }
+          ],
+          "selected": "ambient-lazy-daze",
+          "reason": "用户选定沿用本地 CC0 ambient 配乐；曲库中 The Lazy Daze 与上一支一致。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 1.0
+        },
+        {
+          "decision_id": "d-007",
+          "stage": "proposal",
+          "category": "voice_selection",
+          "subject": "旁白音色",
+          "options_considered": [
+            {
+              "option_id": "minimax-male-qn-qingse",
+              "label": "MiniMax speech-02-hd / male-qn-qingse（男声）",
+              "score": 0.95,
+              "reason": "上一支实测可用且用户选定；保持系列声音一致",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "doubao-liufei",
+              "label": "豆包刘飞",
+              "score": 0.2,
+              "reason": "原默认",
+              "rejected_because": "实测 HTTP 500 code 55000000 资源未授权"
+            },
+            {
+              "option_id": "dashscope-tts",
+              "label": "dashscope_tts",
+              "score": 0.2,
+              "reason": "备选",
+              "rejected_because": "实测 HTTP 403"
+            }
+          ],
+          "selected": "minimax-male-qn-qingse",
+          "reason": "用户选定沿用上一支 MiniMax 男声配置。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 1.0
+        },
+        {
+          "decision_id": "d-008",
+          "stage": "proposal",
+          "category": "provider_selection",
+          "subject": "图像生成 provider",
+          "options_considered": [
+            {
+              "option_id": "minimax_image",
+              "label": "minimax_image（image-01）",
+              "score": 0.95,
+              "reason": "$0.0035/张，与上一支同系列插画风格；已配置可用",
+              "rejected_because": ""
+            }
+          ],
+          "selected": "minimax_image",
+          "reason": "与上一支同系列视觉策略一致，成本极低。",
+          "user_visible": true,
+          "user_approved": false,
+          "confidence": 0.95
+        },
+        {
+          "decision_id": "d-009",
+          "stage": "proposal",
+          "category": "concept_selection",
+          "subject": "目标受众/时长/画幅/平台约束",
+          "options_considered": [
+            {
+              "option_id": "chosen",
+              "label": "6–10 岁 · 约 3 分钟 · 横屏 16:9 · 视频号/公众号 · 同系列续集",
+              "score": 1.0,
+              "reason": "用户逐项确认",
+              "rejected_because": ""
+            }
+          ],
+          "selected": "chosen",
+          "reason": "用户 2026-12-18 逐项确认：6–10 岁同系列续集、约 3 分钟、同系列视觉延续、沿用上一支制作配置（Remotion Atelier + MiniMax 男声 + 本地 CC0 ambient + 横屏视频号/公众号 + $2 预算上限）。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 1.0
+        },
+        {
+          "decision_id": "d-010",
+          "stage": "research",
+          "category": "fallback_decision",
+          "subject": "研究检索方式",
+          "options_considered": [
+            {
+              "option_id": "webfetch-direct",
+              "label": "WebFetch 直接抓取公开百科条目",
+              "score": 0.9,
+              "reason": "一次并行抓取 8 个公开页面，覆盖血红蛋白/血蓝蛋白/呼吸色素/鲎/冰鱼/血淋巴/绿血/蚯蚓血红蛋白",
+              "rejected_because": ""
+            }
+          ],
+          "selected": "webfetch-direct",
+          "reason": "本阶段直接抓取公开百科来源并交叉核对；未使用搜索聚合接口，限制记录在 research_brief.metadata.source_limitations。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 0.95
+        },
+        {
+          "decision_id": "d-011",
+          "stage": "proposal",
+          "category": "playbook_selection",
+          "subject": "字幕与画面文字规则",
+          "options_considered": [
+            {
+              "option_id": "no-burn-key-numbers",
+              "label": "不烧字幕 + 关键数字画面文字 + 词级 cue",
+              "score": 0.95,
+              "reason": "沿用上一支约定",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "burn-subtitles",
+              "label": "烧录字幕",
+              "score": 0.3,
+              "reason": "可访问性更好",
+              "rejected_because": "与上一支系列约定和用户要求不符"
+            }
+          ],
+          "selected": "no-burn-key-numbers",
+          "reason": "用户既定约束（上一支沿用）：成片不烧字幕（subtitles.ass 仅存档）；关键数字以画面文字呈现；画面文字入场由 TTS 词级边界推导（禁止手填秒数）；画面文字与旁白不同句。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 0.95
+        },
+        {
+          "decision_id": "d-012",
+          "stage": "proposal",
+          "category": "approval_policy",
+          "subject": "AI 生成内容标识与披露",
+          "options_considered": [
+            {
+              "option_id": "platform-ai-label",
+              "label": "平台勾选『AI 生成』声明 + 发布文案/置顶评论披露",
+              "score": 0.95,
+              "reason": "符合《人工智能生成合成内容标识办法》2025-09-01 施行要求；画面本身不出现 AI 声明字样沿用上一支约定",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "description-only",
+              "label": "仅发布文案披露",
+              "score": 0.5,
+              "reason": "沿用上一支",
+              "rejected_because": "可能不满足平台显式标识合规要求，需用户拍板"
+            }
+          ],
+          "selected": "platform-ai-label",
+          "reason": "待用户确认：成片画面不出现任何 AI 声明/水印；发布前在视频号/公众号勾选平台『AI 生成』声明，并在发布文案/置顶评论保留制作披露。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 0.95
+        },
+        {
+          "decision_id": "d-013",
+          "stage": "proposal",
+          "category": "concept_selection",
+          "subject": "旁白字数与时长上限",
+          "options_considered": [
+            {
+              "option_id": "520chars",
+              "label": "≤520 字，按约 3.0 字/秒排 180s",
+              "score": 0.95,
+              "reason": "上一支实测 520 字→旁白 171.89s、成片 177.6s；留出段间停顿",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "600chars",
+              "label": "600 字",
+              "score": 0.4,
+              "reason": "信息更多",
+              "rejected_because": "按 3.3 字/秒已超 180s，按实测 3.0 字/秒会到 200s"
+            }
+          ],
+          "selected": "520chars",
+          "reason": "上一支同参数实测约 3.0 字/秒；本片目标 180 秒，字数上限改为 ≤520 字，避免超时。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 0.95
+        },
+        {
+          "decision_id": "d-014",
+          "stage": "proposal",
+          "category": "concept_selection",
+          "subject": "内容范围取舍",
+          "options_considered": [
+            {
+              "option_id": "drop-other-colors",
+              "label": "删去『其他颜色的血』整节",
+              "score": 0.9,
+              "reason": "把时间留给效率与环境筛选；避免色彩语义位不足与『蚯蚓血红蛋白』命名误导",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "keep-other-colors",
+              "label": "保留绿血/紫粉色段落",
+              "score": 0.5,
+              "reason": "惊喜点更多",
+              "rejected_because": "造成超载，挤占主线时间，且与 6 色纪律冲突"
+            }
+          ],
+          "selected": "drop-other-colors",
+          "reason": "待用户批准：c1 为 c2+c3 合并主线，删去其他血色内容，聚焦红/蓝与进化筛选。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 0.95
+        },
+        {
+          "decision_id": "d-015",
+          "stage": "proposal",
+          "category": "approval_policy",
+          "subject": "proposal 审批人与全片预授权",
+          "options_considered": [
+            {
+              "option_id": "pi-review-then-user-preauth",
+              "label": "Pi 复审 P0/P1 修复后由用户批准并预授权全片",
+              "score": 0.95,
+              "reason": "Pi 复审 4 P0 + 4 P1 均已修复；用户 2026-12-18 选择批准 c1·全片预授权，并确认平台 AI 声明 + 文案披露",
+              "rejected_because": ""
+            }
+          ],
+          "selected": "pi-review-then-user-preauth",
+          "reason": "用户确认：批准 c1 并按全片预授权继续脚本→分镜→资产→合成→成片 QA→发布包，不再逐门等待。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 1.0
+        },
+        {
+          "decision_id": "d-016",
+          "stage": "script",
+          "category": "provider_selection",
+          "subject": "QA agent 模型轮换与独立性",
+          "options_considered": [
+            {
+              "option_id": "pi-minimax-m3.1-flash",
+              "label": "Pi / MiniMax-M3.1-Flash（独立 worker，全新上下文）",
+              "score": 0.95,
+              "reason": "与作者模型不同源；第 1 轮 revise（2 blockers）修复后第 2 轮 pass（0 blockers）",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "claude-worker",
+              "label": "claude worker",
+              "score": 0.3,
+              "reason": "曾实测 runtime model 与作者同家族",
+              "rejected_because": "不满足独立模型要求"
+            }
+          ],
+          "selected": "pi-minimax-m3.1-flash",
+          "reason": "脚本轮独立 QA 使用 Pi/MiniMax-M3.1-Flash 全新 worker：round1 dispatch ctx_aae5887a9efc（revise 2 blockers）→ 修复 → round2 dispatch ctx_a541210f1789（pass 0 blockers）。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 0.95
+        },
+        {
+          "decision_id": "d-017",
+          "stage": "assets",
+          "category": "fallback_decision",
+          "subject": "horseshoe_blue 形态核对不合格后的替代方案",
+          "options_considered": [
+            {
+              "option_id": "inline-svg-horseshoe",
+              "label": "最终画面改用手绘内联 SVG 鲎，生成费照实记账",
+              "score": 0.9,
+              "reason": "SVG 可控满足马蹄形背甲+5对附肢+长剑尾；不额外花钱",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "retry-more",
+              "label": "继续付费重试生成",
+              "score": 0.35,
+              "reason": "已 3 次失败，继续烧钱且结果不确定",
+              "rejected_because": "预算与确定性都不佳"
+            },
+            {
+              "option_id": "use-wrong-image",
+              "label": "使用形态错误插画",
+              "score": 0.0,
+              "reason": "违反形态核对门，会误导孩子",
+              "rejected_because": "不可接受"
+            }
+          ],
+          "selected": "inline-svg-horseshoe",
+          "reason": "三次生成均未同时满足鲎的形态特征；按 Pi 复审 P1-7 形态核对门，改用 Remotion 手绘内联 SVG 鲎，费用如实记入 asset_manifest。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 0.95
+        }
+      ]
+    }
+  },
+  "review": {
+    "verdict": "passed",
+    "reviewed_by": "agent",
+    "human_decision": "not_required",
+    "review_focus_results": [
+      {
+        "criterion": "Output video exists and is playable",
+        "status": "pass",
+        "evidence": "ffprobe parses MP4: 1920x1080 30fps h264 + aac 48k mono, 174.2s, 36,056,897 bytes."
+      },
+      {
+        "criterion": "Duration within +/-5% of target",
+        "status": "pass",
+        "evidence": "174.2s vs 180s target = -3.2% (within 171-189s), matches final_mix target exactly."
+      },
+      {
+        "criterion": "Audio is clear with proper narration/music balance",
+        "status": "pass",
+        "evidence": "full_mix narration_full.wav + looped The Lazy Daze bed (0.32 base, ducked 0.12 during speech, 200/600ms); Integrated -15.0 LUFS, TP -1.4 dBFS, no clipping; frame_sweep max drift 0.004s across 8 segments."
+      },
+      {
+        "criterion": "render_runtime in edit_decisions matches proposal_packet",
+        "status": "pass",
+        "evidence": "runtime_swap_detected=false; both proposal and edit use remotion + atelier."
+      },
+      {
+        "criterion": "If render_runtime='hyperframes': lint/validate",
+        "status": "not_applicable",
+        "evidence": "render_runtime is remotion; hand-authored atelier composition, no stock component imports."
+      }
+    ]
+  },
+  "cost_snapshot": {
+    "total_usd": 0.0437
+  },
+  "metadata": {
+    "reason": "compose checkpoint written"
+  }
+}

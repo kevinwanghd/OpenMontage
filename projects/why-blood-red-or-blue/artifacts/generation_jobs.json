@@ -1,0 +1,284 @@
+[
+  {
+    "job_id": "12cef0d997cc44ed994b900f91d4982c",
+    "request_fingerprint": "6de6f7003e5bc33564538a5792d193f3f2826be7477b121612e2ee68a1e4211e",
+    "idempotency_key": "f582a064a59b44eca024dcc244cb3996",
+    "provider": "minimax",
+    "state": "completed",
+    "provider_task_id": null,
+    "authorization_scope_id": null,
+    "parent_job_id": null,
+    "changed_variable": null,
+    "metadata": {
+      "model": "image-01",
+      "outputs": [
+        "projects\\why-blood-red-or-blue\\assets\\images\\both_drops_hero.png"
+      ]
+    }
+  },
+  {
+    "job_id": "2a70173fe2304ce0afa93e5dab8a84df",
+    "request_fingerprint": "54a2a48276cf714587a5a6aa048f2a7a1dbe35a841577a0005a957ea3d8f2487",
+    "idempotency_key": "1433cb56c3bf3ff52533b2ad33caa0ae",
+    "provider": "minimax",
+    "state": "completed",
+    "provider_task_id": null,
+    "authorization_scope_id": null,
+    "parent_job_id": null,
+    "changed_variable": null,
+    "metadata": {
+      "model": "image-01",
+      "outputs": [
+        "projects\\why-blood-red-or-blue\\assets\\images\\red_iron_hero.png"
+      ]
+    }
+  },
+  {
+    "job_id": "83ef7412f4f3433783036cf220663191",
+    "request_fingerprint": "4fa1f9d7028cbf95aac7d365d48351cf9ef4fe56981e22d19a1ecac95408a461",
+    "idempotency_key": "5ba911f17ace4e1c44e4e7083f1bf521",
+    "provider": "minimax",
+    "state": "completed",
+    "provider_task_id": null,
+    "authorization_scope_id": null,
+    "parent_job_id": null,
+    "changed_variable": null,
+    "metadata": {
+      "model": "image-01",
+      "outputs": [
+        "projects\\why-blood-red-or-blue\\assets\\images\\blue_copper_hero.png"
+      ]
+    }
+  },
+  {
+    "job_id": "0622ac26b00c446599026e5d44458ba5",
+    "request_fingerprint": "0cb41aaaa92df98c67eed0cc951d59c7030c20ff3b10f9af8ae1e974dcff6ae9",
+    "idempotency_key": "65d2fd52b7fc48bb5a4597432a0436b3",
+    "provider": "minimax",
+    "state": "completed",
+    "provider_task_id": null,
+    "authorization_scope_id": null,
+    "parent_job_id": null,
+    "changed_variable": null,
+    "metadata": {
+      "model": "image-01",
+      "outputs": [
+        "projects\\why-blood-red-or-blue\\assets\\images\\horseshoe_blue.png"
+      ]
+    }
+  },
+  {
+    "job_id": "17cec228bcd546a78d66a1d5b647cdb6",
+    "request_fingerprint": "95d7eb13514a9c70f5c3210d748c61636d84d35787374332c8b3a352d7a35a0c",
+    "idempotency_key": "0c24dd6c2191950b7491ee65457dc937",
+    "provider": "minimax",
+    "state": "completed",
+    "provider_task_id": null,
+    "authorization_scope_id": null,
+    "parent_job_id": null,
+    "changed_variable": null,
+    "metadata": {
+      "model": "image-01",
+      "outputs": [
+        "projects\\why-blood-red-or-blue\\assets\\images\\octopus_blue.png"
+      ]
+    }
+  },
+  {
+    "job_id": "cac802b7eba74e9e8c4a6380ecb0009d",
+    "request_fingerprint": "901628a5d003247c32025a211cd4a84d141a16312ef01983f47a1add5325a70b",
+    "idempotency_key": "84afc4f89e3024b748e1df044a156971",
+    "provider": "minimax",
+    "state": "completed",
+    "provider_task_id": null,
+    "authorization_scope_id": null,
+    "parent_job_id": null,
+    "changed_variable": null,
+    "metadata": {
+      "model": "image-01",
+      "outputs": [
+        "projects\\why-blood-red-or-blue\\assets\\images\\cold_crab_shrimp.png"
+      ]
+    }
+  },
+  {
+    "job_id": "45eefb26dd324ec4a2f6d1ec0550b1a6",
+    "request_fingerprint": "61e160fdf5b9e9194219c594e97bf729a97fcf713410d5e2b01c371cc94e29fa",
+    "idempotency_key": "d3eb9a1ef2511fc29fe9d7c7f5c3c9a4",
+    "provider": "minimax",
+    "state": "completed",
+    "provider_task_id": null,
+    "authorization_scope_id": null,
+    "parent_job_id": null,
+    "changed_variable": null,
+    "metadata": {
+      "model": "image-01",
+      "outputs": [
+        "projects\\why-blood-red-or-blue\\assets\\images\\icefish.png"
+      ]
+    }
+  },
+  {
+    "job_id": "c7297973cefe42b79c0d316f3f97a93c",
+    "request_fingerprint": "de4d7508d58a4221ac682e47ffe54928b6ac852c2d2ab8b6f56ca7e41c09941f",
+    "idempotency_key": "fd158370f15e9433c4f5a581d77991a5",
+    "provider": "minimax",
+    "state": "completed",
+    "provider_task_id": null,
+    "authorization_scope_id": null,
+    "parent_job_id": null,
+    "changed_variable": null,
+    "metadata": {
+      "model": "speech-02-hd"
+    }
+  },
+  {
+    "job_id": "dbfd38332cc24f8d9fda1a2175d3e24f",
+    "request_fingerprint": "2698f00a1c8d79d529af3afca2ba410b8df07587546622011b90e7bb372c2493",
+    "idempotency_key": "4392d843d7fb5a1824e9960c21826fee",
+    "provider": "minimax",
+    "state": "completed",
+    "provider_task_id": null,
+    "authorization_scope_id": null,
+    "parent_job_id": null,
+    "changed_variable": null,
+    "metadata": {
+      "model": "speech-02-hd"
+    }
+  },
+  {
+    "job_id": "9024fbb559ca4f0d850a6d20a2c9409d",
+    "request_fingerprint": "4d35bd9201314552b6bbf02c996581eaab5c8adfb1494d9bd531ece138a1d20e",
+    "idempotency_key": "3d655b705e76d2504786282b8cd227b1",
+    "provider": "minimax",
+    "state": "completed",
+    "provider_task_id": null,
+    "authorization_scope_id": null,
+    "parent_job_id": null,
+    "changed_variable": null,
+    "metadata": {
+      "model": "speech-02-hd"
+    }
+  },
+  {
+    "job_id": "626d3b1c79604a718b9aec4160bf28f1",
+    "request_fingerprint": "c6d257aad55e36217843bcba34c80aba4d01e1141e7bbbe5b09cc3b4ad419c32",
+    "idempotency_key": "d7e78641d08ec4e3547574ebb191b493",
+    "provider": "minimax",
+    "state": "completed",
+    "provider_task_id": null,
+    "authorization_scope_id": null,
+    "parent_job_id": null,
+    "changed_variable": null,
+    "metadata": {
+      "model": "speech-02-hd"
+    }
+  },
+  {
+    "job_id": "357984bd05ae4557b2cb5f34ea9fdb59",
+    "request_fingerprint": "044cda96be026582ecb599d0eca2de219c4d6f8065b57568da1fdf1f6bc6b45f",
+    "idempotency_key": "3627aa32b1126dd623f2f0482d6c15b1",
+    "provider": "minimax",
+    "state": "completed",
+    "provider_task_id": null,
+    "authorization_scope_id": null,
+    "parent_job_id": null,
+    "changed_variable": null,
+    "metadata": {
+      "model": "speech-02-hd"
+    }
+  },
+  {
+    "job_id": "49e48949081548cebff4fa11689c3839",
+    "request_fingerprint": "84ae6502b2c2153b3511918a6aad5a2ca7d1395055a5fd1ad8e5095af6e9e60f",
+    "idempotency_key": "522d9d341c2685a7f86b38cfd4c37893",
+    "provider": "minimax",
+    "state": "completed",
+    "provider_task_id": null,
+    "authorization_scope_id": null,
+    "parent_job_id": null,
+    "changed_variable": null,
+    "metadata": {
+      "model": "speech-02-hd"
+    }
+  },
+  {
+    "job_id": "9b4b9e492c0949c0a2e428f50c565378",
+    "request_fingerprint": "e497a0ed894541ac0c815b5289b0092c0f92906c2e099556c487691e29bc0d4f",
+    "idempotency_key": "e420790777b83c39d8ad8719d0270936",
+    "provider": "minimax",
+    "state": "completed",
+    "provider_task_id": null,
+    "authorization_scope_id": null,
+    "parent_job_id": null,
+    "changed_variable": null,
+    "metadata": {
+      "model": "speech-02-hd"
+    }
+  },
+  {
+    "job_id": "d52554e477b340ff9e83b664d1530bcb",
+    "request_fingerprint": "7112029fcaf280b88efd7f79e37828f1ea435c3152e5f10ec68dd1a2b76b3070",
+    "idempotency_key": "3026d51fa2a5a3d02c245362e5d342e9",
+    "provider": "minimax",
+    "state": "completed",
+    "provider_task_id": null,
+    "authorization_scope_id": null,
+    "parent_job_id": null,
+    "changed_variable": null,
+    "metadata": {
+      "model": "speech-02-hd"
+    }
+  },
+  {
+    "job_id": "673c294a8472463ab85fd5b4922d6133",
+    "request_fingerprint": "030dd871eb732e507766fa36808757318c5f47c0541fe672bb802e822dc71a55",
+    "idempotency_key": "19c61b20a46fca5e5bdfc623bfedc1e6",
+    "provider": "minimax",
+    "state": "completed",
+    "provider_task_id": null,
+    "authorization_scope_id": null,
+    "parent_job_id": null,
+    "changed_variable": null,
+    "metadata": {
+      "model": "image-01",
+      "outputs": [
+        "projects\\why-blood-red-or-blue\\assets\\images\\horseshoe_blue.png"
+      ]
+    }
+  },
+  {
+    "job_id": "a24c7fd9072949e7a5adcb11d3a93846",
+    "request_fingerprint": "922f23e1b455dc0811931b7daaf8bd3c5fdebedc72dc9ebe25bdedeb892493e2",
+    "idempotency_key": "3fa60aadeb9cac707d4433a442d1260b",
+    "provider": "minimax",
+    "state": "completed",
+    "provider_task_id": null,
+    "authorization_scope_id": null,
+    "parent_job_id": null,
+    "changed_variable": null,
+    "metadata": {
+      "model": "image-01",
+      "outputs": [
+        "projects\\why-blood-red-or-blue\\assets\\images\\octopus_blue.png"
+      ]
+    }
+  },
+  {
+    "job_id": "72e8f71dd93748bd9534e097dcc0031f",
+    "request_fingerprint": "d2a8a6092ed9ee8dd0ba95912ef2e84c79002a92557794b247f40a8377b983d7",
+    "idempotency_key": "b7047e142434f37a78ba7b006051a2c2",
+    "provider": "minimax",
+    "state": "completed",
+    "provider_task_id": null,
+    "authorization_scope_id": null,
+    "parent_job_id": null,
+    "changed_variable": null,
+    "metadata": {
+      "model": "image-01",
+      "outputs": [
+        "projects\\why-blood-red-or-blue\\assets\\images\\horseshoe_blue.png"
+      ]
+    }
+  }
+]
