@@ -82,10 +82,17 @@
           "score": 0.2,
           "reason": "本地可用但只适合拼接/静态图",
           "rejected_because": "无法做手写动态图解与弹簧入场，且与系列风格不符"
+        },
+        {
+          "option_id": "cloud-lambda",
+          "label": "云渲染（Remotion Lambda / HyperFrames on AWS Lambda）",
+          "score": 0.15,
+          "reason": "可把渲染卸载到云；但本仓库未配置 @remotion/lambda 与 AWS 凭据，HyperFrames 云渲染还需 SAM/S3/Step Functions 部署，成本与运维开销高于本地",
+          "rejected_because": "本机 Remotion 已验证可用且 174.2s 成片可本地完成；项目预算上限 $2，云渲染需新增凭据与部署，成本/收益不匹配"
         }
       ],
       "selected": "remotion",
-      "reason": "用户选定沿用上一支 Remotion Atelier；本机实测仅 Remotion 可用（hyperframes=false）。",
+      "reason": "同时评估本地与云：云渲染（Remotion Lambda / HyperFrames Lambda）未配置且成本与部署开销不划算；本地三引擎中仅 Remotion 可用，故沿用 Remotion Atelier。",
       "user_visible": true,
       "user_approved": true,
       "confidence": 1.0
