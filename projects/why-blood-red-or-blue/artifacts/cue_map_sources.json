@@ -1,0 +1,317 @@
+{
+  "sc01_title": {
+    "section": "s1",
+    "word_index": 0,
+    "asr_word": "你有",
+    "global_start": 0.3,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc01_red": {
+    "section": "s1",
+    "word_index": 8,
+    "asr_word": "红",
+    "global_start": 3.3,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc01_blue": {
+    "section": "s1",
+    "word_index": 20,
+    "asr_word": "蓝",
+    "global_start": 7.24,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc02_question": {
+    "section": "s1",
+    "word_index": 29,
+    "asr_word": "为什么",
+    "global_start": 11.24,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc03_hemoglobin": {
+    "section": "s2",
+    "word_index": 9,
+    "asr_word": "血",
+    "global_start": 16.7,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc03_iron": {
+    "section": "s2",
+    "word_index": 17,
+    "asr_word": "铁,",
+    "global_start": 19.02,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc04_iron_oxygen": {
+    "section": "s2",
+    "word_index": 18,
+    "asr_word": "铁",
+    "global_start": 19.84,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc04_not_only_humans": {
+    "section": "s2",
+    "word_index": 37,
+    "asr_word": "很多",
+    "global_start": 25.64,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc05_hemocyanin": {
+    "section": "s3",
+    "word_index": 14,
+    "asr_word": "血",
+    "global_start": 37.0,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc05_copper": {
+    "section": "s3",
+    "word_index": 22,
+    "asr_word": "铜",
+    "global_start": 39.66,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc05_turns_blue": {
+    "section": "s3",
+    "word_index": 35,
+    "asr_word": "才",
+    "global_start": 44.3,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc06_seawater": {
+    "section": "s3",
+    "word_index": 38,
+    "asr_word": "不是",
+    "global_start": 45.04,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc07_horseshoe": {
+    "section": "s3",
+    "word_index": 43,
+    "asr_word": "厚",
+    "global_start": 47.04,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc08_same_blood": {
+    "section": "s4",
+    "word_index": 1,
+    "asr_word": "同",
+    "global_start": 50.71,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc08_quarter": {
+    "section": "s4",
+    "word_index": 26,
+    "asr_word": "四",
+    "global_start": 57.11,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc09_crustacean": {
+    "section": "s4",
+    "word_index": 44,
+    "asr_word": "甲",
+    "global_start": 64.53,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc09_cold_low_o2": {
+    "section": "s4",
+    "word_index": 51,
+    "asr_word": "又",
+    "global_start": 66.61,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc09_blue_better": {
+    "section": "s4",
+    "word_index": 59,
+    "asr_word": "血",
+    "global_start": 69.43,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc10_not_stronger": {
+    "section": "s4",
+    "word_index": 73,
+    "asr_word": "这",
+    "global_start": 73.57,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc10_conditions": {
+    "section": "s4",
+    "word_index": 79,
+    "asr_word": "而",
+    "global_start": 75.89,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc11_ancestor": {
+    "section": "s5",
+    "word_index": 16,
+    "asr_word": "祖",
+    "global_start": 83.73,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc11_environment": {
+    "section": "s5",
+    "word_index": 24,
+    "asr_word": "由",
+    "global_start": 86.43,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc12_octopus": {
+    "section": "s5",
+    "word_index": 29,
+    "asr_word": "章",
+    "global_start": 88.77,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc12_cu_tools": {
+    "section": "s5",
+    "word_index": 43,
+    "asr_word": "带",
+    "global_start": 93.81,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc12_fe_tools": {
+    "section": "s5",
+    "word_index": 48,
+    "asr_word": "人",
+    "global_start": 95.81,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc13_icefish": {
+    "section": "s6",
+    "word_index": 0,
+    "asr_word": "南",
+    "global_start": 100.38,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc13_colorless": {
+    "section": "s6",
+    "word_index": 28,
+    "asr_word": "血",
+    "global_start": 110.04,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc14_blood_volume": {
+    "section": "s6",
+    "word_index": 42,
+    "asr_word": "靠",
+    "global_start": 116.34,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc14_heart": {
+    "section": "s6",
+    "word_index": 48,
+    "asr_word": "心",
+    "global_start": 118.56,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc14_vessels": {
+    "section": "s6",
+    "word_index": 54,
+    "asr_word": "血",
+    "global_start": 120.34,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc15_adaptation": {
+    "section": "s6",
+    "word_index": 62,
+    "asr_word": "适",
+    "global_start": 123.32,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc15_debate": {
+    "section": "s6",
+    "word_index": 64,
+    "asr_word": "科",
+    "global_start": 124.88,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc16_evolution": {
+    "section": "s7",
+    "word_index": 16,
+    "asr_word": "进",
+    "global_start": 133.78,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc16_tree": {
+    "section": "s7",
+    "word_index": 20,
+    "asr_word": "一",
+    "global_start": 135.24,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc17_environment": {
+    "section": "s7",
+    "word_index": 37,
+    "asr_word": "各",
+    "global_start": 141.26,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc17_no_branch_higher": {
+    "section": "s7",
+    "word_index": 47,
+    "asr_word": "没有",
+    "global_start": 144.82,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc18_red_iron": {
+    "section": "s8",
+    "word_index": 2,
+    "asr_word": "红",
+    "global_start": 149.79,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc18_blue_copper": {
+    "section": "s8",
+    "word_index": 12,
+    "asr_word": "蓝",
+    "global_start": 153.21,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc19_not_lower": {
+    "section": "s8",
+    "word_index": 22,
+    "asr_word": "蓝",
+    "global_start": 156.73,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc19_alternative": {
+    "section": "s8",
+    "word_index": 44,
+    "asr_word": "另",
+    "global_start": 163.39,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc20_ask": {
+    "section": "s8",
+    "word_index": 49,
+    "asr_word": "下",
+    "global_start": 165.01,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc20_comment": {
+    "section": "s8",
+    "word_index": 58,
+    "asr_word": "评",
+    "global_start": 168.33,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc20_save": {
+    "section": "s8",
+    "word_index": 66,
+    "asr_word": "收",
+    "global_start": 170.99,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc20_follow": {
+    "section": "s8",
+    "word_index": 70,
+    "asr_word": "关",
+    "global_start": 172.97,
+    "script_window_match": "manual monotonic alignment after 16k faster-whisper small (homophone errors normalized)"
+  },
+  "sc20_share": {
+    "section": "s8",
+    "word_index": 68,
+    "asr_word": "продажа",
+    "global_start": 172.01,
+    "note": "ASR garbled on '转' due to audio decoding; manually verified against script phrase '也记得收藏、转发、关注' (收藏 170.99-171.55, 转发 172.01-172.53, 关注 172.97-173.37)"
+  }
+}

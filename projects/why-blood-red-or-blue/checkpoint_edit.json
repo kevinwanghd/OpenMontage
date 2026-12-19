@@ -1,0 +1,342 @@
+{
+  "version": "1.0",
+  "project_id": "why-blood-red-or-blue",
+  "pipeline_type": "animated-explainer",
+  "timestamp": "2026-12-18T13:46:41.697115+00:00",
+  "checkpoint_policy": "guided",
+  "stage": "edit",
+  "status": "completed",
+  "human_approval_required": false,
+  "human_approved": true,
+  "artifacts": {
+    "edit_decisions": {
+      "version": "1.0",
+      "renderer_family": "explainer-teacher",
+      "render_runtime": "remotion",
+      "composition_mode": "atelier",
+      "cuts": [
+        {
+          "id": "cut-sc-01",
+          "source": "bespoke:sc-01",
+          "in_seconds": 0.0,
+          "out_seconds": 9.0,
+          "transition_in": "fade",
+          "transition_out": "fade",
+          "transition_duration": 0.35,
+          "backgroundColor": "#062a3a",
+          "reason": "deliver_payload — 开场钩子：用红蓝血滴的强反差抓住注意力"
+        },
+        {
+          "id": "cut-sc-02",
+          "source": "bespoke:sc-02",
+          "in_seconds": 9.0,
+          "out_seconds": 13.8,
+          "transition_in": "fade",
+          "transition_out": "cut",
+          "transition_duration": 0.35,
+          "backgroundColor": "#062a3a",
+          "reason": "build_tension — 把颜色反差收成一个问题，留悬念"
+        },
+        {
+          "id": "cut-sc-03",
+          "source": "bespoke:sc-03",
+          "in_seconds": 13.8,
+          "out_seconds": 19.5,
+          "transition_in": "fade",
+          "transition_out": "wipe_left",
+          "transition_duration": 0.35,
+          "backgroundColor": "#062a3a",
+          "reason": "introduce_subject — 介绍红血的核心工具：含铁血红蛋白"
+        },
+        {
+          "id": "cut-sc-04",
+          "source": "bespoke:sc-04",
+          "in_seconds": 19.5,
+          "out_seconds": 30.9,
+          "transition_in": "wipe_left",
+          "transition_out": "cut",
+          "transition_duration": 0.35,
+          "backgroundColor": "#062a3a",
+          "reason": "evidence — 说明铁抓氧后变红，且很多动物都用铁基工具"
+        },
+        {
+          "id": "cut-sc-05",
+          "source": "bespoke:sc-05",
+          "in_seconds": 30.9,
+          "out_seconds": 44.9,
+          "transition_in": "fade",
+          "transition_out": "cut",
+          "transition_duration": 0.35,
+          "backgroundColor": "#062a3a",
+          "reason": "introduce_subject — 介绍蓝血的核心工具：含铜血蓝蛋白，只有遇氧才变蓝"
+        },
+        {
+          "id": "cut-sc-06",
+          "source": "bespoke:sc-06",
+          "in_seconds": 44.9,
+          "out_seconds": 47.0,
+          "transition_in": "cut",
+          "transition_out": "wipe_left",
+          "transition_duration": 0.35,
+          "backgroundColor": "#062a3a",
+          "reason": "evidence — 破除「蓝血是海水染色」的常见误解"
+        },
+        {
+          "id": "cut-sc-07",
+          "source": "bespoke:sc-07",
+          "in_seconds": 47.0,
+          "out_seconds": 50.41,
+          "transition_in": "wipe_left",
+          "transition_out": "fade",
+          "transition_duration": 0.35,
+          "backgroundColor": "#062a3a",
+          "reason": "evidence — 展示使用血蓝蛋白的代表动物"
+        },
+        {
+          "id": "cut-sc-08",
+          "source": "bespoke:sc-08",
+          "in_seconds": 50.41,
+          "out_seconds": 62.0,
+          "transition_in": "fade",
+          "transition_out": "wipe_left",
+          "transition_duration": 0.35,
+          "backgroundColor": "#062a3a",
+          "reason": "comparison — 用同样多的血量对比，直观呈现四分之一效率反常识"
+        },
+        {
+          "id": "cut-sc-09",
+          "source": "bespoke:sc-09",
+          "in_seconds": 62.0,
+          "out_seconds": 73.2,
+          "transition_in": "wipe_left",
+          "transition_out": "cut",
+          "transition_duration": 0.35,
+          "backgroundColor": "#062a3a",
+          "reason": "evidence — 解释对虾蟹这类甲壳动物，寒冷低氧环境让血蓝蛋白更管用"
+        },
+        {
+          "id": "cut-sc-10",
+          "source": "bespoke:sc-10",
+          "in_seconds": 73.2,
+          "out_seconds": 78.11,
+          "transition_in": "cut",
+          "transition_out": "fade",
+          "transition_duration": 0.35,
+          "backgroundColor": "#062a3a",
+          "reason": "resolution — 收束效率与环境的关系，避免高低等级误解"
+        },
+        {
+          "id": "cut-sc-11",
+          "source": "bespoke:sc-11",
+          "in_seconds": 78.11,
+          "out_seconds": 88.3,
+          "transition_in": "fade",
+          "transition_out": "cut",
+          "transition_duration": 0.35,
+          "backgroundColor": "#062a3a",
+          "reason": "deliver_payload — 讲清红蓝工具主要来自祖先继承，且血蓝蛋白在不同分支各自出现"
+        },
+        {
+          "id": "cut-sc-12",
+          "source": "bespoke:sc-12",
+          "in_seconds": 88.3,
+          "out_seconds": 100.38,
+          "transition_in": "cut",
+          "transition_out": "fade",
+          "transition_duration": 0.35,
+          "backgroundColor": "#062a3a",
+          "reason": "deliver_payload — 用工具箱比喻把祖先继承讲得更具体"
+        },
+        {
+          "id": "cut-sc-13",
+          "source": "bespoke:sc-13",
+          "in_seconds": 100.38,
+          "out_seconds": 115.5,
+          "transition_in": "fade",
+          "transition_out": "wipe_left",
+          "transition_duration": 0.35,
+          "backgroundColor": "#062a3a",
+          "reason": "introduce_subject — 介绍南极冰鱼缺失血红蛋白的特别案例"
+        },
+        {
+          "id": "cut-sc-14",
+          "source": "bespoke:sc-14",
+          "in_seconds": 115.5,
+          "out_seconds": 123.0,
+          "transition_in": "wipe_left",
+          "transition_out": "cut",
+          "transition_duration": 0.35,
+          "backgroundColor": "#062a3a",
+          "reason": "evidence — 说明冰鱼没有血红蛋白却能靠循环系统补偿"
+        },
+        {
+          "id": "cut-sc-15",
+          "source": "bespoke:sc-15",
+          "in_seconds": 123.0,
+          "out_seconds": 127.34,
+          "transition_in": "cut",
+          "transition_out": "fade",
+          "transition_duration": 0.35,
+          "backgroundColor": "#062a3a",
+          "reason": "evidence — 如实呈现冰鱼丢失血红蛋白是否适应仍有争议，不写成定论"
+        },
+        {
+          "id": "cut-sc-16",
+          "source": "bespoke:sc-16",
+          "in_seconds": 127.34,
+          "out_seconds": 140.0,
+          "transition_in": "fade",
+          "transition_out": "cut",
+          "transition_duration": 0.35,
+          "backgroundColor": "#062a3a",
+          "reason": "resolution — 用树与阶梯的对比纠正进化阶梯误解"
+        },
+        {
+          "id": "cut-sc-17",
+          "source": "bespoke:sc-17",
+          "in_seconds": 140.0,
+          "out_seconds": 148.53,
+          "transition_in": "cut",
+          "transition_out": "fade",
+          "transition_duration": 0.35,
+          "backgroundColor": "#062a3a",
+          "reason": "resolution — 强调不同分支各有适应环境，没有高低"
+        },
+        {
+          "id": "cut-sc-18",
+          "source": "bespoke:sc-18",
+          "in_seconds": 148.53,
+          "out_seconds": 156.0,
+          "transition_in": "fade",
+          "transition_out": "cut",
+          "transition_duration": 0.35,
+          "backgroundColor": "#062a3a",
+          "reason": "resolution — 回顾全片两个核心结论"
+        },
+        {
+          "id": "cut-sc-19",
+          "source": "bespoke:sc-19",
+          "in_seconds": 156.0,
+          "out_seconds": 164.8,
+          "transition_in": "cut",
+          "transition_out": "fade",
+          "transition_duration": 0.35,
+          "backgroundColor": "#062a3a",
+          "reason": "emotional_beat — 用蓝血代表动物收束「另一种方案」的信息"
+        },
+        {
+          "id": "cut-sc-20",
+          "source": "bespoke:sc-20",
+          "in_seconds": 164.8,
+          "out_seconds": 174.2,
+          "transition_in": "fade",
+          "transition_out": "fade",
+          "transition_duration": 0.35,
+          "backgroundColor": "#062a3a",
+          "reason": "call_to_action — 引导评论/收藏/转发/关注，为系列续集留钩子"
+        }
+      ],
+      "audio": {
+        "narration": {
+          "segments": [
+            {
+              "asset_id": "narration-s1",
+              "start_seconds": 0.3,
+              "end_seconds": 13.2
+            },
+            {
+              "asset_id": "narration-s2",
+              "start_seconds": 13.8,
+              "end_seconds": 30.3
+            },
+            {
+              "asset_id": "narration-s3",
+              "start_seconds": 30.9,
+              "end_seconds": 49.81
+            },
+            {
+              "asset_id": "narration-s4",
+              "start_seconds": 50.41,
+              "end_seconds": 77.51
+            },
+            {
+              "asset_id": "narration-s5",
+              "start_seconds": 78.11,
+              "end_seconds": 99.78
+            },
+            {
+              "asset_id": "narration-s6",
+              "start_seconds": 100.38,
+              "end_seconds": 126.74
+            },
+            {
+              "asset_id": "narration-s7",
+              "start_seconds": 127.34,
+              "end_seconds": 147.93
+            },
+            {
+              "asset_id": "narration-s8",
+              "start_seconds": 148.53,
+              "end_seconds": 173.61
+            }
+          ]
+        },
+        "music": {
+          "asset_id": "music-lazy-daze",
+          "volume": 0.32,
+          "fade_in_seconds": 2,
+          "fade_out_seconds": 3,
+          "ducking": {
+            "enabled": true,
+            "threshold_db": -3,
+            "reduction_db": -8,
+            "attack_ms": 200,
+            "release_ms": 600
+          }
+        },
+        "sfx": []
+      },
+      "subtitles": {
+        "enabled": false,
+        "style": "sentence",
+        "source": "artifacts/subtitles.ass",
+        "font": "Microsoft YaHei",
+        "font_size": 54,
+        "color": "#fff8ec",
+        "outline_color": "#062a3a",
+        "position": "bottom-center",
+        "max_words_per_line": 12
+      },
+      "bespoke": {
+        "entry": "projects/why-blood-red-or-blue/index.tsx",
+        "composition_id": "WhyBloodRedOrBlue",
+        "art_direction": "projects/why-blood-red-or-blue/art-direction.md",
+        "props_path": "D:\\Code\\OpenMontage\\projects\\why-blood-red-or-blue\\artifacts\\props.json",
+        "public_dir": "D:\\Code\\OpenMontage\\projects\\why-blood-red-or-blue\\public",
+        "crf": 18,
+        "concurrency": 4
+      },
+      "metadata": {
+        "duration_seconds": 174.2,
+        "fps": 30,
+        "width": 1920,
+        "height": 1080,
+        "loudnorm_target": -14,
+        "no_burn_subtitles": true,
+        "subtitle_policy": "subtitles.ass archived for platform upload only; not burned into master",
+        "cue_source": "artifacts/cue_map.json derived from artifacts/word_timings_global.json (faster-whisper small 16k alignment); see artifacts/cue_map_sources.json; no hand-typed seconds",
+        "scene_timing_note": "cuts retimed from planned scene_plan grid to actual TTS narration boundaries (total narration 174.21s)",
+        "audio_post_mix": "assets/audio/final_mix.wav via audio_mixer full_mix: narration_full.wav + looped The Lazy Daze bed with 2s crossfade (0.32 base, ducked 0.12 during speech), target 174.2s, loudnorm I=-14 LUFS, TP=-1.5 dBTP",
+        "on_screen_text_rule": "all on-screen text differs from the spoken sentence; entrance times driven by cue_map; key number 1/4 has synchronized on-screen text"
+      }
+    }
+  },
+  "cost_snapshot": {
+    "total_usd": 0.0437
+  },
+  "metadata": {
+    "cue_count": 44,
+    "audio_mix": "assets/audio/final_mix.wav",
+    "subtitles": "artifacts/subtitles.ass (archive only)"
+  }
+}

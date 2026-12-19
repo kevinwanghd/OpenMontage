@@ -1,0 +1,426 @@
+{
+  "version": "1.0",
+  "style_playbook": "flat-motion-graphics",
+  "scenes": [
+    {
+      "id": "sc-01",
+      "type": "generated",
+      "description": "深海蓝绿背景，一颗红色血滴和一颗蓝色血滴并排悬浮发光，中间一个小问号气泡；画面只出现标题与「红血」「蓝血」两个标签，不出现旁白整句。",
+      "start_seconds": 0,
+      "end_seconds": 6,
+      "script_section_id": "s1",
+      "framing": "wide 16:9，红蓝血滴居中，标题在左侧",
+      "movement": "dolly_in 轻微推近 + 血滴上下浮",
+      "transition_in": "fade",
+      "transition_out": "fade",
+      "overlay_notes": "标题「血为什么有红有蓝？」；标签「红血」「蓝血」",
+      "shot_intent": "开场钩子：用红蓝血滴的强反差抓住注意力",
+      "narrative_role": "deliver_payload",
+      "hero_moment": true,
+      "required_assets": [
+        {
+          "type": "image",
+          "description": "both_drops_hero：深蓝绿海底，扁平矢量友好红血滴与蓝血滴并排悬浮，红滴带暖红微光、蓝滴带蓝光，中间留出问号空间，无文字无水印",
+          "source": "generate"
+        }
+      ]
+    },
+    {
+      "id": "sc-02",
+      "type": "text_card",
+      "description": "纯字体问号卡：左右两枚大色块「红血」「蓝血」中间弹出「同样是送氧气」，下方出现大问号与「为什么颜色不同？」",
+      "start_seconds": 6,
+      "end_seconds": 14,
+      "script_section_id": "s1",
+      "framing": "centered full-screen",
+      "movement": "spring pop-in + 问号弹跳",
+      "transition_in": "fade",
+      "transition_out": "cut",
+      "overlay_notes": "「红血」「蓝血」「同样是送氧气？」",
+      "shot_intent": "把颜色反差收成一个问题，留悬念",
+      "narrative_role": "build_tension",
+      "hero_moment": false,
+      "required_assets": []
+    },
+    {
+      "id": "sc-03",
+      "type": "generated",
+      "description": "满幅红色血滴角色特写，中心有一颗发光的铁（Fe）小核心，周围飘着氧气小气泡；左上标签「血红蛋白 · 铁 Fe」。",
+      "start_seconds": 14,
+      "end_seconds": 24,
+      "script_section_id": "s2",
+      "framing": "medium close，血滴居中偏右，标签在左",
+      "movement": "缓慢推近 + 气泡环绕",
+      "transition_in": "fade",
+      "transition_out": "wipe_left",
+      "overlay_notes": "「血红蛋白 · 铁 Fe」",
+      "shot_intent": "介绍红血的核心工具：含铁血红蛋白",
+      "narrative_role": "introduce_subject",
+      "hero_moment": false,
+      "required_assets": [
+        {
+          "type": "image",
+          "description": "red_iron_hero：深蓝绿背景，扁平矢量友好的红色血滴角色，内部有发光的铁核心与氧气气泡，无文字无水印",
+          "source": "generate"
+        }
+      ]
+    },
+    {
+      "id": "sc-04",
+      "type": "animation",
+      "description": "分子搬运小剧场：一排含铁血红蛋白搬运工依次接住氧气气泡后变红，画面右侧出现「不只人类」动物小图标（鱼、鸟、哺乳动物剪影）。",
+      "start_seconds": 24,
+      "end_seconds": 34,
+      "script_section_id": "s2",
+      "framing": "horizontal flow，左侧搬运工队列、右侧动物图标",
+      "movement": "气泡飘入 + 颜色填充",
+      "transition_in": "wipe_left",
+      "transition_out": "cut",
+      "overlay_notes": "「铁 + 氧气 → 红色」「不只人类」",
+      "shot_intent": "说明铁抓氧后变红，且很多动物都用铁基工具",
+      "narrative_role": "evidence",
+      "hero_moment": false,
+      "required_assets": []
+    },
+    {
+      "id": "sc-05",
+      "type": "generated",
+      "description": "满幅蓝色血滴角色特写，中心是发光的铜（Cu）核心；血滴旁有一个小切换条：「无氧：几乎无色」→「有氧：蓝色」。",
+      "start_seconds": 34,
+      "end_seconds": 42,
+      "script_section_id": "s3",
+      "framing": "medium close，血滴居中偏右，标签与切换条在左",
+      "movement": "颜色由淡转蓝 + 轻推",
+      "transition_in": "fade",
+      "transition_out": "cut",
+      "overlay_notes": "「血蓝蛋白 · 铜 Cu」「无氧：几乎无色 → 有氧：蓝色」",
+      "shot_intent": "介绍蓝血的核心工具：含铜血蓝蛋白，只有遇氧才变蓝",
+      "narrative_role": "introduce_subject",
+      "hero_moment": false,
+      "required_assets": [
+        {
+          "type": "image",
+          "description": "blue_copper_hero：深蓝绿背景，扁平矢量友好的蓝色血滴角色，内部有发光的铜核心与氧气气泡，无文字无水印",
+          "source": "generate"
+        }
+      ]
+    },
+    {
+      "id": "sc-06",
+      "type": "animation",
+      "description": "纠错小卡：「海水」色块上画出珊瑚橙大叉，旁边蓝色血滴里的铜核心亮起，小标语「不是海水染的」。",
+      "start_seconds": 42,
+      "end_seconds": 47,
+      "script_section_id": "s3",
+      "framing": "centered split card",
+      "movement": "大叉划落 + 铜核心闪亮",
+      "transition_in": "cut",
+      "transition_out": "wipe_left",
+      "overlay_notes": "「海水 ✗」「不是染的」",
+      "shot_intent": "破除「蓝血是海水染色」的常见误解",
+      "narrative_role": "evidence",
+      "hero_moment": false,
+      "required_assets": []
+    },
+    {
+      "id": "sc-07",
+      "type": "generated",
+      "description": "「蓝血家族」三张动物档案卡并排：鲎、章鱼、虾蟹，每张卡有蓝色血滴小图标，标签「鲎 · 章鱼 · 虾蟹」。",
+      "start_seconds": 47,
+      "end_seconds": 53,
+      "script_section_id": "s3",
+      "framing": "three-card lineup 16:9",
+      "movement": "三卡依次弹入",
+      "transition_in": "wipe_left",
+      "transition_out": "fade",
+      "overlay_notes": "「蓝血家族」「鲎 · 章鱼 · 虾蟹」",
+      "shot_intent": "展示使用血蓝蛋白的代表动物",
+      "narrative_role": "evidence",
+      "hero_moment": false,
+      "required_assets": [
+        {
+          "type": "image",
+          "description": "horseshoe_blue：深蓝绿海底，扁平矢量友好鲎（马蹄蟹，5 对附肢 + 剑尾），壳色青褐，周围淡蓝光，无文字无水印",
+          "source": "generate"
+        },
+        {
+          "type": "image",
+          "description": "octopus_blue：深蓝绿海底，扁平矢量友好橙色章鱼，八腕，蓝色血滴小图标元素，无文字无水印",
+          "source": "generate"
+        },
+        {
+          "type": "image",
+          "description": "cold_crab_shrimp：寒冷海底，扁平矢量友好虾与蟹，青蓝海水与气泡，无文字无水印",
+          "source": "generate"
+        }
+      ]
+    },
+    {
+      "id": "sc-08",
+      "type": "diagram",
+      "description": "效率量杯对比：两只同样大的量杯，红杯装满「血红蛋白 1」，蓝杯只装到四分之一刻度「血蓝蛋白 1/4」；顶部小标签「同样多的血 · 多数 · 大约」。",
+      "start_seconds": 53,
+      "end_seconds": 63,
+      "script_section_id": "s4",
+      "framing": "centered side-by-side big cups",
+      "movement": "液体注入到 1/4 刻度 + 数字弹出",
+      "transition_in": "fade",
+      "transition_out": "wipe_left",
+      "overlay_notes": "「同样多的血」「血红蛋白 1」「血蓝蛋白 1/4」",
+      "shot_intent": "用同样多的血量对比，直观呈现四分之一效率反常识",
+      "narrative_role": "comparison",
+      "hero_moment": true,
+      "required_assets": []
+    },
+    {
+      "id": "sc-09",
+      "type": "diagram",
+      "description": "环境条件卡：寒冷海底背景前，虾蟹角色旁出现「寒冷」「缺氧」两枚条件芯片；红色工具变灰、蓝色工具亮起，标签「血蓝蛋白更管用」。",
+      "start_seconds": 63,
+      "end_seconds": 74,
+      "script_section_id": "s4",
+      "framing": "left condition chips, right animal + tools",
+      "movement": "温度计下降 + 氧气表下降 + 蓝光点亮",
+      "transition_in": "wipe_left",
+      "transition_out": "cut",
+      "overlay_notes": "「虾蟹 · 寒冷 · 缺氧」「血蓝蛋白更管用」",
+      "shot_intent": "解释对虾蟹这类甲壳动物，寒冷低氧环境让血蓝蛋白更管用",
+      "narrative_role": "evidence",
+      "hero_moment": false,
+      "required_assets": [
+        {
+          "type": "image",
+          "description": "cold_crab_shrimp：寒冷海底，扁平矢量友好虾与蟹，青蓝海水与气泡，无文字无水印",
+          "source": "generate"
+        }
+      ]
+    },
+    {
+      "id": "sc-10",
+      "type": "text_card",
+      "description": "「条件不同」对照卡：左卡「温暖 · 氧气正常 → 红血工具高效」右卡「寒冷 · 缺氧（虾蟹）→ 蓝血工具更管用」，底部一句话「不是谁更厉害」。",
+      "start_seconds": 74,
+      "end_seconds": 84,
+      "script_section_id": "s4",
+      "framing": "centered two-column card",
+      "movement": "左右卡依次弹入",
+      "transition_in": "cut",
+      "transition_out": "fade",
+      "overlay_notes": "「不是谁更厉害」「条件不同」",
+      "shot_intent": "收束效率与环境的关系，避免高低等级误解",
+      "narrative_role": "resolution",
+      "hero_moment": false,
+      "required_assets": []
+    },
+    {
+      "id": "sc-11",
+      "type": "diagram",
+      "description": "手绘进化树：树根分叉出多条枝，红色工具出现在一支，蓝色工具在另外两支上各自出现；标签「祖先传下来的工具」「各自出现」。",
+      "start_seconds": 84,
+      "end_seconds": 96,
+      "script_section_id": "s5",
+      "framing": "wide tree diagram",
+      "movement": "树枝逐条生长 + 红蓝工具图标落位",
+      "transition_in": "fade",
+      "transition_out": "cut",
+      "overlay_notes": "「祖先传下来的工具」「各自出现」",
+      "shot_intent": "讲清红蓝工具主要来自祖先继承，且血蓝蛋白在不同分支各自出现",
+      "narrative_role": "deliver_payload",
+      "hero_moment": true,
+      "required_assets": []
+    },
+    {
+      "id": "sc-12",
+      "type": "text_card",
+      "description": "两只「传下来的工具箱」卡片：左边铜色工具箱指向章鱼/鲎/虾蟹，右边铁色工具箱指向人类/好多动物；标签「铜工具」「铁工具」。",
+      "start_seconds": 96,
+      "end_seconds": 106,
+      "script_section_id": "s5",
+      "framing": "two-column heirloom cards",
+      "movement": "工具箱盖打开 + 图标弹出",
+      "transition_in": "cut",
+      "transition_out": "fade",
+      "overlay_notes": "「铜工具 → 章鱼 · 鲎 · 虾蟹」「铁工具 → 人类 · 好多动物」",
+      "shot_intent": "用工具箱比喻把祖先继承讲得更具体",
+      "narrative_role": "deliver_payload",
+      "hero_moment": false,
+      "required_assets": []
+    },
+    {
+      "id": "sc-13",
+      "type": "generated",
+      "description": "满幅南极冰海：一条苍白的南极冰鱼游过冰冷海水，血几乎无色；左上标签「南极冰鱼」「几乎无色的血」。",
+      "start_seconds": 106,
+      "end_seconds": 116,
+      "script_section_id": "s6",
+      "framing": "wide 16:9，冰鱼中右，标签左上",
+      "movement": "缓慢横移 + 冰晶漂浮",
+      "transition_in": "fade",
+      "transition_out": "wipe_left",
+      "overlay_notes": "「南极冰鱼」「几乎无色的血」",
+      "shot_intent": "介绍南极冰鱼缺失血红蛋白的特别案例",
+      "narrative_role": "introduce_subject",
+      "hero_moment": false,
+      "required_assets": [
+        {
+          "type": "image",
+          "description": "icefish：寒冷南大洋冰蓝海水，扁平矢量友好的苍白半透明南极冰鱼（鳄形吻、大眼），几乎无色的血，气泡与冰晶，无文字无水印",
+          "source": "generate"
+        }
+      ]
+    },
+    {
+      "id": "sc-14",
+      "type": "diagram",
+      "description": "冰鱼补偿机制图：大心脏、粗血管、大血容量三个图标并排，数字标注「血容量约 4×」「心输出约 5×」「血管更粗」。",
+      "start_seconds": 116,
+      "end_seconds": 125,
+      "script_section_id": "s6",
+      "framing": "three-icon infographic",
+      "movement": "图标依次放大 + 血流线条流动",
+      "transition_in": "wipe_left",
+      "transition_out": "cut",
+      "overlay_notes": "「补偿：大血容量 · 心脏 · 粗血管」",
+      "shot_intent": "说明冰鱼没有血红蛋白却能靠循环系统补偿",
+      "narrative_role": "evidence",
+      "hero_moment": false,
+      "required_assets": []
+    },
+    {
+      "id": "sc-15",
+      "type": "text_card",
+      "description": "天平卡：「适应？」与「偶然？」两端各放一个小筹码，中间出现「科学家还在讨论」印章，底部小字「不是定论」。",
+      "start_seconds": 125,
+      "end_seconds": 133,
+      "script_section_id": "s6",
+      "framing": "centered balance scale",
+      "movement": "天平左右轻摆 + 印章落下",
+      "transition_in": "cut",
+      "transition_out": "fade",
+      "overlay_notes": "「适应，还是偶然？」「科学家还在讨论」",
+      "shot_intent": "如实呈现冰鱼丢失血红蛋白是否适应仍有争议，不写成定论",
+      "narrative_role": "evidence",
+      "hero_moment": false,
+      "required_assets": []
+    },
+    {
+      "id": "sc-16",
+      "type": "diagram",
+      "description": "左边一把「阶梯」被珊瑚橙大叉划掉，右边一棵「进化大树」多分支展开，每个分支挂上红/蓝工具小图标；标签「进化树 ≠ 阶梯」。",
+      "start_seconds": 133,
+      "end_seconds": 143,
+      "script_section_id": "s7",
+      "framing": "split left ladder vs right tree",
+      "movement": "阶梯与大树对比展开 + 大叉划落",
+      "transition_in": "fade",
+      "transition_out": "cut",
+      "overlay_notes": "「进化树 ≠ 阶梯」「各支都有出路」",
+      "shot_intent": "用树与阶梯的对比纠正进化阶梯误解",
+      "narrative_role": "resolution",
+      "hero_moment": true,
+      "required_assets": []
+    },
+    {
+      "id": "sc-17",
+      "type": "animation",
+      "description": "两枚并排的动物徽章：红血动物与蓝血动物各自站在自己的环境小场景前，中间出现「没有哪条分支天生更高级」标语。",
+      "start_seconds": 143,
+      "end_seconds": 154,
+      "script_section_id": "s7",
+      "framing": "two badges side-by-side",
+      "movement": "徽章升起 + 环境光晕",
+      "transition_in": "cut",
+      "transition_out": "fade",
+      "overlay_notes": "「没有哪条分支天生更高级」",
+      "shot_intent": "强调不同分支各有适应环境，没有高低",
+      "narrative_role": "resolution",
+      "hero_moment": false,
+      "required_assets": []
+    },
+    {
+      "id": "sc-18",
+      "type": "text_card",
+      "description": "回顾卡：左卡红色「红血常用铁」，右卡蓝色「蓝血常用铜」，底部大字「蓝血 ≠ 低等」。",
+      "start_seconds": 154,
+      "end_seconds": 164,
+      "script_section_id": "s8",
+      "framing": "centered recap cards",
+      "movement": "卡片弹簧弹入 + 等号旋转",
+      "transition_in": "fade",
+      "transition_out": "cut",
+      "overlay_notes": "「铁 or 铜？」「红血常用铁 · 蓝血常用铜」「蓝血 ≠ 低等」",
+      "shot_intent": "回顾全片两个核心结论",
+      "narrative_role": "resolution",
+      "hero_moment": false,
+      "required_assets": []
+    },
+    {
+      "id": "sc-19",
+      "type": "animation",
+      "description": "章鱼与鲎从画面两侧游出，各自带着蓝色血滴光点，中间飘着「另一种方案」标签；底部小字「不是低等」。",
+      "start_seconds": 164,
+      "end_seconds": 173,
+      "script_section_id": "s8",
+      "framing": "two-character meet",
+      "movement": "左右滑入 + 蓝色光点跟随",
+      "transition_in": "cut",
+      "transition_out": "fade",
+      "overlay_notes": "「另一种方案」「不是低等」",
+      "shot_intent": "用蓝血代表动物收束「另一种方案」的信息",
+      "narrative_role": "emotional_beat",
+      "hero_moment": false,
+      "required_assets": [
+        {
+          "type": "image",
+          "description": "octopus_blue：深蓝绿海底，扁平矢量友好橙色章鱼，八腕，无文字无水印",
+          "source": "generate"
+        },
+        {
+          "type": "image",
+          "description": "horseshoe_blue：深蓝绿海底，扁平矢量友好鲎，无文字无水印",
+          "source": "generate"
+        }
+      ]
+    },
+    {
+      "id": "sc-20",
+      "type": "text_card",
+      "description": "结尾互动卡：大标题「下一个动物秘密，你来点」，三枚 pill「评论区点题」「收藏」「转发」「关注」。",
+      "start_seconds": 173,
+      "end_seconds": 180,
+      "script_section_id": "s8",
+      "framing": "centered CTA",
+      "movement": "标题与 pill 依次弹入",
+      "transition_in": "fade",
+      "transition_out": "fade",
+      "overlay_notes": "「下一个动物秘密，你来点」「收藏 · 转发 · 关注」",
+      "shot_intent": "引导评论/收藏/转发/关注，为系列续集留钩子",
+      "narrative_role": "call_to_action",
+      "hero_moment": false,
+      "required_assets": []
+    }
+  ],
+  "metadata": {
+    "target_duration_seconds": 180,
+    "scene_count": 20,
+    "image_assets_planned": [
+      "both_drops_hero",
+      "red_iron_hero",
+      "blue_copper_hero",
+      "horseshoe_blue",
+      "octopus_blue",
+      "cold_crab_shrimp",
+      "icefish"
+    ],
+    "palette": {
+      "background": "#062a3a",
+      "primary_accent": "#16c7c1",
+      "emphasis_accent": "#ff7a45",
+      "text": "#fff8ec",
+      "semantic_red": "#ff5a5a",
+      "semantic_blue": "#4aa8ff"
+    },
+    "no_burn_subtitles": true,
+    "on_screen_text_note": "所有画面文字均与旁白不同句；入场时刻将由 TTS 词级时间戳生成的 cue_map 驱动；关键数字 1/4 有同步画面文字"
+  }
+}
