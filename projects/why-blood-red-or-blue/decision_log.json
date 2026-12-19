@@ -84,15 +84,15 @@
           "rejected_because": "无法做手写动态图解与弹簧入场，且与系列风格不符"
         },
         {
-          "option_id": "cloud-lambda",
-          "label": "云渲染（Remotion Lambda / HyperFrames on AWS Lambda）",
-          "score": 0.15,
-          "reason": "可把渲染卸载到云；但本仓库未配置 @remotion/lambda 与 AWS 凭据，HyperFrames 云渲染还需 SAM/S3/Step Functions 部署，成本与运维开销高于本地",
-          "rejected_because": "本机 Remotion 已验证可用且 174.2s 成片可本地完成；项目预算上限 $2，云渲染需新增凭据与部署，成本/收益不匹配"
+          "option_id": "cloud_render",
+          "label": "云渲染（托管 Remotion / 云渲染服务）",
+          "score": 0.25,
+          "reason": "可脱离本地机器，但需要额外云账号/凭据、上传项目与依赖，并产生云渲染费用；本片单支本地渲染仅 281.6s，预算上限 $2，云端不具成本优势",
+          "rejected_because": "当前仓库与本机未配置云渲染入口或凭据；上传项目增加数据外传面，且本地 Remotion Atelier 已能稳定完成 5340 帧 1080p 渲染，故不选云路径"
         }
       ],
       "selected": "remotion",
-      "reason": "同时评估本地与云：云渲染（Remotion Lambda / HyperFrames Lambda）未配置且成本与部署开销不划算；本地三引擎中仅 Remotion 可用，故沿用 Remotion Atelier。",
+      "reason": "用户选定沿用上一支 Remotion Atelier；已评估本地 Remotion / HyperFrames / FFmpeg 与云渲染路径：本机仅 Remotion 可用（hyperframes=false），ffmpeg 不能承载手写动态图解，云渲染需额外配置/上传/费用而本片本地 281.6s 即可完成，故选定本地 Remotion。",
       "user_visible": true,
       "user_approved": true,
       "confidence": 1.0
