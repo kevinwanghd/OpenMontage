@@ -1,0 +1,40 @@
+[Script Info]
+Title: why-blood-red-or-blue (archive only, not burned)
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+WrapStyle: 0
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Microsoft YaHei,54,&H00FCF8FF,&H0000FFFF,&H003A2A06,&H80000000,0,0,0,0,100,100,0,0,1,3,0,2,80,80,60,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.30,0:00:12.80,Default,,0,0,0,,你有没有发现我们的血是红色的,可张于和后的血却是蓝色的,同样是送氧气。为什么颜色不一样?
+Dialogue: 0,0:00:13.80,0:00:29.90,Default,,0,0,0,,先看红色,我们身体里的血红蛋白,中心藏着铁,铁抓住氧气以后,我们血里的搬运工就变成红色,很多动物也用这套铁做的工具,不止人类。
+Dialogue: 0,0:00:30.90,0:00:31.88,Default,,0,0,0,,再看蓝色
+Dialogue: 0,0:00:32.44,0:00:35.84,Default,,0,0,0,,章鱼、乌贼、厚和虾屑
+Dialogue: 0,0:00:36.47,0:00:38.12,Default,,0,0,0,,都用血蓝蛋白
+Dialogue: 0,0:00:38.12,0:00:39.98,Default,,0,0,0,,它的中心是铜
+Dialogue: 0,0:00:40.62,0:00:42.78,Default,,0,0,0,,没氧时几乎没颜色
+Dialogue: 0,0:00:43.33,0:00:45.04,Default,,0,0,0,,遇到氧气才变蓝
+Dialogue: 0,0:00:45.04,0:00:47.04,Default,,0,0,0,,不是海水染的
+Dialogue: 0,0:00:47.04,0:00:49.56,Default,,0,0,0,,厚的血就是亮蓝色
+Dialogue: 0,0:00:50.41,0:00:57.97,Default,,0,0,0,,在同样多的鞋里,多数血蓝蛋白运氧的本领大约只有血红蛋白的四分之一。
+Dialogue: 0,0:00:58.97,0:01:05.67,Default,,0,0,0,,为什么没被淘汰?对虾、蟹这类有硬壳的甲殼动物来说,
+Dialogue: 0,0:01:06.39,0:01:13.05,Default,,0,0,0,,在又冷又缺氧的水里,血蓝蛋白反而比血红蛋白更管用。
+Dialogue: 0,0:01:13.57,0:01:17.09,Default,,0,0,0,,这不是谁更厉害,而是条件不同。
+Dialogue: 0,0:01:18.11,0:01:27.75,Default,,0,0,0,,红血和蓝血大多不是动物自己选的,而是从祖先继承的工具,再由环境挑选。
+Dialogue: 0,0:01:28.77,0:01:39.33,Default,,0,0,0,,章鱼、厚和虾蟹各自的祖先传下了带铜的工具,人类和好多动物传下了血红蛋白。
+Dialogue: 0,0:01:40.38,0:01:45.90,Default,,0,0,0,,南极兵鱼更特别,他们生活在寒冷复养的南大洋,
+Dialogue: 0,0:01:46.68,0:01:51.44,Default,,0,0,0,,成体却丢失了血红蛋白,血几乎无色。
+Dialogue: 0,0:01:52.50,0:01:55.32,Default,,0,0,0,,血里也几乎没有红细胞。
+Dialogue: 0,0:01:56.34,0:02:02.18,Default,,0,0,0,,靠更大的血容量、心脏和更粗的血管补上亏空。
+Dialogue: 0,0:02:02.72,0:02:06.46,Default,,0,0,0,,这是不是适应?科学家还在讨论。
+Dialogue: 0,0:02:07.34,0:02:16.10,Default,,0,0,0,,所以,写的颜色不是从低级到高级的排行榜,进化更像一颗大树,
+Dialogue: 0,0:02:16.80,0:02:24.10,Default,,0,0,0,,不同分支从祖先拿到不同工具,再在各自环境里被挑选、保留。
+Dialogue: 0,0:02:24.82,0:02:27.68,Default,,0,0,0,,没有那条分支,天生更高级。
+Dialogue: 0,0:02:28.53,0:02:36.05,Default,,0,0,0,,记住,红雪靠铁座的工具运扬,蓝雪靠铜座的工具运扬。
+Dialogue: 0,0:02:36.73,0:02:44.39,Default,,0,0,0,,蓝雪不等于低等,只是不同动物在各自环境里被挑选出的另一种方案。
+Dialogue: 0,0:02:45.01,0:02:53.37,Default,,0,0,0,,下一个动物秘密,你想听谁?评论区告诉我们,也记得收藏、转发、关注。

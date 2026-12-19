@@ -1,0 +1,32 @@
+{
+  "provider": "minimax",
+  "model": "speech-02-hd",
+  "voice_id": "male-qn-qingse",
+  "speed": 0.76,
+  "text": "你有没有发现，我们的血是红色的，可章鱼和鲎的血却是蓝色的？同样是送氧气，为什么颜色不一样？",
+  "extra_info": {
+    "audio_length": 12960,
+    "audio_sample_rate": 24000,
+    "audio_size": 208884,
+    "bitrate": 128000,
+    "word_count": 45,
+    "invisible_character_ratio": 0,
+    "usage_characters": 85,
+    "audio_format": "mp3",
+    "audio_channel": 1
+  },
+  "sentences": [
+    {
+      "text": "你有没有发现，我们的血是红色的，可章鱼和鲎的血却是蓝色的？同样是送氧气，为什么颜色不一样？",
+      "pronounce_text": "你有没有发现，我们的血是红色的，可章鱼和候的血却是蓝色的？同样是送氧气，为什么颜色不一样？",
+      "time_begin": 0.0,
+      "time_end": 12800.0,
+      "text_begin": 0,
+      "text_end": 45,
+      "pronounce_text_begin": 0,
+      "pronounce_text_end": 45,
+      "is_final_segment": true
+    }
+  ],
+  "audio_duration_seconds": 12.9
+}

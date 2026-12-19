@@ -1,0 +1,43 @@
+{
+  "version": "1.0",
+  "outputs": [
+    {
+      "path": "D:\\Code\\OpenMontage\\projects\\why-blood-red-or-blue\\renders\\why-blood-red-or-blue.mp4",
+      "format": "mp4",
+      "codec": "h264",
+      "audio_codec": "aac",
+      "resolution": "1920x1080",
+      "fps": 30,
+      "duration_seconds": 174.2,
+      "file_size_bytes": 36056897,
+      "platform_target": "wechat_channels_landscape"
+    }
+  ],
+  "render_time_seconds": 281.6,
+  "warnings": [
+    "成片按用户规则不烧字幕（artifacts/subtitles.ass 仅随发布包存档）；画面不出现任何 AI 声明字样；按用户决定在视频号/公众号平台勾选 AI 生成声明并在文案披露。",
+    "final_review.transcript_comparison 报 2% 低匹配（1/64）为中文无空格分词假阳性：脚本按空白切词只得 64 个长片段，ASR 词级 484 项；成片音轨经 frame_sweep 对 8 段旁白逐一互相关验证，最大对位偏差 0.004s。",
+    "horseshoe_blue.png 三次生成均未通过形态核对，未进入最终画面；sc-07/sc-19 的鲎由 Remotion 手绘内联 SVG（HorseshoeCrab）绘制；生成费 $0.0105 仍如实计入 asset_manifest，图片总成本 $0.035，全片总成本 $0.0437。",
+    "背景音乐 The Lazy Daze 原曲 172.42s 短于 174.2s 片长：已做 2s 交叉淡化循环 + 淡入 2s/淡出 3s（music_bed_174s.wav），接缝无跳变。",
+    "实测响度 Integrated -15.0 LUFS、True Peak -1.4 dBFS（loudnorm 目标 -14 LUFS，单遍 loudnorm 实测偏差 -1.0 LU）；无削波。"
+  ],
+  "verification_notes": [
+    "video_compose 走 Remotion atelier 路径手写合成（projects/why-blood-red-or-blue/index.tsx → WhyBloodRedOrBlue，5226 帧 @30fps），外部混音 assets/audio/final_mix.wav 由 audio_mixer full_mix 生成并 mux。",
+    "frame_sweep：0 黑帧 / 0 空白底卡 / 7 处旁白交界正常 / 45-45 cue 触发 / 音画最大偏差 0.004s / 1920x1080 h264+aac。",
+    "响度实测：Integrated -15.0 LUFS，True Peak -1.4 dBFS（目标 -14 LUFS / ≤ -1 dBTP 附近）。",
+    "final_review 自动复核：status=pass；technical_probe / visual_spotcheck / audio_spotcheck / promise_preservation / subtitle_check 均通过；runtime_swap_check=ok。"
+  ],
+  "render_grammar": "explainer-teacher",
+  "decision_log_ref": "artifacts/decision_log.json",
+  "final_review_ref": "artifacts/final_review.json",
+  "metadata": {
+    "composition_mode": "atelier",
+    "render_runtime": "remotion",
+    "entry": "projects/why-blood-red-or-blue/index.tsx",
+    "composition_id": "WhyBloodRedOrBlue",
+    "composition_source_backup": "artifacts/composition_why-blood-red-or-blue/",
+    "art_direction": "projects/why-blood-red-or-blue/art-direction.md",
+    "qa_sweep_report": "artifacts/qa_sweep_why-blood-red-or-blue.json",
+    "qa_report_compose": "artifacts/qa_report_compose.json"
+  }
+}

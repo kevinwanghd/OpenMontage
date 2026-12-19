@@ -1,0 +1,32 @@
+{
+  "provider": "minimax",
+  "model": "speech-02-hd",
+  "voice_id": "male-qn-qingse",
+  "speed": 0.76,
+  "text": "再看蓝色。章鱼、乌贼、鲎和虾蟹，都用血蓝蛋白。它的中心是铜，没氧时几乎没颜色，遇到氧气才变蓝——不是海水染的。鲎的血就是亮蓝色。",
+  "extra_info": {
+    "audio_length": 18984,
+    "audio_sample_rate": 24000,
+    "audio_size": 305268,
+    "bitrate": 128000,
+    "word_count": 64,
+    "invisible_character_ratio": 0,
+    "usage_characters": 117,
+    "audio_format": "mp3",
+    "audio_channel": 1
+  },
+  "sentences": [
+    {
+      "text": "再看蓝色。章鱼、乌贼、鲎和虾蟹，都用血蓝蛋白。它的中心是铜，没氧时几乎没颜色，遇到氧气才变蓝——不是海水染的。鲎的血就是亮蓝色。",
+      "pronounce_text": "再看蓝色。章鱼、乌贼、候和虾蟹，都用血蓝蛋白。它的中心是铜，没氧时几乎没颜色，遇到氧气才变蓝。不是海水染的。候的血就是亮蓝色。",
+      "time_begin": 0.0,
+      "time_end": 18812.65306122449,
+      "text_begin": 0,
+      "text_end": 64,
+      "pronounce_text_begin": 0,
+      "pronounce_text_end": 63,
+      "is_final_segment": true
+    }
+  ],
+  "audio_duration_seconds": 18.91
+}
