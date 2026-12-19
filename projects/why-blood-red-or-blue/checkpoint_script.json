@@ -1,0 +1,924 @@
+{
+  "version": "1.0",
+  "project_id": "why-blood-red-or-blue",
+  "pipeline_type": "animated-explainer",
+  "stage": "script",
+  "status": "completed",
+  "timestamp": "2026-12-18T13:28:36.887747+00:00",
+  "checkpoint_policy": "guided",
+  "human_approval_required": true,
+  "human_approved": true,
+  "artifacts": {
+    "script": {
+      "version": "1.0",
+      "title": "铁还是铜？动物血液颜色的进化选择题",
+      "total_duration_seconds": 180,
+      "voice_performance": {
+        "performance_intent": "温暖、好奇、像蹲下来跟孩子说话的科普老师；用惊讶和停顿带孩子跟着问题走，不喊叫、不夸张。",
+        "pacing_profile": "conversational",
+        "energy_curve": "开场好奇上扬（s1）→ 红色工具轻松（s2）→ 蓝色工具惊喜（s3）→ 效率反差（s4）→ 祖先与环境解释温和（s5）→ 冰鱼案例好奇（s6）→ 进化树总结肯定（s7）→ 互动回顾轻快（s8）",
+        "pause_policy": "每个反问后停 0.4-0.6 秒；关键对比词（铁、铜、四分之一、甲壳动物）前留 0.2-0.3 秒；段与段之间留 0.6 秒",
+        "sample_section_id": "s3",
+        "provider_notes": {
+          "minimax": "speech-02-hd / male-qn-qingse / speed=0.76；返回句级 subtitle_file 仅作存档与校验，词级对齐使用本地 faster-whisper；鲎读 hòu"
+        }
+      },
+      "sections": [
+        {
+          "id": "s1",
+          "label": "Hook",
+          "text": "你有没有发现，我们的血是红色的，可章鱼和鲎的血却是蓝色的？同样是送氧气，为什么颜色不一样？",
+          "start_seconds": 0.0,
+          "end_seconds": 14.0,
+          "speaker_directions": "像讲一个秘密一样开场；「红色」「蓝色」放慢并对比；结尾问句上扬。",
+          "delivery_cues": {
+            "pace": "measured",
+            "energy": "curious",
+            "emphasis_words": [
+              "红色",
+              "蓝色"
+            ],
+            "pause_before_seconds": 0.3,
+            "pause_after_seconds": 0.5,
+            "delivery_note": "先抛出颜色反差，再留半拍让孩子想。"
+          },
+          "enhancement_cues": [
+            {
+              "type": "overlay",
+              "description": "红血 · 蓝血？两枚血滴标签",
+              "timestamp_seconds": 2,
+              "anchor_word": "红色"
+            },
+            {
+              "type": "animation",
+              "description": "红蓝血滴对撞，中间弹出问号",
+              "timestamp_seconds": 8,
+              "anchor_word": "为什么"
+            }
+          ],
+          "pronunciation_guides": [
+            {
+              "word": "鲎",
+              "phonetic": "hòu"
+            }
+          ],
+          "source_ref": "data_points[0], data_points[1]"
+        },
+        {
+          "id": "s2",
+          "label": "Red blood iron",
+          "text": "先看红色。我们身体里的血红蛋白，中心藏着铁。铁抓住氧气以后，我们血里的搬运工就变成红色。很多动物也用这套铁做的工具，不只人类。",
+          "start_seconds": 14.0,
+          "end_seconds": 34.0,
+          "speaker_directions": "轻松解释，像展示工具箱；「铁」读清楚。",
+          "delivery_cues": {
+            "pace": "conversational",
+            "energy": "warm",
+            "emphasis_words": [
+              "血红蛋白",
+              "铁"
+            ],
+            "pause_before_seconds": 0.2,
+            "pause_after_seconds": 0.4,
+            "delivery_note": "「铁遇到氧气会变红」稍放慢，方便孩子对应颜色。"
+          },
+          "enhancement_cues": [
+            {
+              "type": "stat_card",
+              "description": "血红蛋白 · 铁 Fe 元素卡",
+              "timestamp_seconds": 16,
+              "anchor_word": "血红蛋白"
+            },
+            {
+              "type": "animation",
+              "description": "铁核心 + 氧气 → 红色血滴变色",
+              "timestamp_seconds": 24,
+              "anchor_word": "铁抓住氧气"
+            }
+          ],
+          "pronunciation_guides": [
+            {
+              "word": "血红蛋白",
+              "phonetic": "xuè hóng dàn bái"
+            }
+          ],
+          "source_ref": "data_points[0]"
+        },
+        {
+          "id": "s3",
+          "label": "Blue blood copper",
+          "text": "再看蓝色。章鱼、乌贼、鲎和虾蟹，都用血蓝蛋白。它的中心是铜，没氧时几乎没颜色，遇到氧气才变蓝——不是海水染的。鲎的血就是亮蓝色。",
+          "start_seconds": 34.0,
+          "end_seconds": 53.0,
+          "speaker_directions": "好奇上扬，讲铜时稍加强；「不是海水染的」轻巧纠正；鲎的血亮蓝色带一点惊叹。",
+          "delivery_cues": {
+            "pace": "conversational",
+            "energy": "curious",
+            "emphasis_words": [
+              "血蓝蛋白",
+              "铜",
+              "不是海水染的",
+              "亮蓝色"
+            ],
+            "pause_before_seconds": 0.2,
+            "pause_after_seconds": 0.4,
+            "delivery_note": "强调无氧时几乎没颜色、遇到氧气才变蓝。"
+          },
+          "enhancement_cues": [
+            {
+              "type": "stat_card",
+              "description": "血蓝蛋白 · 铜 Cu 元素卡",
+              "timestamp_seconds": 36,
+              "anchor_word": "血蓝蛋白"
+            },
+            {
+              "type": "animation",
+              "description": "无氧近无色 → 遇氧变蓝；水滴打叉示意不是海水",
+              "timestamp_seconds": 44,
+              "anchor_word": "遇到氧气"
+            },
+            {
+              "type": "overlay",
+              "description": "鲎登场",
+              "timestamp_seconds": 49,
+              "anchor_word": "鲎"
+            }
+          ],
+          "pronunciation_guides": [
+            {
+              "word": "鲎",
+              "phonetic": "hòu"
+            },
+            {
+              "word": "血蓝蛋白",
+              "phonetic": "xuè lán dàn bái"
+            },
+            {
+              "word": "乌贼",
+              "phonetic": "wū zéi"
+            }
+          ],
+          "source_ref": "data_points[1], data_points[4]"
+        },
+        {
+          "id": "s4",
+          "label": "Efficiency and environment",
+          "text": "在同样多的血里，多数血蓝蛋白运氧的本领大约只有血红蛋白的四分之一。为什么没被淘汰？对虾、蟹这类有硬壳的甲壳动物来说，在又冷又缺氧的水里，血蓝蛋白反而比血红蛋白更管用。这不是谁更厉害，而是条件不同。",
+          "start_seconds": 53.0,
+          "end_seconds": 84.0,
+          "speaker_directions": "先抛出反差数字，再给出限定条件；「四分之一」「甲壳动物」「又冷又缺氧」要清楚。",
+          "delivery_cues": {
+            "pace": "measured",
+            "energy": "surprised",
+            "emphasis_words": [
+              "四分之一",
+              "甲壳动物",
+              "又冷又缺氧"
+            ],
+            "pause_before_seconds": 0.3,
+            "pause_after_seconds": 0.4,
+            "delivery_note": "问句后留 0.4 秒再解释；明确限定是虾蟹这类甲壳动物，不说所有动物。"
+          },
+          "enhancement_cues": [
+            {
+              "type": "diagram",
+              "description": "同样多的血：血红蛋白 1 vs 血蓝蛋白 1/4 效率对比条",
+              "timestamp_seconds": 63,
+              "anchor_word": "四分之一"
+            },
+            {
+              "type": "overlay",
+              "description": "虾、蟹 · 寒冷 · 缺氧 条件卡",
+              "timestamp_seconds": 71,
+              "anchor_word": "甲壳动物"
+            },
+            {
+              "type": "overlay",
+              "description": "条件不同",
+              "timestamp_seconds": 79,
+              "anchor_word": "条件不同"
+            }
+          ],
+          "pronunciation_guides": [
+            {
+              "word": "甲壳动物",
+              "phonetic": "jiǎ ké dòng wù"
+            }
+          ],
+          "source_ref": "data_points[3], data_points[2]"
+        },
+        {
+          "id": "s5",
+          "label": "Ancestry and filtering",
+          "text": "红血和蓝血大多不是动物自己选的，而是从祖先继承的工具，再由环境挑选。章鱼、鲎和虾蟹各自的祖先传下了带铜的工具；人类和好多动物传下了血红蛋白。",
+          "start_seconds": 84.0,
+          "end_seconds": 106.0,
+          "speaker_directions": "认真而温和，像在解释一个容易误会的道理；「不是动物自己选的」「从祖先继承」加重。",
+          "delivery_cues": {
+            "pace": "measured",
+            "energy": "thoughtful",
+            "emphasis_words": [
+              "不是动物自己选的",
+              "祖先",
+              "环境筛选"
+            ],
+            "pause_before_seconds": 0.3,
+            "pause_after_seconds": 0.5,
+            "delivery_note": "两句「祖先留下了……」稍放慢，形成对照。"
+          },
+          "enhancement_cues": [
+            {
+              "type": "diagram",
+              "description": "进化树分叉：血红蛋白一支，血蓝蛋白在另外两支上各自出现",
+              "timestamp_seconds": 87,
+              "anchor_word": "祖先"
+            },
+            {
+              "type": "overlay",
+              "description": "各支各自传下工具",
+              "timestamp_seconds": 96,
+              "anchor_word": "各自的祖先"
+            }
+          ],
+          "pronunciation_guides": [
+            {
+              "word": "血蓝蛋白",
+              "phonetic": "xuè lán dàn bái"
+            }
+          ],
+          "source_ref": "data_points[2], data_points[0], data_points[1]"
+        },
+        {
+          "id": "s6",
+          "label": "Icefish",
+          "text": "南极冰鱼更特别：它们生活在寒冷富氧的南大洋，成体却丢失了血红蛋白，血几乎无色，血里也几乎没有红细胞；靠更大的血容量、心脏和更粗的血管补上亏空。这是不是适应，科学家还在讨论。",
+          "start_seconds": 106.0,
+          "end_seconds": 133.0,
+          "speaker_directions": "讲冰鱼时带惊喜，最后一句「科学家还在讨论」放慢、收住，不做定论。",
+          "delivery_cues": {
+            "pace": "measured",
+            "energy": "curious",
+            "emphasis_words": [
+              "南极冰鱼",
+              "丢失了血红蛋白",
+              "科学家还在讨论"
+            ],
+            "pause_before_seconds": 0.3,
+            "pause_after_seconds": 0.5,
+            "delivery_note": "「血几乎无色」「寒冷而氧气充足」读清楚；结尾不把「丢失」说成好事。"
+          },
+          "enhancement_cues": [
+            {
+              "type": "overlay",
+              "description": "南极冰鱼档案：几乎无色的血",
+              "timestamp_seconds": 108,
+              "anchor_word": "南极冰鱼"
+            },
+            {
+              "type": "diagram",
+              "description": "补偿：更大血容量 / 心脏 / 更粗血管",
+              "timestamp_seconds": 116,
+              "anchor_word": "更大的血容量"
+            },
+            {
+              "type": "overlay",
+              "description": "适应，还是偶然？",
+              "timestamp_seconds": 125,
+              "anchor_word": "科学家还在讨论"
+            }
+          ],
+          "pronunciation_guides": [
+            {
+              "word": "南极冰鱼",
+              "phonetic": "nán jí bīng yú"
+            }
+          ],
+          "source_ref": "data_points[5]"
+        },
+        {
+          "id": "s7",
+          "label": "Evolution is a tree",
+          "text": "所以，血的颜色不是从低级到高级的排行榜。进化更像一棵大树：不同分支从祖先拿到不同工具，再在各自环境里被挑选、保留。没有哪条分支天生更高级。",
+          "start_seconds": 133.0,
+          "end_seconds": 154.0,
+          "speaker_directions": "节奏放缓、语气肯定；「不是排行榜」「一棵大树」「没有哪条分支天生比另一条高级」层层落下。",
+          "delivery_cues": {
+            "pace": "measured",
+            "energy": "confident",
+            "emphasis_words": [
+              "不是",
+              "一棵大树",
+              "没有哪条分支天生比另一条高级"
+            ],
+            "pause_before_seconds": 0.3,
+            "pause_after_seconds": 0.6,
+            "delivery_note": "总结句放慢，给孩子留下画面。"
+          },
+          "enhancement_cues": [
+            {
+              "type": "diagram",
+              "description": "进化树不是阶梯：多个分支并列",
+              "timestamp_seconds": 136,
+              "anchor_word": "一棵大树"
+            },
+            {
+              "type": "overlay",
+              "description": "各支都有出路",
+              "timestamp_seconds": 146,
+              "anchor_word": "没有哪条分支"
+            }
+          ],
+          "pronunciation_guides": [],
+          "source_ref": "data_points[2], data_points[3]"
+        },
+        {
+          "id": "s8",
+          "label": "Recap and CTA",
+          "text": "记住：红血靠铁做的工具运氧，蓝血靠铜做的工具运氧；蓝血不等于低等，只是不同动物在各自环境里被挑选出的另一种方案。下一个动物秘密，你想听谁？评论区告诉我们，也记得收藏、转发、关注。",
+          "start_seconds": 154.0,
+          "end_seconds": 180.0,
+          "speaker_directions": "回到轻快邀请的语气；「红血常用铁，蓝血常用铜」清晰；最后问句带笑。",
+          "delivery_cues": {
+            "pace": "conversational",
+            "energy": "bright",
+            "emphasis_words": [
+              "铁",
+              "铜",
+              "评论区告诉我们"
+            ],
+            "pause_before_seconds": 0.2,
+            "pause_after_seconds": 0.5,
+            "delivery_note": "结尾互动上扬，像对着镜头邀请孩子。"
+          },
+          "enhancement_cues": [
+            {
+              "type": "overlay",
+              "description": "铁 or 铜？回顾卡",
+              "timestamp_seconds": 156,
+              "anchor_word": "铁做的工具"
+            },
+            {
+              "type": "overlay",
+              "description": "收藏 · 转发 · 点题",
+              "timestamp_seconds": 169,
+              "anchor_word": "收藏"
+            }
+          ],
+          "pronunciation_guides": [],
+          "source_ref": "data_points[0], data_points[1]"
+        }
+      ],
+      "metadata": {
+        "language": "zh-CN",
+        "target_audience": "6-10 岁小学低年级及陪看家长",
+        "target_platform_detail": "视频号/公众号",
+        "aspect_ratio": "16:9",
+        "word_count_note": "正文约 584 字符（含标点），有效字约 519，按上一支同参数实测约 3.0 字/秒并含段间停顿约 177 秒，落在 180 秒 ±5% 内；assets 阶段以实际 TTS 时长复核",
+        "no_burn_subtitles": true,
+        "on_screen_text_policy": "画面文字与旁白不同句；关键数字与对比（铁/铜、1/4、甲壳动物、冰鱼）均有画面文字，入场时刻由 TTS 词级时间戳推导",
+        "fact_policy": "冰鱼血红蛋白丢失只作事实展示并明确『科学家还在讨论』；血蓝蛋白效率表述加『同样多的血里』『多数/大约』；寒冷低氧优势限定『对虾、蟹这类有壳的甲壳动物』；蓝血从祖先继承并分别起源，不写成共享同一蓝血祖先；不把蓝血写成海水染色",
+        "cue_timing_policy": "enhancement_cues.timestamp_seconds 仅作分区参考；on-screen entrance 由 edit 阶段 word_timings_global.json 按 anchor_word 推导，禁止手填秒数"
+      }
+    },
+    "qa_report_script": {
+      "version": "1.0",
+      "stage": "script",
+      "reviewer": "independent-agent:MiniMax-M3.1-Flash",
+      "dispatch_id": "ctx_a541210f1789",
+      "verdict": "pass",
+      "scores": {
+        "facts": 4,
+        "like": 4,
+        "save": 4,
+        "share": 4,
+        "follow": 4,
+        "writing": 4,
+        "compliance": 5
+      },
+      "blockers": [],
+      "suggestions": [
+        {
+          "issue": "s4 第三条画面文案「条件不同」与旁白「这不是谁更厉害，而是条件不同」逐字重合，属于屏幕文字直接抄旁白的原句。",
+          "proposed_change": "把该 cue 描述改成不含旁白字的短标签，例如「各有所长」或「看环境，不看排名」。"
+        },
+        {
+          "issue": "s6 前两条 cue 与旁白近乎同义复述：cue「南极冰鱼档案：几乎无色的血」对应旁白「血几乎无色」；cue「补偿：更大血容量 / 心脏 / 更粗血管」对应旁白「靠更大的血容量、心脏和更粗的血管补上亏空」。",
+          "proposed_change": "s6 第一条改为动物档案卡标题式短句（例如「档案卡：血是透明的吗？」），第二条改为不含旁白原词的图示描述（例如「三根补偿管：血量 / 心脏 / 血管」）。"
+        },
+        {
+          "issue": "两条 anchor_word 在所属 section 内不唯一：s3 的「鲎」在正文出现两次（首见约 36.7s、次见约 49.3s，cue 设在 49s 指向的是第二处），s5 的「祖先」也出现两次（首见约 90.1s、次见约 97.6s，cue 设在 87s 早于两处）。仅凭 anchor_word 无法唯一定位词级时间戳。",
+          "proposed_change": "s3 第三条改用「鲎的血就是亮蓝色」中的「亮蓝色」或「鲎的血」；s5 第一条改用「从祖先继承」或「祖先继承的工具」；或为每条 cue 增加 occurrence 序号字段，并在 edit 阶段 cue_map_sources.json 里一并带上 token+occurrence。"
+        },
+        {
+          "issue": "s6 用「补上亏空」形容生理补偿，「亏空」是财务类比喻，对 6–10 岁偏成人化。",
+          "proposed_change": "把「靠更大的血容量、心脏和更粗的血管补上亏空」改为「靠更多血、更强的心脏、更粗的血管把缺的氧气补回来」。"
+        },
+        {
+          "issue": "s4「在又冷又缺氧的水里」是对 brief 原文「寒冷、低氧分压的水里」的简化，冷水其实溶解氧更多，孩子容易记成「越冷越缺氧」的反直觉因果。",
+          "proposed_change": "保留甲壳动物限定，把环境条件写成「在又冷、水里氧气又不够用的地方」，或用画面元素（温度计 + 氧气计偏低）表达，避免把「冷」直接说成「缺氧」的原因。"
+        },
+        {
+          "issue": "s7 第一条 cue（136s）与旁白实际说出「一棵大树」的约 140.5s 相差约 4.5s，s6 第二条 cue（116s）早于「更大的血容量」约 5.6s，s5 第一条 cue（87s）早于「祖先」首次出现约 3s。虽然 metadata 已声明 timestamp 仅作分区参考、由 edit 阶段词级时间戳推导，但手填值仍偏早。",
+          "proposed_change": "在 edit 阶段严格按 word_timings_global.json 中 anchor_word 的词级边界重新落位（允许 cue 领先 0.5–1 秒入场），不要沿用脚本里的手填整数；脚本层可把该字段标注为 timestamp_is_placeholder: true。"
+        },
+        {
+          "issue": "s3 第二条 cue「无氧近无色 → 遇氧变蓝；水滴打叉示意不是海水」与旁白「没氧时几乎没颜色，遇到氧气才变蓝——不是海水染的」是同义复述，信息重复出现在声音和画面两处。",
+          "proposed_change": "cue 改为纯画面化描述（例如「灰色血滴 → 遇氧转蓝；旁边海水杯打叉」），把「不是海水染的」只留在旁白，画面不再复述这句结论。"
+        },
+        {
+          "issue": "「没有谁更高级」在 s7「没有哪条分支天生更高级」与 s8「蓝血不等于低等」重复表达两次，且 s7 是全片总结段，重复会削弱落点。",
+          "proposed_change": "s7 保留「进化像一棵大树…没有哪条分支天生更高级」作为唯一总结落点，s8 回顾改成只留工具对比（铁 / 铜）与一句行动邀请，避免第二次讲同一层意思。"
+        },
+        {
+          "issue": "brief 中「血蓝蛋白直接溶解在血淋巴里、不装在红细胞里」这一条未被使用，而它恰好是 6–10 岁能形成画面感的对比（血红蛋白住在红细胞里，血蓝蛋白直接溶在「血水」里），对「工具」隐喻是补强。",
+          "proposed_change": "若时长允许，在 s3 句尾补一句「血红蛋白住在红细胞里，血蓝蛋白直接溶在血水里」，并配一张左右分屏装载方式对比图；若时长不够，维持现状也可接受。"
+        }
+      ],
+      "unverifiable_items": [
+        {
+          "item": "实际 TTS 时长是否落在 171–189 秒区间",
+          "reason": "脚本按 519 有效字 ÷ 约 3.0 字/秒 + 约 5 秒停顿估算约 177–178 秒，但「3.0 字/秒」基准来自上一支同参数实测，本项目 artifacts 内无可核对的上一支 TTS 实测记录；需在 assets 阶段用 minimax_tts 实测时长与 faster-whisper 词级对齐复核。",
+          "owner": "human"
+        },
+        {
+          "item": "s4 效率对比条在成片中是否真的显示「1 / 1/4」这一数字及其与旁白同步入场",
+          "reason": "脚本已把「血红蛋白 1 vs 血蓝蛋白 1/4」写进 cue 描述，但画面由 scene_plan/assets/compose 阶段决定，本阶段无法核对渲染结果。",
+          "owner": "human"
+        },
+        {
+          "item": "「画面文字与旁白不同句」在成片中的最终落地情况",
+          "reason": "需等 edit 阶段 cue_map.json 产出后，用实际渲染文案与旁白逐条比对；本阶段只能按脚本中的 cue 描述判定。",
+          "owner": "human"
+        },
+        {
+          "item": "鲎、章鱼、乌贼、虾蟹、南极冰鱼插画的形态与物种正确性",
+          "reason": "脚本阶段无素材，需在 assets 阶段逐张对照来源核对（鲎 5 对附肢 + 剑尾、章鱼 8 腕、冰鱼鳄形吻等）。",
+          "owner": "human"
+        },
+        {
+          "item": "冰鱼「科学家还在讨论」的口径在成片画面上是否被弱化成结论",
+          "reason": "脚本层已明确非定论，但 s6 第三条 cue「适应，还是偶然？」的实际呈现与停留时长需在 scene_plan/compose 阶段核对。",
+          "owner": "human"
+        }
+      ],
+      "round": 2,
+      "previous_report": "artifacts/qa/qa_report_script_round1_pi-minimax-m3.1-flash.json",
+      "notes": "上一轮两条 blocker 均已修掉：(1)「四分之一」已补上带数字的画面文字与 cue 锚点——sections[s4].enhancement_cues[0].description =「同样多的血：血红蛋白 1 vs 血蓝蛋白 1/4 效率对比条」，anchor_word =「四分之一」，timestamp_seconds = 63，与该词实际口播时刻（约 62.2 秒）基本对齐，metadata.on_screen_text_policy 声明的「关键数字均有画面文字」成立；(2)「乌贼」已补发音——sections[s3].pronunciation_guides 含 {\"word\":\"乌贼\",\"phonetic\":\"wū zéi\"}，全文发音指导已覆盖鲎/血红蛋白/血蓝蛋白/乌贼/甲壳动物/南极冰鱼。第二部分独立复核：事实口径与 research_brief 逐条对齐——「同样多的血里」「多数」「大约」三重前提齐备且四分之一限定在「对虾、蟹这类有硬壳的甲壳动物」；冰鱼只作事实陈述并明确「科学家还在讨论」，未写成「进化做减法」；蓝血表述为「章鱼、鲎和虾蟹各自的祖先传下了带铜的工具」，符合 brief 的「节肢与软体分别起源」，未暗示共享同一蓝血祖先；鲎/乌贼/章鱼/虾蟹归入血蓝蛋白、人类归入血红蛋白，均与 data_points[2][3][4] 一致；「不是海水染的」正面破除首要误区；「蓝血不等于低等」在 s7/s8 各一次。结构五件套齐全（s1 钩子、s2–s5 推进与三个动物例证、s7 进化树总结、s8 互动 CTA），CTA 已补齐「收藏、转发、关注」。时长复核：各段有效字 40–89、时长 14–31 秒，逐段字速 2.79–3.00 字/秒（上一轮超标至 3.12 的 s5 现为 2.909），全文 519 有效字 / 584 字符，按 3.0 字/秒加约 5 秒停顿约 178 秒，落在 180 秒 ±5%（171–189 秒）内；所有 enhancement_cues 时间戳均落在所属 section 区间内，anchor_word 全部能在该 section 正文中命中。遗留为可低成本改进项：s4「条件不同」与旁白逐字重合、s6 两条 cue 与旁白近义复述、s3「鲎」与 s5「祖先」anchor 不唯一、s6「亏空」偏成人化、s4「又冷又缺氧」的因果简化，以及 s6/s7 部分 cue 早于锚点词 3–6 秒需在 edit 阶段按词级时间戳重新落位。未见需阻断的事实错误或合规风险，判定 pass。"
+    },
+    "decision_log": {
+      "version": "1.0",
+      "project_id": "why-blood-red-or-blue",
+      "decisions": [
+        {
+          "decision_id": "d-001",
+          "stage": "proposal",
+          "category": "pipeline_selection",
+          "subject": "生产流水线",
+          "options_considered": [
+            {
+              "option_id": "animated-explainer",
+              "label": "animated-explainer 管线",
+              "score": 0.95,
+              "reason": "儿童科普系列续集；有独立脚本 QA 门与成片机械 QA 门、Atelier 手写路径",
+              "rejected_because": ""
+            }
+          ],
+          "selected": "animated-explainer",
+          "reason": "用户明确选定沿用上一支制作配置，新片为独立儿童科普系列续集。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 1.0
+        },
+        {
+          "decision_id": "d-002",
+          "stage": "proposal",
+          "category": "concept_selection",
+          "subject": "选题与概念",
+          "options_considered": [
+            {
+              "option_id": "c1",
+              "label": "铁还是铜？动物血液颜色的进化选择题",
+              "score": 0.95,
+              "reason": "直接回答红血/蓝血与进化选择，衔接上一支",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "c2",
+              "label": "蓝血效率只有四分之一，为什么没被淘汰？",
+              "score": 0.75,
+              "reason": "强反常识",
+              "rejected_because": "解释门槛略高，作为备选"
+            },
+            {
+              "option_id": "c3",
+              "label": "鲎、章鱼、冰鱼：三种动物三种血",
+              "score": 0.75,
+              "reason": "叙事生动",
+              "rejected_because": "化学原理易被故事冲淡，作为备选"
+            }
+          ],
+          "selected": "c1",
+          "reason": "待用户批准：推荐 c1 以「铁/铜两套工具 → 效率与环境 → 三种动物 → 进化不是升级」直接回答用户主题。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 0.9
+        },
+        {
+          "decision_id": "d-003",
+          "stage": "proposal",
+          "category": "render_runtime_selection",
+          "subject": "渲染运行时",
+          "options_considered": [
+            {
+              "option_id": "remotion",
+              "label": "Remotion",
+              "score": 0.95,
+              "reason": "React 场景栈适合图卡/标注/对比/分子小剧场；沿用上一支已验证管线",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "hyperframes",
+              "label": "HyperFrames",
+              "score": 0.4,
+              "reason": "HTML/GSAP 动效也可实现",
+              "rejected_because": "当前机器 video_compose.get_info().render_engines.hyperframes=false，不可用"
+            },
+            {
+              "option_id": "ffmpeg",
+              "label": "FFmpeg",
+              "score": 0.2,
+              "reason": "本地可用但只适合拼接/静态图",
+              "rejected_because": "无法做手写动态图解与弹簧入场，且与系列风格不符"
+            }
+          ],
+          "selected": "remotion",
+          "reason": "用户选定沿用上一支 Remotion Atelier；本机实测仅 Remotion 可用（hyperframes=false）。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 1.0
+        },
+        {
+          "decision_id": "d-004",
+          "stage": "proposal",
+          "category": "composition_mode",
+          "subject": "构作模式",
+          "options_considered": [
+            {
+              "option_id": "atelier",
+              "label": "Atelier 手写专属场景",
+              "score": 0.95,
+              "reason": "新场景/新图解，系列独特性高；用户已选沿用",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "templated",
+              "label": "Templated 复用 stock 场景",
+              "score": 0.4,
+              "reason": "快但同质化",
+              "rejected_because": "与 hero 儿童科普定位和系列延续要求不符"
+            }
+          ],
+          "selected": "atelier",
+          "reason": "用户选定沿用上一支 Atelier 配置。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 1.0
+        },
+        {
+          "decision_id": "d-005",
+          "stage": "proposal",
+          "category": "playbook_selection",
+          "subject": "风格 playbook",
+          "options_considered": [
+            {
+              "option_id": "flat-motion-graphics",
+              "label": "flat-motion-graphics",
+              "score": 0.9,
+              "reason": "与上一支一致，扁平矢量+标注动效适合本片",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "custom",
+              "label": "自定义 playbook",
+              "score": 0.7,
+              "reason": "可更细调",
+              "rejected_because": "系列延续不需要另起炉灶"
+            }
+          ],
+          "selected": "flat-motion-graphics",
+          "reason": "沿用系列视觉语法，具体 art_direction 在 compose 前单独锁定。",
+          "user_visible": true,
+          "user_approved": false,
+          "confidence": 0.9
+        },
+        {
+          "decision_id": "d-006",
+          "stage": "proposal",
+          "category": "music_source",
+          "subject": "背景音乐",
+          "options_considered": [
+            {
+              "option_id": "ambient-lazy-daze",
+              "label": "The Lazy Daze（本地 CC0 ambient）",
+              "score": 0.95,
+              "reason": "与上一支同系列听感，本地曲库 commercial_use=true",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "upbeat",
+              "label": "It's Just A Burning Memory (8-bit)",
+              "score": 0.4,
+              "reason": "更活泼但音色突兀",
+              "rejected_because": "可能抢旁白，与系列听感不一致"
+            }
+          ],
+          "selected": "ambient-lazy-daze",
+          "reason": "用户选定沿用本地 CC0 ambient 配乐；曲库中 The Lazy Daze 与上一支一致。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 1.0
+        },
+        {
+          "decision_id": "d-007",
+          "stage": "proposal",
+          "category": "voice_selection",
+          "subject": "旁白音色",
+          "options_considered": [
+            {
+              "option_id": "minimax-male-qn-qingse",
+              "label": "MiniMax speech-02-hd / male-qn-qingse（男声）",
+              "score": 0.95,
+              "reason": "上一支实测可用且用户选定；保持系列声音一致",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "doubao-liufei",
+              "label": "豆包刘飞",
+              "score": 0.2,
+              "reason": "原默认",
+              "rejected_because": "实测 HTTP 500 code 55000000 资源未授权"
+            },
+            {
+              "option_id": "dashscope-tts",
+              "label": "dashscope_tts",
+              "score": 0.2,
+              "reason": "备选",
+              "rejected_because": "实测 HTTP 403"
+            }
+          ],
+          "selected": "minimax-male-qn-qingse",
+          "reason": "用户选定沿用上一支 MiniMax 男声配置。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 1.0
+        },
+        {
+          "decision_id": "d-008",
+          "stage": "proposal",
+          "category": "provider_selection",
+          "subject": "图像生成 provider",
+          "options_considered": [
+            {
+              "option_id": "minimax_image",
+              "label": "minimax_image（image-01）",
+              "score": 0.95,
+              "reason": "$0.0035/张，与上一支同系列插画风格；已配置可用",
+              "rejected_because": ""
+            }
+          ],
+          "selected": "minimax_image",
+          "reason": "与上一支同系列视觉策略一致，成本极低。",
+          "user_visible": true,
+          "user_approved": false,
+          "confidence": 0.95
+        },
+        {
+          "decision_id": "d-009",
+          "stage": "proposal",
+          "category": "concept_selection",
+          "subject": "目标受众/时长/画幅/平台约束",
+          "options_considered": [
+            {
+              "option_id": "chosen",
+              "label": "6–10 岁 · 约 3 分钟 · 横屏 16:9 · 视频号/公众号 · 同系列续集",
+              "score": 1.0,
+              "reason": "用户逐项确认",
+              "rejected_because": ""
+            }
+          ],
+          "selected": "chosen",
+          "reason": "用户 2026-12-18 逐项确认：6–10 岁同系列续集、约 3 分钟、同系列视觉延续、沿用上一支制作配置（Remotion Atelier + MiniMax 男声 + 本地 CC0 ambient + 横屏视频号/公众号 + $2 预算上限）。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 1.0
+        },
+        {
+          "decision_id": "d-010",
+          "stage": "research",
+          "category": "fallback_decision",
+          "subject": "研究检索方式",
+          "options_considered": [
+            {
+              "option_id": "webfetch-direct",
+              "label": "WebFetch 直接抓取公开百科条目",
+              "score": 0.9,
+              "reason": "一次并行抓取 8 个公开页面，覆盖血红蛋白/血蓝蛋白/呼吸色素/鲎/冰鱼/血淋巴/绿血/蚯蚓血红蛋白",
+              "rejected_because": ""
+            }
+          ],
+          "selected": "webfetch-direct",
+          "reason": "本阶段直接抓取公开百科来源并交叉核对；未使用搜索聚合接口，限制记录在 research_brief.metadata.source_limitations。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 0.95
+        },
+        {
+          "decision_id": "d-011",
+          "stage": "proposal",
+          "category": "playbook_selection",
+          "subject": "字幕与画面文字规则",
+          "options_considered": [
+            {
+              "option_id": "no-burn-key-numbers",
+              "label": "不烧字幕 + 关键数字画面文字 + 词级 cue",
+              "score": 0.95,
+              "reason": "沿用上一支约定",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "burn-subtitles",
+              "label": "烧录字幕",
+              "score": 0.3,
+              "reason": "可访问性更好",
+              "rejected_because": "与上一支系列约定和用户要求不符"
+            }
+          ],
+          "selected": "no-burn-key-numbers",
+          "reason": "用户既定约束（上一支沿用）：成片不烧字幕（subtitles.ass 仅存档）；关键数字以画面文字呈现；画面文字入场由 TTS 词级边界推导（禁止手填秒数）；画面文字与旁白不同句。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 0.95
+        },
+        {
+          "decision_id": "d-012",
+          "stage": "proposal",
+          "category": "approval_policy",
+          "subject": "AI 生成内容标识与披露",
+          "options_considered": [
+            {
+              "option_id": "platform-ai-label",
+              "label": "平台勾选『AI 生成』声明 + 发布文案/置顶评论披露",
+              "score": 0.95,
+              "reason": "符合《人工智能生成合成内容标识办法》2025-09-01 施行要求；画面本身不出现 AI 声明字样沿用上一支约定",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "description-only",
+              "label": "仅发布文案披露",
+              "score": 0.5,
+              "reason": "沿用上一支",
+              "rejected_because": "可能不满足平台显式标识合规要求，需用户拍板"
+            }
+          ],
+          "selected": "platform-ai-label",
+          "reason": "待用户确认：成片画面不出现任何 AI 声明/水印；发布前在视频号/公众号勾选平台『AI 生成』声明，并在发布文案/置顶评论保留制作披露。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 0.95
+        },
+        {
+          "decision_id": "d-013",
+          "stage": "proposal",
+          "category": "concept_selection",
+          "subject": "旁白字数与时长上限",
+          "options_considered": [
+            {
+              "option_id": "520chars",
+              "label": "≤520 字，按约 3.0 字/秒排 180s",
+              "score": 0.95,
+              "reason": "上一支实测 520 字→旁白 171.89s、成片 177.6s；留出段间停顿",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "600chars",
+              "label": "600 字",
+              "score": 0.4,
+              "reason": "信息更多",
+              "rejected_because": "按 3.3 字/秒已超 180s，按实测 3.0 字/秒会到 200s"
+            }
+          ],
+          "selected": "520chars",
+          "reason": "上一支同参数实测约 3.0 字/秒；本片目标 180 秒，字数上限改为 ≤520 字，避免超时。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 0.95
+        },
+        {
+          "decision_id": "d-014",
+          "stage": "proposal",
+          "category": "concept_selection",
+          "subject": "内容范围取舍",
+          "options_considered": [
+            {
+              "option_id": "drop-other-colors",
+              "label": "删去『其他颜色的血』整节",
+              "score": 0.9,
+              "reason": "把时间留给效率与环境筛选；避免色彩语义位不足与『蚯蚓血红蛋白』命名误导",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "keep-other-colors",
+              "label": "保留绿血/紫粉色段落",
+              "score": 0.5,
+              "reason": "惊喜点更多",
+              "rejected_because": "造成超载，挤占主线时间，且与 6 色纪律冲突"
+            }
+          ],
+          "selected": "drop-other-colors",
+          "reason": "待用户批准：c1 为 c2+c3 合并主线，删去其他血色内容，聚焦红/蓝与进化筛选。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 0.95
+        },
+        {
+          "decision_id": "d-015",
+          "stage": "proposal",
+          "category": "approval_policy",
+          "subject": "proposal 审批人与全片预授权",
+          "options_considered": [
+            {
+              "option_id": "pi-review-then-user-preauth",
+              "label": "Pi 复审 P0/P1 修复后由用户批准并预授权全片",
+              "score": 0.95,
+              "reason": "Pi 复审 4 P0 + 4 P1 均已修复；用户 2026-12-18 选择批准 c1·全片预授权，并确认平台 AI 声明 + 文案披露",
+              "rejected_because": ""
+            }
+          ],
+          "selected": "pi-review-then-user-preauth",
+          "reason": "用户确认：批准 c1 并按全片预授权继续脚本→分镜→资产→合成→成片 QA→发布包，不再逐门等待。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 1.0
+        },
+        {
+          "decision_id": "d-016",
+          "stage": "script",
+          "category": "provider_selection",
+          "subject": "QA agent 模型轮换与独立性",
+          "options_considered": [
+            {
+              "option_id": "pi-minimax-m3.1-flash",
+              "label": "Pi / MiniMax-M3.1-Flash（独立 worker，全新上下文）",
+              "score": 0.95,
+              "reason": "与作者模型不同源；第 1 轮 revise（2 blockers）修复后第 2 轮 pass（0 blockers）",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "claude-worker",
+              "label": "claude worker",
+              "score": 0.3,
+              "reason": "曾实测 runtime model 与作者同家族",
+              "rejected_because": "不满足独立模型要求"
+            }
+          ],
+          "selected": "pi-minimax-m3.1-flash",
+          "reason": "脚本轮独立 QA 使用 Pi/MiniMax-M3.1-Flash 全新 worker：round1 dispatch ctx_aae5887a9efc（revise 2 blockers）→ 修复 → round2 dispatch ctx_a541210f1789（pass 0 blockers）。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 0.95
+        }
+      ]
+    }
+  },
+  "review": {
+    "verdict": "passed",
+    "reviewed_by": "agent",
+    "human_decision": "approved_preauthorized_d-015",
+    "review_focus_results": [
+      {
+        "criterion": "Word count within +/-10% and 180s budget",
+        "status": "pass",
+        "evidence": "519 effective chars / 584 chars; QA recompute ~178s inside 171-189s; planned section timings 0-180s."
+      },
+      {
+        "criterion": "Enhancement cue density 1 per 8-10s",
+        "status": "pass",
+        "evidence": "19 cues across 8 sections (3+2+3+3+2+3+2+2)."
+      },
+      {
+        "criterion": "Narrative arc hook->setup->build->climax->landing",
+        "status": "pass",
+        "evidence": "s1 hook; s2-s3 red/blue tools; s4 efficiency/environment; s5 ancestry; s6 icefish; s7 tree conclusion; s8 recap+CTA."
+      },
+      {
+        "criterion": "Independent QA pass",
+        "status": "pass",
+        "evidence": "round2 independent-agent:MiniMax-M3.1-Flash dispatch ctx_a541210f1789 verdict pass, blockers 0; round1 2 blockers fixed."
+      }
+    ]
+  },
+  "metadata": {
+    "qa_round1_report": "artifacts/qa/qa_report_script_round1_pi-minimax-m3.1-flash.json",
+    "qa_round2_report": "artifacts/qa/qa_report_script_round2_pi-minimax-m3.1-flash.json"
+  }
+}

@@ -1,0 +1,998 @@
+{
+  "version": "1.0",
+  "project_id": "why-blood-red-or-blue",
+  "pipeline_type": "animated-explainer",
+  "timestamp": "2026-12-18T13:46:41.697115+00:00",
+  "checkpoint_policy": "guided",
+  "stage": "assets",
+  "status": "completed",
+  "human_approval_required": true,
+  "human_approved": true,
+  "artifacts": {
+    "asset_manifest": {
+      "version": "1.0",
+      "provenance_version": 1,
+      "assets": [
+        {
+          "id": "img-both-drops-hero",
+          "type": "image",
+          "path": "assets/images/both_drops_hero.png",
+          "source_tool": "minimax_image",
+          "scene_id": "sc-01",
+          "prompt": "Flat vector children's illustration: friendly red blood drop and blue blood drop floating side by side in deep teal ocean, warm red glow and blue glow, small question-mark space between them, no text, no watermark.",
+          "model": "image-01",
+          "cost_usd": 0.0035,
+          "resolution": "1280x720",
+          "format": "png",
+          "provider": "minimax",
+          "generation_summary": "MiniMax image-01 生成的扁平矢量儿童科普插画（形态核对通过）",
+          "provenance": {
+            "provider": "minimax",
+            "model": "image-01",
+            "sha256": "f90ee7b4d3c0eebd54398ada84899c8e709cd335a3254c20c469fdb6b852ba53",
+            "cost_usd": 0.0035,
+            "cost_source": "declared_provider_price"
+          }
+        },
+        {
+          "id": "img-red-iron-hero",
+          "type": "image",
+          "path": "assets/images/red_iron_hero.png",
+          "source_tool": "minimax_image",
+          "scene_id": "sc-03",
+          "prompt": "Flat vector children's illustration: red blood drop character close-up in deep teal ocean, glowing iron core inside, oxygen bubbles around, no text, no watermark.",
+          "model": "image-01",
+          "cost_usd": 0.0035,
+          "resolution": "1280x720",
+          "format": "png",
+          "provider": "minimax",
+          "generation_summary": "MiniMax image-01 生成的扁平矢量儿童科普插画（形态核对通过）",
+          "provenance": {
+            "provider": "minimax",
+            "model": "image-01",
+            "sha256": "0a2dc7c4f3a956e7c4207fff0e1d86c018510bcf1fdb4bb939c1cfd3f9310db1",
+            "cost_usd": 0.0035,
+            "cost_source": "declared_provider_price"
+          }
+        },
+        {
+          "id": "img-blue-copper-hero",
+          "type": "image",
+          "path": "assets/images/blue_copper_hero.png",
+          "source_tool": "minimax_image",
+          "scene_id": "sc-05",
+          "prompt": "Flat vector children's illustration: blue blood drop character close-up in deep teal ocean, glowing copper core inside, oxygen bubbles, no text, no watermark.",
+          "model": "image-01",
+          "cost_usd": 0.0035,
+          "resolution": "1280x720",
+          "format": "png",
+          "provider": "minimax",
+          "generation_summary": "MiniMax image-01 生成的扁平矢量儿童科普插画（形态核对通过）",
+          "provenance": {
+            "provider": "minimax",
+            "model": "image-01",
+            "sha256": "33f59981080613de510399135e1c0ccee93c47569614d60e448653cd2a473bfa",
+            "cost_usd": 0.0035,
+            "cost_source": "declared_provider_price"
+          }
+        },
+        {
+          "id": "img-octopus-blue",
+          "type": "image",
+          "path": "assets/images/octopus_blue.png",
+          "source_tool": "minimax_image",
+          "scene_id": "sc-07",
+          "prompt": "Flat vector children's illustration: friendly orange octopus with eight arms in deep teal ocean, small blue blood drop glow, no text, no watermark.",
+          "model": "image-01",
+          "cost_usd": 0.007,
+          "resolution": "1280x720",
+          "format": "png",
+          "provider": "minimax",
+          "generation_summary": "MiniMax image-01 生成；第 1 版腕数不清，重试 1 次后约 8 腕通过形态核对；费用含 2 次生成 $0.0070",
+          "provenance": {
+            "provider": "minimax",
+            "model": "image-01",
+            "sha256": "fd9dcdad6430918349882b671f276bd3133472c7f4c35817c41f63a1165d1043",
+            "cost_usd": 0.007,
+            "cost_source": "declared_provider_price"
+          }
+        },
+        {
+          "id": "img-cold-crab-shrimp",
+          "type": "image",
+          "path": "assets/images/cold_crab_shrimp.png",
+          "source_tool": "minimax_image",
+          "scene_id": "sc-09",
+          "prompt": "Flat vector children's illustration: shrimp and crab in cold deep teal sea with bubbles and cold light, no text, no watermark.",
+          "model": "image-01",
+          "cost_usd": 0.0035,
+          "resolution": "1280x720",
+          "format": "png",
+          "provider": "minimax",
+          "generation_summary": "MiniMax image-01 生成的扁平矢量儿童科普插画（形态核对通过）",
+          "provenance": {
+            "provider": "minimax",
+            "model": "image-01",
+            "sha256": "eac5802c64b3bbaf4e3e9b4ac69c96f06a95d67ac29d2c3456733a34264fb633",
+            "cost_usd": 0.0035,
+            "cost_source": "declared_provider_price"
+          }
+        },
+        {
+          "id": "img-icefish",
+          "type": "image",
+          "path": "assets/images/icefish.png",
+          "source_tool": "minimax_image",
+          "scene_id": "sc-13",
+          "prompt": "Flat vector children's illustration: pale translucent Antarctic icefish with crocodile-like snout and large eye in icy blue Southern Ocean, ice crystals and bubbles, no text, no watermark.",
+          "model": "image-01",
+          "cost_usd": 0.0035,
+          "resolution": "1280x720",
+          "format": "png",
+          "provider": "minimax",
+          "generation_summary": "MiniMax image-01 生成的扁平矢量儿童科普插画（形态核对通过）",
+          "provenance": {
+            "provider": "minimax",
+            "model": "image-01",
+            "sha256": "02cdc84b3dd218aec683e042ac35343625b79857899c7c214ca8cb8048261d3c",
+            "cost_usd": 0.0035,
+            "cost_source": "declared_provider_price"
+          }
+        },
+        {
+          "id": "img-horseshoe-blue",
+          "type": "image",
+          "path": "assets/images/horseshoe_blue.png",
+          "source_tool": "minimax_image",
+          "scene_id": "sc-07",
+          "prompt": "Flat vector children's illustration: horseshoe crab in deep teal ocean, horseshoe carapace, five pairs of legs, long sword tail, teal-brown shell, pale blue glow, no text, no watermark. [REJECTED after 3 generations: morphology gate failed; replaced by inline SVG HorseshoeCrab; not used in film]",
+          "model": "image-01",
+          "cost_usd": 0.0105,
+          "resolution": "1280x720",
+          "format": "png",
+          "provider": "minimax",
+          "generation_summary": "MiniMax image-01 生成；第 1 版像蟹无剑尾、2 次重试仍未同时满足马蹄形背甲+长剑尾+5对附肢，形态核对不通过，最终画面改用 Remotion 手绘内联 SVG 鲎；费用含 3 次生成 $0.0105",
+          "provenance": {
+            "provider": "minimax",
+            "model": "image-01",
+            "sha256": "87e985ff942e08143695a4d4d1e531a6160b4134d978a6ad15dcd4992df55fba",
+            "cost_usd": 0.0105,
+            "cost_source": "declared_provider_price"
+          }
+        },
+        {
+          "id": "narration-s1",
+          "type": "narration",
+          "path": "assets/audio/narration_s1.mp3",
+          "source_tool": "minimax_tts",
+          "scene_id": "sc-01",
+          "model": "speech-02-hd",
+          "cost_usd": 0.0007,
+          "duration_seconds": 12.9,
+          "format": "mp3",
+          "provider": "minimax",
+          "generation_summary": "MiniMax speech-02-hd 中文旁白（男声 male-qn-qingse，speed 0.76，句级字幕时间存档 + faster-whisper 本地词级对齐）",
+          "provenance": {
+            "provider": "minimax",
+            "model": "speech-02-hd",
+            "voice_id": "male-qn-qingse",
+            "sha256": "7713c6ebd9ad7949cfc221d9f3f188bb700bdb4375bb99e54d7234d55a830de6",
+            "cost_usd": 0.0007,
+            "cost_source": "estimated_per_character"
+          },
+          "voice_performance": {
+            "source_section_id": "s1",
+            "delivery_cues_applied": true,
+            "provider_text_used": true,
+            "provider_settings": {
+              "voice_id": "male-qn-qingse",
+              "model": "speech-02-hd",
+              "speed": 0.76,
+              "subtitle_enable": true,
+              "timing": "sentence-level MiniMax + local faster-whisper small 16k word alignment"
+            },
+            "sample_approved": true,
+            "sample_path": "projects/why-octopus-three-hearts/assets/audio/sample_minimax_male.mp3",
+            "review_notes": "用户 2026-12-18 选定男声 male-qn-qingse，同系列沿用"
+          }
+        },
+        {
+          "id": "narration-s2",
+          "type": "narration",
+          "path": "assets/audio/narration_s2.mp3",
+          "source_tool": "minimax_tts",
+          "scene_id": "sc-03",
+          "model": "speech-02-hd",
+          "cost_usd": 0.0009,
+          "duration_seconds": 16.5,
+          "format": "mp3",
+          "provider": "minimax",
+          "generation_summary": "MiniMax speech-02-hd 中文旁白（男声 male-qn-qingse，speed 0.76，句级字幕时间存档 + faster-whisper 本地词级对齐）",
+          "provenance": {
+            "provider": "minimax",
+            "model": "speech-02-hd",
+            "voice_id": "male-qn-qingse",
+            "sha256": "b95b84ba9f184fc0f2bf585f7d3be6b1589c798ff4a42c48117aacf2e410f73f",
+            "cost_usd": 0.0009,
+            "cost_source": "estimated_per_character"
+          },
+          "voice_performance": {
+            "source_section_id": "s2",
+            "delivery_cues_applied": true,
+            "provider_text_used": true,
+            "provider_settings": {
+              "voice_id": "male-qn-qingse",
+              "model": "speech-02-hd",
+              "speed": 0.76,
+              "subtitle_enable": true,
+              "timing": "sentence-level MiniMax + local faster-whisper small 16k word alignment"
+            },
+            "sample_approved": true,
+            "sample_path": "projects/why-octopus-three-hearts/assets/audio/sample_minimax_male.mp3",
+            "review_notes": "用户 2026-12-18 选定男声 male-qn-qingse，同系列沿用"
+          }
+        },
+        {
+          "id": "narration-s3",
+          "type": "narration",
+          "path": "assets/audio/narration_s3.mp3",
+          "source_tool": "minimax_tts",
+          "scene_id": "sc-05",
+          "model": "speech-02-hd",
+          "cost_usd": 0.001,
+          "duration_seconds": 18.91,
+          "format": "mp3",
+          "provider": "minimax",
+          "generation_summary": "MiniMax speech-02-hd 中文旁白（男声 male-qn-qingse，speed 0.76，句级字幕时间存档 + faster-whisper 本地词级对齐）",
+          "provenance": {
+            "provider": "minimax",
+            "model": "speech-02-hd",
+            "voice_id": "male-qn-qingse",
+            "sha256": "30afc90bd5adca84819302de2c5da8d506fedeb5dc38cacc996e4fd17fc20036",
+            "cost_usd": 0.001,
+            "cost_source": "estimated_per_character"
+          },
+          "voice_performance": {
+            "source_section_id": "s3",
+            "delivery_cues_applied": true,
+            "provider_text_used": true,
+            "provider_settings": {
+              "voice_id": "male-qn-qingse",
+              "model": "speech-02-hd",
+              "speed": 0.76,
+              "subtitle_enable": true,
+              "timing": "sentence-level MiniMax + local faster-whisper small 16k word alignment"
+            },
+            "sample_approved": true,
+            "sample_path": "projects/why-octopus-three-hearts/assets/audio/sample_minimax_male.mp3",
+            "review_notes": "用户 2026-12-18 选定男声 male-qn-qingse，同系列沿用"
+          }
+        },
+        {
+          "id": "narration-s4",
+          "type": "narration",
+          "path": "assets/audio/narration_s4.mp3",
+          "source_tool": "minimax_tts",
+          "scene_id": "sc-08",
+          "model": "speech-02-hd",
+          "cost_usd": 0.0015,
+          "duration_seconds": 27.12,
+          "format": "mp3",
+          "provider": "minimax",
+          "generation_summary": "MiniMax speech-02-hd 中文旁白（男声 male-qn-qingse，speed 0.76，句级字幕时间存档 + faster-whisper 本地词级对齐）",
+          "provenance": {
+            "provider": "minimax",
+            "model": "speech-02-hd",
+            "voice_id": "male-qn-qingse",
+            "sha256": "1d1af8f4caeaa489451782ec01ed4970a9d2369063418086c6c714e1b2314400",
+            "cost_usd": 0.0015,
+            "cost_source": "estimated_per_character"
+          },
+          "voice_performance": {
+            "source_section_id": "s4",
+            "delivery_cues_applied": true,
+            "provider_text_used": true,
+            "provider_settings": {
+              "voice_id": "male-qn-qingse",
+              "model": "speech-02-hd",
+              "speed": 0.76,
+              "subtitle_enable": true,
+              "timing": "sentence-level MiniMax + local faster-whisper small 16k word alignment"
+            },
+            "sample_approved": true,
+            "sample_path": "projects/why-octopus-three-hearts/assets/audio/sample_minimax_male.mp3",
+            "review_notes": "用户 2026-12-18 选定男声 male-qn-qingse，同系列沿用"
+          }
+        },
+        {
+          "id": "narration-s5",
+          "type": "narration",
+          "path": "assets/audio/narration_s5.mp3",
+          "source_tool": "minimax_tts",
+          "scene_id": "sc-11",
+          "model": "speech-02-hd",
+          "cost_usd": 0.001,
+          "duration_seconds": 21.66,
+          "format": "mp3",
+          "provider": "minimax",
+          "generation_summary": "MiniMax speech-02-hd 中文旁白（男声 male-qn-qingse，speed 0.76，句级字幕时间存档 + faster-whisper 本地词级对齐）",
+          "provenance": {
+            "provider": "minimax",
+            "model": "speech-02-hd",
+            "voice_id": "male-qn-qingse",
+            "sha256": "d43b26a5ef088f76f1b3b3e6b56f0e13d331af5638256467b40ab1aaae918f4b",
+            "cost_usd": 0.001,
+            "cost_source": "estimated_per_character"
+          },
+          "voice_performance": {
+            "source_section_id": "s5",
+            "delivery_cues_applied": true,
+            "provider_text_used": true,
+            "provider_settings": {
+              "voice_id": "male-qn-qingse",
+              "model": "speech-02-hd",
+              "speed": 0.76,
+              "subtitle_enable": true,
+              "timing": "sentence-level MiniMax + local faster-whisper small 16k word alignment"
+            },
+            "sample_approved": true,
+            "sample_path": "projects/why-octopus-three-hearts/assets/audio/sample_minimax_male.mp3",
+            "review_notes": "用户 2026-12-18 选定男声 male-qn-qingse，同系列沿用"
+          }
+        },
+        {
+          "id": "narration-s6",
+          "type": "narration",
+          "path": "assets/audio/narration_s6.mp3",
+          "source_tool": "minimax_tts",
+          "scene_id": "sc-13",
+          "model": "speech-02-hd",
+          "cost_usd": 0.0013,
+          "duration_seconds": 26.36,
+          "format": "mp3",
+          "provider": "minimax",
+          "generation_summary": "MiniMax speech-02-hd 中文旁白（男声 male-qn-qingse，speed 0.76，句级字幕时间存档 + faster-whisper 本地词级对齐）",
+          "provenance": {
+            "provider": "minimax",
+            "model": "speech-02-hd",
+            "voice_id": "male-qn-qingse",
+            "sha256": "b08bd180f019b6ab3712722e48b4f23e389aabb9be15a6b4caaff1943afc66de",
+            "cost_usd": 0.0013,
+            "cost_source": "estimated_per_character"
+          },
+          "voice_performance": {
+            "source_section_id": "s6",
+            "delivery_cues_applied": true,
+            "provider_text_used": true,
+            "provider_settings": {
+              "voice_id": "male-qn-qingse",
+              "model": "speech-02-hd",
+              "speed": 0.76,
+              "subtitle_enable": true,
+              "timing": "sentence-level MiniMax + local faster-whisper small 16k word alignment"
+            },
+            "sample_approved": true,
+            "sample_path": "projects/why-octopus-three-hearts/assets/audio/sample_minimax_male.mp3",
+            "review_notes": "用户 2026-12-18 选定男声 male-qn-qingse，同系列沿用"
+          }
+        },
+        {
+          "id": "narration-s7",
+          "type": "narration",
+          "path": "assets/audio/narration_s7.mp3",
+          "source_tool": "minimax_tts",
+          "scene_id": "sc-16",
+          "model": "speech-02-hd",
+          "cost_usd": 0.001,
+          "duration_seconds": 20.6,
+          "format": "mp3",
+          "provider": "minimax",
+          "generation_summary": "MiniMax speech-02-hd 中文旁白（男声 male-qn-qingse，speed 0.76，句级字幕时间存档 + faster-whisper 本地词级对齐）",
+          "provenance": {
+            "provider": "minimax",
+            "model": "speech-02-hd",
+            "voice_id": "male-qn-qingse",
+            "sha256": "df9ecd7e3c572f828d775a29e0e6d9a4e7e12aef161d5bb86f34f2c17484870d",
+            "cost_usd": 0.001,
+            "cost_source": "estimated_per_character"
+          },
+          "voice_performance": {
+            "source_section_id": "s7",
+            "delivery_cues_applied": true,
+            "provider_text_used": true,
+            "provider_settings": {
+              "voice_id": "male-qn-qingse",
+              "model": "speech-02-hd",
+              "speed": 0.76,
+              "subtitle_enable": true,
+              "timing": "sentence-level MiniMax + local faster-whisper small 16k word alignment"
+            },
+            "sample_approved": true,
+            "sample_path": "projects/why-octopus-three-hearts/assets/audio/sample_minimax_male.mp3",
+            "review_notes": "用户 2026-12-18 选定男声 male-qn-qingse，同系列沿用"
+          }
+        },
+        {
+          "id": "narration-s8",
+          "type": "narration",
+          "path": "assets/audio/narration_s8.mp3",
+          "source_tool": "minimax_tts",
+          "scene_id": "sc-18",
+          "model": "speech-02-hd",
+          "cost_usd": 0.0013,
+          "duration_seconds": 25.07,
+          "format": "mp3",
+          "provider": "minimax",
+          "generation_summary": "MiniMax speech-02-hd 中文旁白（男声 male-qn-qingse，speed 0.76，句级字幕时间存档 + faster-whisper 本地词级对齐）",
+          "provenance": {
+            "provider": "minimax",
+            "model": "speech-02-hd",
+            "voice_id": "male-qn-qingse",
+            "sha256": "43d58f5663d16556a6eabe3c2cfaf5c0e2f11037779e17cbe0da95447da0ce1e",
+            "cost_usd": 0.0013,
+            "cost_source": "estimated_per_character"
+          },
+          "voice_performance": {
+            "source_section_id": "s8",
+            "delivery_cues_applied": true,
+            "provider_text_used": true,
+            "provider_settings": {
+              "voice_id": "male-qn-qingse",
+              "model": "speech-02-hd",
+              "speed": 0.76,
+              "subtitle_enable": true,
+              "timing": "sentence-level MiniMax + local faster-whisper small 16k word alignment"
+            },
+            "sample_approved": true,
+            "sample_path": "projects/why-octopus-three-hearts/assets/audio/sample_minimax_male.mp3",
+            "review_notes": "用户 2026-12-18 选定男声 male-qn-qingse，同系列沿用"
+          }
+        },
+        {
+          "id": "audio-narration-full",
+          "type": "audio",
+          "path": "assets/audio/narration_full.wav",
+          "source_tool": "ffmpeg",
+          "scene_id": "global",
+          "cost_usd": 0.0,
+          "duration_seconds": 174.21,
+          "format": "wav",
+          "generation_summary": "8 段旁白按 lead 0.3 / gap 0.6 / tail 0.6 拼接的全片旁白轨",
+          "provenance": {
+            "provider": "ffmpeg",
+            "sha256": "6f605855455c06924637696157dfe4fc3b0dab5838e0c7daf4924d715b05d49f",
+            "cost_usd": 0.0,
+            "cost_source": "local_compute"
+          }
+        },
+        {
+          "id": "audio-music-lazy-daze",
+          "type": "music",
+          "path": "assets/music/lazy-daze.mp3",
+          "source_tool": "local_music_library",
+          "scene_id": "global",
+          "cost_usd": 0.0,
+          "duration_seconds": 172.42,
+          "format": "mp3",
+          "generation_summary": "本地 CC0 ambient 曲目 The Lazy Daze（music_library 复制）",
+          "provenance": {
+            "provider": "local",
+            "sha256": "bb53155c43d774caa50757c1ba1bb5cca6202f497036bb4efbdc001fce553ede",
+            "cost_usd": 0.0,
+            "cost_source": "local_compute"
+          }
+        },
+        {
+          "id": "audio-music-bed-174s",
+          "type": "music",
+          "path": "assets/audio/music_bed_174s.wav",
+          "source_tool": "ffmpeg",
+          "scene_id": "global",
+          "cost_usd": 0.0,
+          "duration_seconds": 174.2,
+          "format": "wav",
+          "generation_summary": "The Lazy Daze 循环 + 2s 交叉淡化 + 淡入 2s/淡出 3s，裁到 174.2s",
+          "provenance": {
+            "provider": "ffmpeg",
+            "sha256": "8a055c86008f4491f639f6991e6725c32c59e75723e570d27bca5aba8141db7d",
+            "cost_usd": 0.0,
+            "cost_source": "local_compute"
+          }
+        },
+        {
+          "id": "audio-final-mix",
+          "type": "audio",
+          "path": "assets/audio/final_mix.wav",
+          "source_tool": "audio_mixer",
+          "scene_id": "global",
+          "cost_usd": 0.0,
+          "duration_seconds": 174.2,
+          "format": "wav",
+          "generation_summary": "audio_mixer full_mix：旁白 + 音乐床（base 0.32、ducked 0.12、attack 200ms/release 600ms）+ loudnorm target -14 LUFS，174.2s",
+          "provenance": {
+            "provider": "ffmpeg",
+            "sha256": "79f53dfec1ea1913e38642c0d6469c2f8f3888f2912b218e606aa9dd8bfe66cf",
+            "cost_usd": 0.0,
+            "cost_source": "local_compute"
+          }
+        }
+      ],
+      "total_cost_usd": 0.0437,
+      "metadata": {
+        "pipeline": "animated-explainer",
+        "voice_provider": "minimax",
+        "voice_id": "male-qn-qingse",
+        "music_track": "The Lazy Daze",
+        "no_burn_subtitles": true,
+        "image_generation_actual_cost_usd": 0.035,
+        "tts_cost_usd": 0.0087,
+        "cost_note": "含图片重试（horseshoe_blue 3 次、octopus_blue 2 次）；horseshoe_blue 未进最终画面，改用内联 SVG 鲎；总成本 $0.0437，远低于 $2.00 预算上限"
+      }
+    },
+    "decision_log": {
+      "version": "1.0",
+      "project_id": "why-blood-red-or-blue",
+      "decisions": [
+        {
+          "decision_id": "d-001",
+          "stage": "proposal",
+          "category": "pipeline_selection",
+          "subject": "生产流水线",
+          "options_considered": [
+            {
+              "option_id": "animated-explainer",
+              "label": "animated-explainer 管线",
+              "score": 0.95,
+              "reason": "儿童科普系列续集；有独立脚本 QA 门与成片机械 QA 门、Atelier 手写路径",
+              "rejected_because": ""
+            }
+          ],
+          "selected": "animated-explainer",
+          "reason": "用户明确选定沿用上一支制作配置，新片为独立儿童科普系列续集。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 1.0
+        },
+        {
+          "decision_id": "d-002",
+          "stage": "proposal",
+          "category": "concept_selection",
+          "subject": "选题与概念",
+          "options_considered": [
+            {
+              "option_id": "c1",
+              "label": "铁还是铜？动物血液颜色的进化选择题",
+              "score": 0.95,
+              "reason": "直接回答红血/蓝血与进化选择，衔接上一支",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "c2",
+              "label": "蓝血效率只有四分之一，为什么没被淘汰？",
+              "score": 0.75,
+              "reason": "强反常识",
+              "rejected_because": "解释门槛略高，作为备选"
+            },
+            {
+              "option_id": "c3",
+              "label": "鲎、章鱼、冰鱼：三种动物三种血",
+              "score": 0.75,
+              "reason": "叙事生动",
+              "rejected_because": "化学原理易被故事冲淡，作为备选"
+            }
+          ],
+          "selected": "c1",
+          "reason": "待用户批准：推荐 c1 以「铁/铜两套工具 → 效率与环境 → 三种动物 → 进化不是升级」直接回答用户主题。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 0.9
+        },
+        {
+          "decision_id": "d-003",
+          "stage": "proposal",
+          "category": "render_runtime_selection",
+          "subject": "渲染运行时",
+          "options_considered": [
+            {
+              "option_id": "remotion",
+              "label": "Remotion",
+              "score": 0.95,
+              "reason": "React 场景栈适合图卡/标注/对比/分子小剧场；沿用上一支已验证管线",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "hyperframes",
+              "label": "HyperFrames",
+              "score": 0.4,
+              "reason": "HTML/GSAP 动效也可实现",
+              "rejected_because": "当前机器 video_compose.get_info().render_engines.hyperframes=false，不可用"
+            },
+            {
+              "option_id": "ffmpeg",
+              "label": "FFmpeg",
+              "score": 0.2,
+              "reason": "本地可用但只适合拼接/静态图",
+              "rejected_because": "无法做手写动态图解与弹簧入场，且与系列风格不符"
+            }
+          ],
+          "selected": "remotion",
+          "reason": "用户选定沿用上一支 Remotion Atelier；本机实测仅 Remotion 可用（hyperframes=false）。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 1.0
+        },
+        {
+          "decision_id": "d-004",
+          "stage": "proposal",
+          "category": "composition_mode",
+          "subject": "构作模式",
+          "options_considered": [
+            {
+              "option_id": "atelier",
+              "label": "Atelier 手写专属场景",
+              "score": 0.95,
+              "reason": "新场景/新图解，系列独特性高；用户已选沿用",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "templated",
+              "label": "Templated 复用 stock 场景",
+              "score": 0.4,
+              "reason": "快但同质化",
+              "rejected_because": "与 hero 儿童科普定位和系列延续要求不符"
+            }
+          ],
+          "selected": "atelier",
+          "reason": "用户选定沿用上一支 Atelier 配置。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 1.0
+        },
+        {
+          "decision_id": "d-005",
+          "stage": "proposal",
+          "category": "playbook_selection",
+          "subject": "风格 playbook",
+          "options_considered": [
+            {
+              "option_id": "flat-motion-graphics",
+              "label": "flat-motion-graphics",
+              "score": 0.9,
+              "reason": "与上一支一致，扁平矢量+标注动效适合本片",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "custom",
+              "label": "自定义 playbook",
+              "score": 0.7,
+              "reason": "可更细调",
+              "rejected_because": "系列延续不需要另起炉灶"
+            }
+          ],
+          "selected": "flat-motion-graphics",
+          "reason": "沿用系列视觉语法，具体 art_direction 在 compose 前单独锁定。",
+          "user_visible": true,
+          "user_approved": false,
+          "confidence": 0.9
+        },
+        {
+          "decision_id": "d-006",
+          "stage": "proposal",
+          "category": "music_source",
+          "subject": "背景音乐",
+          "options_considered": [
+            {
+              "option_id": "ambient-lazy-daze",
+              "label": "The Lazy Daze（本地 CC0 ambient）",
+              "score": 0.95,
+              "reason": "与上一支同系列听感，本地曲库 commercial_use=true",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "upbeat",
+              "label": "It's Just A Burning Memory (8-bit)",
+              "score": 0.4,
+              "reason": "更活泼但音色突兀",
+              "rejected_because": "可能抢旁白，与系列听感不一致"
+            }
+          ],
+          "selected": "ambient-lazy-daze",
+          "reason": "用户选定沿用本地 CC0 ambient 配乐；曲库中 The Lazy Daze 与上一支一致。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 1.0
+        },
+        {
+          "decision_id": "d-007",
+          "stage": "proposal",
+          "category": "voice_selection",
+          "subject": "旁白音色",
+          "options_considered": [
+            {
+              "option_id": "minimax-male-qn-qingse",
+              "label": "MiniMax speech-02-hd / male-qn-qingse（男声）",
+              "score": 0.95,
+              "reason": "上一支实测可用且用户选定；保持系列声音一致",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "doubao-liufei",
+              "label": "豆包刘飞",
+              "score": 0.2,
+              "reason": "原默认",
+              "rejected_because": "实测 HTTP 500 code 55000000 资源未授权"
+            },
+            {
+              "option_id": "dashscope-tts",
+              "label": "dashscope_tts",
+              "score": 0.2,
+              "reason": "备选",
+              "rejected_because": "实测 HTTP 403"
+            }
+          ],
+          "selected": "minimax-male-qn-qingse",
+          "reason": "用户选定沿用上一支 MiniMax 男声配置。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 1.0
+        },
+        {
+          "decision_id": "d-008",
+          "stage": "proposal",
+          "category": "provider_selection",
+          "subject": "图像生成 provider",
+          "options_considered": [
+            {
+              "option_id": "minimax_image",
+              "label": "minimax_image（image-01）",
+              "score": 0.95,
+              "reason": "$0.0035/张，与上一支同系列插画风格；已配置可用",
+              "rejected_because": ""
+            }
+          ],
+          "selected": "minimax_image",
+          "reason": "与上一支同系列视觉策略一致，成本极低。",
+          "user_visible": true,
+          "user_approved": false,
+          "confidence": 0.95
+        },
+        {
+          "decision_id": "d-009",
+          "stage": "proposal",
+          "category": "concept_selection",
+          "subject": "目标受众/时长/画幅/平台约束",
+          "options_considered": [
+            {
+              "option_id": "chosen",
+              "label": "6–10 岁 · 约 3 分钟 · 横屏 16:9 · 视频号/公众号 · 同系列续集",
+              "score": 1.0,
+              "reason": "用户逐项确认",
+              "rejected_because": ""
+            }
+          ],
+          "selected": "chosen",
+          "reason": "用户 2026-12-18 逐项确认：6–10 岁同系列续集、约 3 分钟、同系列视觉延续、沿用上一支制作配置（Remotion Atelier + MiniMax 男声 + 本地 CC0 ambient + 横屏视频号/公众号 + $2 预算上限）。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 1.0
+        },
+        {
+          "decision_id": "d-010",
+          "stage": "research",
+          "category": "fallback_decision",
+          "subject": "研究检索方式",
+          "options_considered": [
+            {
+              "option_id": "webfetch-direct",
+              "label": "WebFetch 直接抓取公开百科条目",
+              "score": 0.9,
+              "reason": "一次并行抓取 8 个公开页面，覆盖血红蛋白/血蓝蛋白/呼吸色素/鲎/冰鱼/血淋巴/绿血/蚯蚓血红蛋白",
+              "rejected_because": ""
+            }
+          ],
+          "selected": "webfetch-direct",
+          "reason": "本阶段直接抓取公开百科来源并交叉核对；未使用搜索聚合接口，限制记录在 research_brief.metadata.source_limitations。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 0.95
+        },
+        {
+          "decision_id": "d-011",
+          "stage": "proposal",
+          "category": "playbook_selection",
+          "subject": "字幕与画面文字规则",
+          "options_considered": [
+            {
+              "option_id": "no-burn-key-numbers",
+              "label": "不烧字幕 + 关键数字画面文字 + 词级 cue",
+              "score": 0.95,
+              "reason": "沿用上一支约定",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "burn-subtitles",
+              "label": "烧录字幕",
+              "score": 0.3,
+              "reason": "可访问性更好",
+              "rejected_because": "与上一支系列约定和用户要求不符"
+            }
+          ],
+          "selected": "no-burn-key-numbers",
+          "reason": "用户既定约束（上一支沿用）：成片不烧字幕（subtitles.ass 仅存档）；关键数字以画面文字呈现；画面文字入场由 TTS 词级边界推导（禁止手填秒数）；画面文字与旁白不同句。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 0.95
+        },
+        {
+          "decision_id": "d-012",
+          "stage": "proposal",
+          "category": "approval_policy",
+          "subject": "AI 生成内容标识与披露",
+          "options_considered": [
+            {
+              "option_id": "platform-ai-label",
+              "label": "平台勾选『AI 生成』声明 + 发布文案/置顶评论披露",
+              "score": 0.95,
+              "reason": "符合《人工智能生成合成内容标识办法》2025-09-01 施行要求；画面本身不出现 AI 声明字样沿用上一支约定",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "description-only",
+              "label": "仅发布文案披露",
+              "score": 0.5,
+              "reason": "沿用上一支",
+              "rejected_because": "可能不满足平台显式标识合规要求，需用户拍板"
+            }
+          ],
+          "selected": "platform-ai-label",
+          "reason": "待用户确认：成片画面不出现任何 AI 声明/水印；发布前在视频号/公众号勾选平台『AI 生成』声明，并在发布文案/置顶评论保留制作披露。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 0.95
+        },
+        {
+          "decision_id": "d-013",
+          "stage": "proposal",
+          "category": "concept_selection",
+          "subject": "旁白字数与时长上限",
+          "options_considered": [
+            {
+              "option_id": "520chars",
+              "label": "≤520 字，按约 3.0 字/秒排 180s",
+              "score": 0.95,
+              "reason": "上一支实测 520 字→旁白 171.89s、成片 177.6s；留出段间停顿",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "600chars",
+              "label": "600 字",
+              "score": 0.4,
+              "reason": "信息更多",
+              "rejected_because": "按 3.3 字/秒已超 180s，按实测 3.0 字/秒会到 200s"
+            }
+          ],
+          "selected": "520chars",
+          "reason": "上一支同参数实测约 3.0 字/秒；本片目标 180 秒，字数上限改为 ≤520 字，避免超时。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 0.95
+        },
+        {
+          "decision_id": "d-014",
+          "stage": "proposal",
+          "category": "concept_selection",
+          "subject": "内容范围取舍",
+          "options_considered": [
+            {
+              "option_id": "drop-other-colors",
+              "label": "删去『其他颜色的血』整节",
+              "score": 0.9,
+              "reason": "把时间留给效率与环境筛选；避免色彩语义位不足与『蚯蚓血红蛋白』命名误导",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "keep-other-colors",
+              "label": "保留绿血/紫粉色段落",
+              "score": 0.5,
+              "reason": "惊喜点更多",
+              "rejected_because": "造成超载，挤占主线时间，且与 6 色纪律冲突"
+            }
+          ],
+          "selected": "drop-other-colors",
+          "reason": "待用户批准：c1 为 c2+c3 合并主线，删去其他血色内容，聚焦红/蓝与进化筛选。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 0.95
+        },
+        {
+          "decision_id": "d-015",
+          "stage": "proposal",
+          "category": "approval_policy",
+          "subject": "proposal 审批人与全片预授权",
+          "options_considered": [
+            {
+              "option_id": "pi-review-then-user-preauth",
+              "label": "Pi 复审 P0/P1 修复后由用户批准并预授权全片",
+              "score": 0.95,
+              "reason": "Pi 复审 4 P0 + 4 P1 均已修复；用户 2026-12-18 选择批准 c1·全片预授权，并确认平台 AI 声明 + 文案披露",
+              "rejected_because": ""
+            }
+          ],
+          "selected": "pi-review-then-user-preauth",
+          "reason": "用户确认：批准 c1 并按全片预授权继续脚本→分镜→资产→合成→成片 QA→发布包，不再逐门等待。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 1.0
+        },
+        {
+          "decision_id": "d-016",
+          "stage": "script",
+          "category": "provider_selection",
+          "subject": "QA agent 模型轮换与独立性",
+          "options_considered": [
+            {
+              "option_id": "pi-minimax-m3.1-flash",
+              "label": "Pi / MiniMax-M3.1-Flash（独立 worker，全新上下文）",
+              "score": 0.95,
+              "reason": "与作者模型不同源；第 1 轮 revise（2 blockers）修复后第 2 轮 pass（0 blockers）",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "claude-worker",
+              "label": "claude worker",
+              "score": 0.3,
+              "reason": "曾实测 runtime model 与作者同家族",
+              "rejected_because": "不满足独立模型要求"
+            }
+          ],
+          "selected": "pi-minimax-m3.1-flash",
+          "reason": "脚本轮独立 QA 使用 Pi/MiniMax-M3.1-Flash 全新 worker：round1 dispatch ctx_aae5887a9efc（revise 2 blockers）→ 修复 → round2 dispatch ctx_a541210f1789（pass 0 blockers）。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 0.95
+        },
+        {
+          "decision_id": "d-017",
+          "stage": "assets",
+          "category": "fallback_decision",
+          "subject": "horseshoe_blue 形态核对不合格后的替代方案",
+          "options_considered": [
+            {
+              "option_id": "inline-svg-horseshoe",
+              "label": "最终画面改用手绘内联 SVG 鲎，生成费照实记账",
+              "score": 0.9,
+              "reason": "SVG 可控满足马蹄形背甲+5对附肢+长剑尾；不额外花钱",
+              "rejected_because": ""
+            },
+            {
+              "option_id": "retry-more",
+              "label": "继续付费重试生成",
+              "score": 0.35,
+              "reason": "已 3 次失败，继续烧钱且结果不确定",
+              "rejected_because": "预算与确定性都不佳"
+            },
+            {
+              "option_id": "use-wrong-image",
+              "label": "使用形态错误插画",
+              "score": 0.0,
+              "reason": "违反形态核对门，会误导孩子",
+              "rejected_because": "不可接受"
+            }
+          ],
+          "selected": "inline-svg-horseshoe",
+          "reason": "三次生成均未同时满足鲎的形态特征；按 Pi 复审 P1-7 形态核对门，改用 Remotion 手绘内联 SVG 鲎，费用如实记入 asset_manifest。",
+          "user_visible": true,
+          "user_approved": true,
+          "confidence": 0.95
+        }
+      ]
+    }
+  },
+  "cost_snapshot": {
+    "total_usd": 0.0437
+  },
+  "metadata": {
+    "cost_note": "含图片重试（horseshoe_blue 3 次、octopus_blue 2 次）；horseshoe_blue 未进最终画面，改用内联 SVG 鲎；总成本 $0.0437，远低于 $2.00 预算上限",
+    "morphology_gate": "6/7 生成图通过；horseshoe_blue 三次生成失败，改手绘 SVG 鲎"
+  }
+}
