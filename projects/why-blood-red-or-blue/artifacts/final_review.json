@@ -1,0 +1,74 @@
+{
+  "version": "1.0",
+  "output_path": "D:\\Code\\OpenMontage\\projects\\why-blood-red-or-blue\\renders\\why-blood-red-or-blue.mp4",
+  "status": "pass",
+  "checks": {
+    "technical_probe": {
+      "valid_container": true,
+      "duration_seconds": 174.2,
+      "resolution": "1920x1080",
+      "fps": 30.0,
+      "has_audio": true,
+      "codec": "h264",
+      "file_size_bytes": 36056897,
+      "issues": []
+    },
+    "visual_spotcheck": {
+      "frames_sampled": 4,
+      "frame_paths": [
+        "D:\\Code\\OpenMontage\\projects\\why-blood-red-or-blue\\renders\\.final_review_frames\\review_frame_0.png",
+        "D:\\Code\\OpenMontage\\projects\\why-blood-red-or-blue\\renders\\.final_review_frames\\review_frame_1.png",
+        "D:\\Code\\OpenMontage\\projects\\why-blood-red-or-blue\\renders\\.final_review_frames\\review_frame_2.png",
+        "D:\\Code\\OpenMontage\\projects\\why-blood-red-or-blue\\renders\\.final_review_frames\\review_frame_3.png"
+      ],
+      "black_frames_detected": false,
+      "broken_overlays": false,
+      "missing_assets": false,
+      "unreadable_text": false,
+      "issues": []
+    },
+    "audio_spotcheck": {
+      "narration_present": true,
+      "music_present": true,
+      "unexpected_silence": false,
+      "clipping_detected": false,
+      "mix_intelligible": true,
+      "issues": []
+    },
+    "promise_preservation": {
+      "delivery_promise_honored": true,
+      "silent_downgrade_detected": false,
+      "runtime_swap_detected": false,
+      "issues": [],
+      "renderer_family_used": "explainer-teacher",
+      "render_runtime_used": "remotion",
+      "runtime_swap_check": "ok — proposal and edit agree (proposal_packet.production_plan.render_runtime)"
+    },
+    "subtitle_check": {
+      "subtitles_expected": false,
+      "subtitles_present": false,
+      "issues": []
+    },
+    "transcript_comparison": {
+      "transcript_matches_script": false,
+      "word_accuracy": 0.016,
+      "script_word_count": 64,
+      "transcript_word_count": 484,
+      "spurious_punctuation_words": [],
+      "issues": [
+        "Low transcript-to-script match: only 2% of script words appear in the transcribed audio (1/64). Narration may be truncated, mispronounced, or the wrong script was used."
+      ]
+    },
+    "atelier": {
+      "stock_reuse_detected": false,
+      "offending_imports": [],
+      "art_direction_declared": true,
+      "art_direction": "projects/why-blood-red-or-blue/art-direction.md",
+      "issues": []
+    }
+  },
+  "issues_found": [
+    "Low transcript-to-script match: only 2% of script words appear in the transcribed audio (1/64). Narration may be truncated, mispronounced, or the wrong script was used."
+  ],
+  "recommended_action": "present_to_user"
+}

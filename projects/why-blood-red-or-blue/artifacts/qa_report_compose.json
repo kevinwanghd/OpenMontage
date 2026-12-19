@@ -1,0 +1,27 @@
+{
+  "version": "1.0",
+  "stage": "compose",
+  "reviewer": "mechanical-sweep",
+  "dispatch_id": null,
+  "verdict": "pass",
+  "scores": {
+    "technical_params": 5.0,
+    "black_frames": 5.0,
+    "blank_cards": 5.0,
+    "scene_boundaries": 5.0,
+    "cue_trigger": 5.0,
+    "audio_sync": 5.0
+  },
+  "blockers": [],
+  "suggestions": [],
+  "unverifiable_items": [
+    {
+      "item": "成片观感、配音自然度与 6–10 岁儿童理解度",
+      "reason": "frame_sweep 只覆盖渲染层（黑帧/空白底卡/交界/cue/音画对位/技术参数），不判断内容质量与审美",
+      "owner": "human"
+    }
+  ],
+  "round": 1,
+  "previous_report": null,
+  "notes": "tools/qa/frame_sweep.py 扫描 5226 帧 / 174.2s / 1920x1080：黑帧 0，空白底卡段 0，交界 7 处全部正常，cue 45/45 触发（最小变化像素占比 0.00833），音画互相关最大偏差 0.004s（峰值最小 24.227），verdict=pass。"
+}

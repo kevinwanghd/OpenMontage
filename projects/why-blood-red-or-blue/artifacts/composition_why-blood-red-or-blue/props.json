@@ -1,0 +1,164 @@
+{
+  "fps": 30,
+  "width": 1920,
+  "height": 1080,
+  "durationSeconds": 174.2,
+  "cues": {
+    "sc01_title": 0.3,
+    "sc01_red": 3.3,
+    "sc01_blue": 7.24,
+    "sc02_question": 11.24,
+    "sc03_hemoglobin": 16.7,
+    "sc03_iron": 19.02,
+    "sc04_iron_oxygen": 19.84,
+    "sc04_not_only_humans": 25.64,
+    "sc05_hemocyanin": 37.0,
+    "sc05_copper": 39.66,
+    "sc05_turns_blue": 44.3,
+    "sc06_seawater": 45.04,
+    "sc07_horseshoe": 47.04,
+    "sc08_same_blood": 50.71,
+    "sc08_quarter": 57.11,
+    "sc09_crustacean": 64.53,
+    "sc09_cold_low_o2": 66.61,
+    "sc09_blue_better": 69.43,
+    "sc10_not_stronger": 73.57,
+    "sc10_conditions": 75.89,
+    "sc11_ancestor": 83.73,
+    "sc11_environment": 86.43,
+    "sc12_octopus": 88.77,
+    "sc12_cu_tools": 93.81,
+    "sc12_fe_tools": 95.81,
+    "sc13_icefish": 100.38,
+    "sc13_colorless": 110.04,
+    "sc14_blood_volume": 116.34,
+    "sc14_heart": 118.56,
+    "sc14_vessels": 120.34,
+    "sc15_adaptation": 123.32,
+    "sc15_debate": 124.88,
+    "sc16_evolution": 133.78,
+    "sc16_tree": 135.24,
+    "sc17_environment": 141.26,
+    "sc17_no_branch_higher": 144.82,
+    "sc18_red_iron": 149.79,
+    "sc18_blue_copper": 153.21,
+    "sc19_not_lower": 156.73,
+    "sc19_alternative": 163.39,
+    "sc20_ask": 165.01,
+    "sc20_comment": 168.33,
+    "sc20_save": 170.99,
+    "sc20_follow": 172.97,
+    "sc20_share": 172.01
+  },
+  "scenes": [
+    {
+      "id": "sc-01",
+      "start_seconds": 0.0,
+      "end_seconds": 9.0
+    },
+    {
+      "id": "sc-02",
+      "start_seconds": 9.0,
+      "end_seconds": 13.8
+    },
+    {
+      "id": "sc-03",
+      "start_seconds": 13.8,
+      "end_seconds": 19.5
+    },
+    {
+      "id": "sc-04",
+      "start_seconds": 19.5,
+      "end_seconds": 30.9
+    },
+    {
+      "id": "sc-05",
+      "start_seconds": 30.9,
+      "end_seconds": 44.9
+    },
+    {
+      "id": "sc-06",
+      "start_seconds": 44.9,
+      "end_seconds": 47.0
+    },
+    {
+      "id": "sc-07",
+      "start_seconds": 47.0,
+      "end_seconds": 50.41
+    },
+    {
+      "id": "sc-08",
+      "start_seconds": 50.41,
+      "end_seconds": 62.0
+    },
+    {
+      "id": "sc-09",
+      "start_seconds": 62.0,
+      "end_seconds": 73.2
+    },
+    {
+      "id": "sc-10",
+      "start_seconds": 73.2,
+      "end_seconds": 78.11
+    },
+    {
+      "id": "sc-11",
+      "start_seconds": 78.11,
+      "end_seconds": 88.3
+    },
+    {
+      "id": "sc-12",
+      "start_seconds": 88.3,
+      "end_seconds": 100.38
+    },
+    {
+      "id": "sc-13",
+      "start_seconds": 100.38,
+      "end_seconds": 115.5
+    },
+    {
+      "id": "sc-14",
+      "start_seconds": 115.5,
+      "end_seconds": 123.0
+    },
+    {
+      "id": "sc-15",
+      "start_seconds": 123.0,
+      "end_seconds": 127.34
+    },
+    {
+      "id": "sc-16",
+      "start_seconds": 127.34,
+      "end_seconds": 140.0
+    },
+    {
+      "id": "sc-17",
+      "start_seconds": 140.0,
+      "end_seconds": 148.53
+    },
+    {
+      "id": "sc-18",
+      "start_seconds": 148.53,
+      "end_seconds": 156.0
+    },
+    {
+      "id": "sc-19",
+      "start_seconds": 156.0,
+      "end_seconds": 164.8
+    },
+    {
+      "id": "sc-20",
+      "start_seconds": 164.8,
+      "end_seconds": 174.2
+    }
+  ],
+  "images": {
+    "both": "images/both_drops_hero.png",
+    "red": "images/red_iron_hero.png",
+    "blue": "images/blue_copper_hero.png",
+    "octopus": "images/octopus_blue.png",
+    "crab": "images/cold_crab_shrimp.png",
+    "icefish": "images/icefish.png"
+  },
+  "notes": "All cues are TTS word-boundary times from artifacts/cue_map.json; no hand-typed seconds. horseshoe_blue.png intentionally excluded; HorseshoeCrab is inline SVG."
+}

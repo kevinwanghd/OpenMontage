@@ -1,0 +1,51 @@
+{
+  "provider": "minimax",
+  "model": "speech-02-hd",
+  "voice_id": "male-qn-qingse",
+  "speed": 0.76,
+  "text": "在同样多的血里，多数血蓝蛋白运氧的本领大约只有血红蛋白的四分之一。为什么没被淘汰？对虾、蟹这类有硬壳的甲壳动物来说，在又冷又缺氧的水里，血蓝蛋白反而比血红蛋白更管用。这不是谁更厉害，而是条件不同。",
+  "extra_info": {
+    "audio_length": 27120,
+    "audio_sample_rate": 24000,
+    "audio_size": 435444,
+    "bitrate": 128000,
+    "word_count": 98,
+    "invisible_character_ratio": 0,
+    "usage_characters": 187,
+    "audio_format": "mp3",
+    "audio_channel": 1
+  },
+  "sentences": [
+    {
+      "text": "在同样多的血里，多数血蓝蛋白运氧的本领大约只有血红蛋白的四分之一。为什么没被淘汰？",
+      "pronounce_text": "在同样多的血里，多数血蓝蛋白运氧的本领大约只有血红蛋白的四分之一。为什么没被淘汰？",
+      "time_begin": 0,
+      "time_end": 10116.780045351474,
+      "text_begin": 0,
+      "text_end": 41,
+      "pronounce_text_begin": 0,
+      "pronounce_text_end": 41
+    },
+    {
+      "text": "对虾、蟹这类有硬壳的甲壳动物来说，在又冷又缺氧的水里，血蓝蛋白反而比血红蛋白更管用。",
+      "pronounce_text": "对虾、蟹这类有硬壳的甲壳动物来说，在又冷又缺氧的水里，血蓝蛋白反而比血红蛋白更管用。",
+      "time_begin": 10316.780045351474,
+      "time_end": 22916.780045351472,
+      "text_begin": 41,
+      "text_end": 83,
+      "pronounce_text_begin": 41,
+      "pronounce_text_end": 83
+    },
+    {
+      "text": "这不是谁更厉害，而是条件不同。",
+      "pronounce_text": "这不是谁更厉害，而是条件不同。",
+      "time_begin": 23088,
+      "time_end": 26970.222222222223,
+      "text_begin": 83,
+      "text_end": 98,
+      "pronounce_text_begin": 83,
+      "pronounce_text_end": 98
+    }
+  ],
+  "audio_duration_seconds": 27.12
+}

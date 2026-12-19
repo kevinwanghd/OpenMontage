@@ -1,0 +1,43 @@
+{
+  "provider": "minimax",
+  "model": "speech-02-hd",
+  "voice_id": "male-qn-qingse",
+  "speed": 0.76,
+  "text": "南极冰鱼更特别：它们生活在寒冷富氧的南大洋，成体却丢失了血红蛋白，血几乎无色，血里也几乎没有红细胞；靠更大的血容量、心脏和更粗的血管补上亏空。这是不是适应，科学家还在讨论。",
+  "extra_info": {
+    "audio_length": 26424,
+    "audio_sample_rate": 24000,
+    "audio_size": 424308,
+    "bitrate": 128000,
+    "word_count": 86,
+    "invisible_character_ratio": 0,
+    "usage_characters": 163,
+    "audio_format": "mp3",
+    "audio_channel": 1
+  },
+  "sentences": [
+    {
+      "text": "南极冰鱼更特别：它们生活在寒冷富氧的南大洋，成体却丢失了血红蛋白，血几乎无色，血里也几乎没有红细胞；靠更大的血容量、心脏和更粗的血管补上亏空。",
+      "pronounce_text": "南极冰鱼更特别：它们生活在寒冷富氧的南大洋，成体却丢失了血红蛋白，血几乎无色，血里也几乎没有红细胞;靠更大的血容量、心脏和更粗的血管补上亏空。",
+      "time_begin": 0.0,
+      "time_end": 22075.056689342404,
+      "text_begin": 0,
+      "text_end": 71,
+      "pronounce_text_begin": 0,
+      "pronounce_text_end": 71,
+      "is_final_segment": true
+    },
+    {
+      "text": "这是不是适应，科学家还在讨论。",
+      "pronounce_text": "这是不是适应，科学家还在讨论。",
+      "time_begin": 22275.056689342404,
+      "time_end": 26261.768707482996,
+      "text_begin": 71,
+      "text_end": 86,
+      "pronounce_text_begin": 71,
+      "pronounce_text_end": 86,
+      "is_final_segment": true
+    }
+  ],
+  "audio_duration_seconds": 26.36
+}
